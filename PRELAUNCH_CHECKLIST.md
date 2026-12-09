@@ -61,7 +61,8 @@ it should be resolved before the site goes live publicly.
       whether Lebanon's Law 81/2018 notification duties apply to the business.
 - [ ] Confirm usage rights for the 3 TripAdvisor photos currently live in the gallery/hero
       (`public/images/gallery/`, sourced from `brief/assets/`) — see `brief/07_image_assets.md`
-      section A. Assumed to belong to the client but not yet confirmed in writing.
+      section A. Assumed to belong to the client but not yet confirmed in writing. Asked in the
+      sign-off pack, `docs/OWNER_SIGNOFF.md` item 5.10.
 - [x] AR/FR translations approved 2026-10-01 (all strings in the locale files). Original note: MT-quality drafts from
       `brief/12_translation_pack.md`, plus a handful of build-added strings noted in
       `src/i18n/REVIEW_NOTES.md`. Any key not present in `src/i18n/locales/{ar,fr}.json`
@@ -72,10 +73,12 @@ it should be resolved before the site goes live publicly.
       client's own vertical footage (`horse-hero-v2/horse-lebflag.MOV`, encoded by
       `scripts/encode-hero-v2.sh`). The AI clip below is kept as the v1 fallback only
       (`HERO_VARIANT` in `src/data/heroMedia.ts`, git tag `hero-v1`).
-- [ ] Written confirmation that every rider recognisable in the v2 footage (hero, flag close-up,
-      Treks/Groups loops) consents to appearing on the site, and that CTR owns the footage rights.
-- [ ] Confirm the v2 footage location is the Shouf (assumed from the client's answer; the
-      Act II copy says "across the Shouf").
+- [x] Footage rights: settled 2026-12-09, all footage and photos are CTR's own and free to use (no
+      written rider consent required; a courtesy word with recognisable riders is optional, see
+      `docs/SETUP_WALKTHROUGH.md` § 11 item 17).
+- [x] Footage location: settled 2026-12-09, it does not need to be stated or confirmed per clip.
+      (The Act II hero line still says "across the Shouf" about the trails; owner reviews it as
+      copy, `docs/OWNER_SIGNOFF.md` item 4.14.)
 - [ ] Keep the 150 MB master `horse-hero-v2/horse-lebflag.MOV` somewhere durable — it is
       git-ignored (over GitHub's 100 MB limit) and is the only source for re-encoding v2.
 - [ ] Real-device check of the v2 hero (iOS low-power mode refuses autoplay: the poster should show
@@ -110,6 +113,18 @@ it should be resolved before the site goes live publicly.
       mobile LCP 1.47 s `/`, 1.50 s `/ar/`, 1.45 s `/fr/`, 0.92 s `/trails/`; desktop LCP 0.30–0.41 s;
       CLS ≤ 0.011 everywhere (0.000 on mobile); TBT ≤ 9 ms. Performance score 94–100. Passes the
       budget with headroom. Still to do: the same run on the Vercel production domain at launch.
+      **Re-measured 2026-12-09 after Phases 4–6** (Lighthouse 13.7.0, median of 3 runs each, machine
+      lightly loaded). Deployed GitHub Pages preview: mobile LCP 2.14 s `/`, 1.43 s `/ar/`, 2.02 s
+      `/fr/`, 1.46 s `/trails/` (worst single run 2.69 s on `/ar/`); desktop 0.37–0.58 s; CLS ≤ 0.031;
+      score 99–100. Local `dist/` (uncompressed static server): mobile LCP 3.83 s `/`, 2.93 s `/ar/`,
+      2.33 s `/fr/`, 2.10 s `/trails/`; desktop 0.46–0.78 s; CLS ≤ 0.012. Two causes in the local misses:
+      on `/` some runs take the autoplaying hero video's first frame, not the poster, as the LCP
+      element (bimodal 2.33 / 3.98 s); on `/ar/` the poster is the LCP element every run, delayed
+      because the 1.1 MB phone clip (`play-mobile.mp4`) starts downloading at ~150 ms and competes
+      with the uncompressed 114 KB HTML, the CSS and the preloaded Arabic fonts for simulated
+      bandwidth. With compression on the CDN both stay inside 2.5 s, with less headroom than
+      October (1.47 s). If the Vercel run at launch exceeds 2.5 s, first lever:
+      start the hero clip after the poster has painted (or after `load`) so the poster stays the LCP.
 - [ ] Real-device pass: iPhone Safari and a mid-range Android on real mobile data. Check the
       poster→video fade, that the hero autoplays (iOS Low Power Mode refuses autoplay: the poster
       and a Play button should show), and whether the mobile fetch is acceptable (v2 autoplay loop:
