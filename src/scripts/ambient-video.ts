@@ -96,6 +96,9 @@ export function initAmbientVideos(videos: NodeListOf<HTMLVideoElement>): void {
 
 /** Drawn at 1/3 of CSS size like the hero backdrop: soft under the blur, cheap per frame. */
 const BACKDROP_DOWNSCALE = 3;
+const BACKDROP_FRAME_MS = 80;
+/** The CSS look (AmbientBackdrop.astro), with the blur radius scaled to the 1/3-size canvas. */
+const SOFT_FILTER = "blur(2px) saturate(1.15) brightness(0.62)";
 
 type FrameVideo = HTMLVideoElement & {
   requestVideoFrameCallback?: (cb: () => void) => number;
@@ -105,6 +108,11 @@ function mirror(canvas: HTMLCanvasElement, video: FrameVideo): void {
   const maybeCtx = canvas.getContext("2d");
   if (!maybeCtx) return;
   const ctx: CanvasRenderingContext2D = maybeCtx;
+  // Blur/darken inside the canvas where supported, once per drawn frame, instead of a CSS filter
+  // the compositor re-runs over the full-size section on every frame. Older Safari (no
+  // ctx.filter) keeps the CSS filter, so the text contrast never depends on this.
+  const soft = "filter" in ctx;
+  if (soft) canvas.dataset.soft = "";
 
   const resize = (): void => {
     const r = canvas.getBoundingClientRect();
@@ -121,6 +129,8 @@ function mirror(canvas: HTMLCanvasElement, video: FrameVideo): void {
     const scale = Math.max(canvas.width / sw, canvas.height / sh);
     const w = sw * scale;
     const h = sh * scale;
+    // Resizing the canvas resets context state, so set the filter on every draw.
+    if (soft) ctx.filter = SOFT_FILTER;
     try {
       ctx.drawImage(
         video,
@@ -139,12 +149,19 @@ function mirror(canvas: HTMLCanvasElement, video: FrameVideo): void {
   // One draw per decoded frame where supported; otherwise per animation frame. Both loops
   // stop on their own once the clip pauses (off-screen / hidden tab) and restart on "playing".
   let looping = false;
+  let lastDraw = 0;
   const tick = (): void => {
     if (video.paused || video.ended) {
       looping = false;
       return;
     }
-    draw();
+    // ~12 fps is plenty under a blur and a scrim; drawing every decoded frame cost a canvas
+    // upload (plus the filter) per frame for motion nobody can resolve.
+    const now = performance.now();
+    if (now - lastDraw >= BACKDROP_FRAME_MS) {
+      lastDraw = now;
+      draw();
+    }
     if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(tick);
     else requestAnimationFrame(tick);
   };

@@ -202,10 +202,17 @@ function upgrade(root: HTMLElement): void {
     }
   };
 
+  const railList = root.querySelector<HTMLElement>(".ctr-hero__rail ol");
+  // The dust layer is decorative: 30 fps is plenty and halves its canvas uploads.
+  const FX_STEP = 1 / 30;
+  let fxCarry = 0;
+
   const renderAt = (next: number): void => {
     if (next === p) return;
     p = next;
-    root.style.setProperty("--p", p.toFixed(4));
+    // Only the rail's progress line reads --p: set it there, not on the hero root, so each frame
+    // restyles one element instead of the whole hero subtree.
+    railList?.style.setProperty("--p", p.toFixed(4));
     for (const name of ACT_NAMES) {
       const o = actOpacity(p, ACTS[name]);
       if (
@@ -275,7 +282,11 @@ function upgrade(root: HTMLElement): void {
       render();
       // The FX layer is decorative: if it ever throws, drop it rather than stop the hero.
       try {
-        fx?.update(dt, Math.max(0, p));
+        fxCarry += dt;
+        if (fxCarry >= FX_STEP) {
+          fx?.update(fxCarry, Math.max(0, p));
+          fxCarry = 0;
+        }
       } catch (err) {
         fx = null;
         fxCanvas

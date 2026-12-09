@@ -6,8 +6,9 @@
 // - mirror (no `video`): mirrors frames from the AmbientVideo inside the nearest
 //   [data-ambient-scope] ancestor, so the sharp panel and its backdrop stay in sync and the
 //   clip is fetched and decoded once.
-// - standalone (`video` set): for sections with no sharp panel, plays the clip itself through
-//   the same lazy, visibility-gated AmbientVideo playback.
+// - standalone (`video` set): for sections with no sharp panel, plays a pre-softened 180x320
+//   copy of the clip ("<name>-soft.mp4", scripts/encode-soft-loops.sh: blur and grade baked in,
+//   so no CSS filter runs per frame) through the same lazy, visibility-gated playback.
 // Until a frame shows (or ever, under reduced motion / Save-Data) the blurred poster stands
 // in (src/scripts/ambient-video.ts).
 import { withBase } from "../i18n";
@@ -43,9 +44,9 @@ const { poster, video, scrim = "side", eager = false } = Astro.props;
         loop
         playsinline
         preload="none"
-        width="540"
-        height="960"
-        data-src={withBase(video)}
+        width="180"
+        height="320"
+        data-src={withBase(video.replace(/\.mp4$/, "-soft.mp4"))}
         data-ambient-video
         tabindex="-1"
       />
@@ -78,6 +79,12 @@ const { poster, video, scrim = "side", eager = false } = Astro.props;
   .ambient-backdrop__media {
     opacity: 0;
     transition: opacity 0.4s ease;
+  }
+  /* Filter already applied while drawing (src/scripts/ambient-video.ts), or baked into the
+     "-soft" clip (scripts/encode-soft-loops.sh): nothing left for the compositor to redo. */
+  canvas.ambient-backdrop__media[data-soft],
+  video.ambient-backdrop__media {
+    filter: none;
   }
   canvas.ambient-backdrop__media[data-drawn],
   video.ambient-backdrop__media[data-playing] {
