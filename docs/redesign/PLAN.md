@@ -23,7 +23,7 @@ into `main`. Claude pushes, opens PRs and (since 2026-12-09) merges them itself 
 | 4 | Client footage and photos (2026-12 media drop) | Merged 2026-12-09 | PR #25 |
 | 5 | Trust and legal: privacy page, consent for GA4/Pixel | Merged 2026-12-09 | PR #24 (+ setup walkthrough #23) |
 | 6 | QA fixes: per-page metadata, OG, 404, i18n chrome, a11y | Merged 2026-12-09 | PR #26 |
-| 7 | Owner sign-off pack (go-live runbook = `docs/SETUP_WALKTHROUGH.md` § 10) | PR open 2026-12-09 | `docs/OWNER_SIGNOFF.md` |
+| 7 | Owner sign-off pack (go-live runbook = `docs/SETUP_WALKTHROUGH.md` § 10) | Merged 2026-12-09; awaiting owner reply | PR #27, `docs/OWNER_SIGNOFF.md` |
 
 ## Phase 4 — footage and photos
 
