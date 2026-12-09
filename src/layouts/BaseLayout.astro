@@ -1,7 +1,8 @@
 ---
 import "../styles/global.css";
 import { Font } from "astro:assets";
-import { DIR, LOCALES, path, useTranslations, withBase, type Locale } from "../i18n";
+import { DIR, LOCALES, hasTranslation, path, useTranslations, withBase, type Locale } from "../i18n";
+import { OG_IMAGE, OG_LOCALE, PAGE_META } from "../data/pageMeta";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import StickyCta from "../components/StickyCta.astro";
@@ -15,31 +16,38 @@ import { CONSENT_KEY, GTAG_SRC, googleConsentState } from "../scripts/consent";
 interface Props {
   locale: Locale;
   route: string;
-  title?: string;
-  description?: string;
   jsonLd?: Record<string, unknown>[];
   breadcrumbs?: { name: string; url: string }[];
   /** Home pages: preload the hero poster (LCP). */
   heroPreload?: boolean;
+  /** 404 pages: noindex, no canonical/hreflang, switcher points at locale homes. */
+  notFound?: boolean;
 }
 
 const {
   locale,
   route,
-  title,
-  description,
   jsonLd = [],
   breadcrumbs,
   heroPreload = false,
+  notFound = false,
 } = Astro.props;
 
 const t = useTranslations(locale);
 const isArabic = locale === "ar";
-const pageTitle = title ? `${title} — ${t("meta.title")}` : t("meta.title");
-const pageDescription = description ?? t("meta.desc");
+// Every page has its own title and description (src/data/pageMeta.ts); a missing entry or an
+// untranslated key fails the build rather than falling back to the home copy or to English.
+const meta = PAGE_META[route];
+if (!meta) throw new Error(`No title/description for route "${route}": add it to src/data/pageMeta.ts.`);
+for (const key of [meta.title, meta.desc, "meta.brand", "meta.ogImageAlt"]) {
+  if (!hasTranslation(locale, key)) throw new Error(`Missing "${key}" in ${locale}.json (page ${route}).`);
+}
+const brandName = t("meta.brand");
+const pageTitle = meta.fullTitle ? t(meta.title) : `${t(meta.title)} — ${brandName}`;
+const pageDescription = t(meta.desc);
 const canonicalURL = new URL(path(route, locale), Astro.site);
-// Demo/staging builds (PUBLIC_NOINDEX=true) must never be indexed.
-const noindex = import.meta.env.PUBLIC_NOINDEX === "true";
+// Demo/staging builds (PUBLIC_NOINDEX=true) and 404 pages must never be indexed.
+const noindex = import.meta.env.PUBLIC_NOINDEX === "true" || notFound;
 
 // Consent Mode v2 states handed to the inline head script (analytics are consent-gated; see
 // src/scripts/consent.ts for the whole flow).
@@ -70,11 +78,22 @@ if (/tennessee/i.test(pageTitle) || /tennessee/i.test(pageDescription)) {
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#3c4710" />
     {noindex && <meta name="robots" content="noindex, nofollow" />}
+    {/* Hosts serve only the root 404.html for any missing URL; send /ar/… and /fr/… misses on
+        to their own locale's not-found page (same base path, so it works under /v2/ too). */}
+    {
+      notFound && locale === "en" && (
+        <script is:inline define:vars={{ base: withBase("") }}>
+          var rest = location.pathname.slice(base.length);
+          var m = /^\/(ar|fr)\//.exec(rest);
+          if (m && rest.indexOf("/" + m[1] + "/404") !== 0) location.replace(base + "/" + m[1] + "/404/");
+        </script>
+      )
+    }
     <link rel="icon" href={withBase("/favicon.ico")} sizes="48x48" />
     <link rel="icon" type="image/png" sizes="32x32" href={withBase("/favicon-32.png")} />
     <link rel="apple-touch-icon" href={withBase("/apple-touch-icon.png")} />
     <link rel="manifest" href={withBase("/manifest.webmanifest")} />
-    <link rel="canonical" href={canonicalURL} />
+    {!notFound && <link rel="canonical" href={canonicalURL} />}
     <title>{pageTitle}</title>
     {
       heroPreload &&
@@ -91,18 +110,27 @@ if (/tennessee/i.test(pageTitle) || /tennessee/i.test(pageDescription)) {
     <meta name="description" content={pageDescription} />
 
     {
-      LOCALES.map((loc) => (
-        <link rel="alternate" hreflang={loc} href={new URL(path(route, loc), Astro.site)} />
-      ))
+      !notFound &&
+        LOCALES.map((loc) => (
+          <link rel="alternate" hreflang={loc} href={new URL(path(route, loc), Astro.site)} />
+        ))
     }
-    <link rel="alternate" hreflang="x-default" href={new URL(path(route, "en"), Astro.site)} />
+    {!notFound && <link rel="alternate" hreflang="x-default" href={new URL(path(route, "en"), Astro.site)} />}
 
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={brandName} />
+    <meta property="og:locale" content={OG_LOCALE[locale]} />
+    {LOCALES.filter((loc) => loc !== locale).map((loc) => <meta property="og:locale:alternate" content={OG_LOCALE[loc]} />)}
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={pageDescription} />
-    <meta property="og:url" content={canonicalURL} />
-    <meta property="og:image" content={new URL(withBase("/og-image.jpg"), Astro.site)} />
+    {!notFound && <meta property="og:url" content={canonicalURL} />}
+    <meta property="og:image" content={new URL(withBase(OG_IMAGE.src), Astro.site)} />
+    <meta property="og:image:type" content={OG_IMAGE.type} />
+    <meta property="og:image:width" content={String(OG_IMAGE.width)} />
+    <meta property="og:image:height" content={String(OG_IMAGE.height)} />
+    <meta property="og:image:alt" content={t("meta.ogImageAlt")} />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image:alt" content={t("meta.ogImageAlt")} />
 
     {allSchemas.map((schema) => <JsonLd data={schema} />)}
 
@@ -151,7 +179,7 @@ if (/tennessee/i.test(pageTitle) || /tennessee/i.test(pageDescription)) {
       {t("a11y.skip")}
     </a>
     {analyticsEnabled && <ConsentBanner locale={locale} />}
-    <Header locale={locale} route={route} />
+    <Header locale={locale} route={route} switcherRoute={notFound ? "/" : undefined} />
     <main id="main" class="flex-1">
       <slot />
     </main>

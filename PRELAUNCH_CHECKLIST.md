@@ -136,8 +136,22 @@ it should be resolved before the site goes live publicly.
       production builds don't set it.
 - [ ] `npm run check` and `npm run test:e2e` both currently pass — re-run after any content
       swap above.
-- [ ] Replace `public/og-image.jpg` (currently a TripAdvisor photo reused as a placeholder)
-      with a purpose-made 1200×630 OG image once hero imagery is finalized.
+- [x] `public/og-image.jpg` is CTR's own photo at 1200×630 (Phase 4); Phase 6 added
+      `og:image:width/height/type/alt`, `og:locale` (+ alternates) and `og:site_name`. Check the
+      preview with Facebook's Sharing Debugger once the production domain is live.
+- [x] Per-page titles and meta descriptions in EN/AR/FR (Phase 6, 2026-12-09): every page used the
+      home description; now each route has its own (`src/data/pageMeta.ts`, build fails if one is
+      missing or untranslated). EN titles ≤ 60 characters. Owner to approve the new copy
+      (`src/i18n/REVIEW_NOTES.md`).
+- [x] 404 page in EN/AR/FR (Phase 6): root `404.html` (noindex, out of the sitemap) forwards `/ar/…`
+      and `/fr/…` misses to `/ar/404/` and `/fr/404/`. On the GitHub Pages preview, misses under
+      `/v2/` fall through to v1's root 404 (one Pages site per repo), so view it directly at
+      `/cedarstrailriding/v2/404.html`; on Vercel it is served for every missing URL.
+- [x] Accessibility fixes from the 2026-12-09 audit (Phase 6): hard-coded English in the footer, the
+      language switcher and the nav landmark names; switcher names now contain their visible text
+      (WCAG 2.5.3); no letter-spacing on Arabic footer headings or the credit line; trail "Ask about
+      this trail" links name their trail for screen readers; home carousels are tab stops only where
+      they scroll; top strip and phone action bar are labelled landmarks.
 - [ ] Swap the stylized Lebanon outline in `src/components/LebanonMap.astro` (hand-approximated,
       not survey-accurate) for a proper traced map if the client wants pixel-perfect geography.
 
@@ -151,7 +165,7 @@ it should be resolved before the site goes live publicly.
 ## i18n completeness (2026-09-20)
 - [x] All 142 EN keys now exist in AR and FR (46 + trail descriptors/durations added as drafts; no more silent English fallback on `/ar/` and `/fr/`).
 - [x] AR/FR review of all newly added strings — approved 2026-10-01 (listed in `src/i18n/REVIEW_NOTES.md`).
-- [ ] Testimonials (`src/data/testimonials.ts`) are English source reviews shown as-is on AR/FR pages — decide: keep original language with a label, or commission approved translations.
+- [ ] Testimonials (`src/data/testimonials.ts`) are English source reviews shown as-is on AR/FR pages (since Phase 6 marked `lang="en"` `dir="ltr"`, so screen readers and RTL layout handle them) — owner to decide: keep them in English, or commission approved translations.
 
 ## Hosting (Vercel)
 - [x] GitHub repo `KiTS-Solutions/cedarstrailriding` (private); Vercel project `cedarstrailriding` created (team "casio699's projects"), not yet linked to Git or deployed.
@@ -178,7 +192,7 @@ Source: `brief/18_client_answers_2026-12-04.md`. The owner chose to publish his 
       credit" is ambiguous; the site only says short rides need a deposit), **weather cancellations**
       (FAQ now says "we'll reschedule with you", with no refund promise), **minimum rider age**
       (`faq.2.a` still says "to confirm"), the **Lebanon By Saddle schedule** link, and the
-      **Xtreme / X-treme** spelling.
+      ~~**Xtreme / X-treme** spelling~~ (settled 2026-12-09: "Cedars Xtreme").
 - [ ] Confirm that "including meals & transportation" applies to the half and full day only. The
       groups page currently shows it that way.
 - [ ] Owner review of the new trail descriptions (Mini Trail, Pines-Wild Pines, Green Fields,

@@ -67,8 +67,15 @@ function serve(root, listenPort) {
       res.writeHead(200, { "Content-Type": type, "Accept-Ranges": "bytes", "Content-Length": data.length });
       res.end(data);
     } catch {
-      res.writeHead(404, { "Content-Type": "text/plain" });
-      res.end("Not found");
+      // Like Vercel and GitHub Pages: any miss gets the site's root 404.html, with a 404 status.
+      try {
+        const page = await readFile(join(root, "404.html"));
+        res.writeHead(404, { "Content-Type": CONTENT_TYPES[".html"], "Content-Length": page.length });
+        res.end(page);
+      } catch {
+        res.writeHead(404, { "Content-Type": "text/plain" });
+        res.end("Not found");
+      }
     }
   });
   server.listen(listenPort, () => {

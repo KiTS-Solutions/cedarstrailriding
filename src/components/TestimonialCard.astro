@@ -8,7 +8,9 @@ interface Props {
 const { testimonial } = Astro.props;
 ---
 
-<figure class="card flex flex-col gap-3 p-6" data-reveal>
+{/* Quotes are the reviewers' own English words (not translated), so they're marked lang="en" for
+    screen readers and dir="ltr" so the quote marks and full stop stay put on /ar/. */}
+<figure class="card flex flex-col gap-3 p-6" data-reveal lang="en" dir="ltr">
   <blockquote class="font-display text-lg leading-snug text-cedar-deep">
     “{testimonial.quote}”
   </blockquote>

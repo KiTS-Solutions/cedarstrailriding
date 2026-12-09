@@ -1,0 +1,13 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import NotFoundSection from "../sections/NotFoundSection.astro";
+import type { Locale } from "../i18n";
+
+// Served for any missing URL: hosts serve the root 404.html, which forwards /ar/… and /fr/…
+// misses to their own locale's copy (see BaseLayout's notFound handling).
+const locale: Locale = "en";
+---
+
+<BaseLayout locale={locale} route="/404/" notFound>
+  <NotFoundSection locale={locale} />
+</BaseLayout>
