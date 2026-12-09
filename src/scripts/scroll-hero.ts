@@ -155,7 +155,7 @@ function upgrade(root: HTMLElement): void {
     : smallLandscape
       ? (root.dataset.videoCompact ?? root.dataset.videoDesktop)
       : lite
-        ? root.dataset.videoMobile
+        ? (root.dataset.videoLite ?? root.dataset.videoMobile)
         : root.dataset.videoDesktop;
   if (!src) throw new HeroError("missing data-video-* source");
 
@@ -172,6 +172,7 @@ function upgrade(root: HTMLElement): void {
   let focusInside = false;
   let halted = false;
   let pendingSeek: number | null = null;
+  let posterReady = false;
   const lastOpacity: Record<ActName, number> = {
     intro: -1,
     ridge: -1,
@@ -299,6 +300,8 @@ function upgrade(root: HTMLElement): void {
       video.pause();
       return;
     }
+    // The poster is the LCP element: the clip must not compete with it for bandwidth.
+    if (!posterReady) return;
     if (!video.getAttribute("src")) {
       video.src = src;
       video.preload = "auto";
@@ -391,6 +394,23 @@ function upgrade(root: HTMLElement): void {
   });
 
   // ---- Start ----
+  // Start the clip only once the poster has painted (QA 2026-12-09: on /ar/ and /fr/ the
+  // 1 MB+ clip was requested alongside the poster and became the LCP element, over 2.5 s on
+  // mobile). Two frames after the poster loads = it has been painted.
+  const poster = root.querySelector<HTMLImageElement>(".ctr-hero__poster");
+  const afterPaint = (): void => {
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        posterReady = true;
+        sync();
+      }),
+    );
+  };
+  if (!poster || (poster.complete && poster.naturalWidth > 0)) afterPaint();
+  else {
+    poster.addEventListener("load", afterPaint, { once: true });
+    poster.addEventListener("error", afterPaint, { once: true });
+  }
   const hashChapter = CHAPTERS.find((c) => `#${c.id}` === location.hash);
   jumpTo(hashChapter?.p ?? 0);
   resizeBackdrop();

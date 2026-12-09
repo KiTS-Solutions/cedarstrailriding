@@ -5,7 +5,7 @@
 // "static": the poster and Act I only.
 import { useTranslations, path, withBase, type Locale } from "../i18n";
 import { contact } from "../data/siteSettings";
-import { heroMedia, HERO_MOBILE_MEDIA } from "../data/heroMedia";
+import { heroAsset, heroMedia, HERO_MOBILE_MEDIA } from "../data/heroMedia";
 
 interface Props {
   locale: Locale;
@@ -16,7 +16,7 @@ const t = useTranslations(locale);
 
 const { lat, lng } = contact.coordinates;
 const coords = `${lat.toFixed(2)}°N ${lng.toFixed(2)}°E`;
-const media = withBase(heroMedia.dir);
+const asset = (name: string): string => withBase(heroAsset(name));
 const panel = heroMedia.layout === "panel";
 const { poster } = heroMedia;
 
@@ -33,9 +33,10 @@ const chapters = [
   data-mode="static"
   data-layout={heroMedia.layout}
   data-fx={heroMedia.fx}
-  data-video-desktop={`${media}/${heroMedia.video.desktop}`}
-  data-video-mobile={`${media}/${heroMedia.video.mobile}`}
-  data-video-compact={`${media}/${heroMedia.video.compact}`}
+  data-video-desktop={asset(heroMedia.video.desktop)}
+  data-video-mobile={asset(heroMedia.video.mobile)}
+  data-video-compact={asset(heroMedia.video.compact)}
+  data-video-lite={heroMedia.video.lite ? asset(heroMedia.video.lite) : undefined}
   aria-label={t("hero.aria")}
 >
   <a href="#trails" class="ctr-hero__skip" data-hero-skip>{t("hero.skip")}</a>
@@ -47,10 +48,10 @@ const chapters = [
           <picture>
             <source
               media={HERO_MOBILE_MEDIA}
-              srcset={`${media}/${poster.mobile}`}
+              srcset={asset(poster.mobile)}
               type="image/webp"
             />
-            <img src={`${media}/${poster.desktop.src}`} alt="" width="36" height="64" decoding="async" />
+            <img src={asset(poster.desktop.src)} alt="" width="36" height="64" decoding="async" />
           </picture>
           <canvas width="1" height="1" data-hero-backdrop />
         </div>
@@ -60,11 +61,11 @@ const chapters = [
       <picture>
         <source
           media={HERO_MOBILE_MEDIA}
-          srcset={`${media}/${poster.mobile}`}
+          srcset={asset(poster.mobile)}
           type="image/webp"
         />
         <img
-          src={`${media}/${poster.desktop.src}`}
+          src={asset(poster.desktop.src)}
           alt=""
           width={poster.desktop.width}
           height={poster.desktop.height}
@@ -254,18 +255,31 @@ const chapters = [
     display: none;
   }
 
-  /* ---- Copy (static mode: normal flow, Act I only) ---- */
+  /* ---- Copy (static mode: Act I only) ----
+     Same grid as play mode, with Acts II and III laid out but invisible, so the static -> play
+     upgrade moves nothing (it measured CLS 0.04 on the full-bleed layout when static mode used
+     normal flow). visibility:hidden also keeps them out of the accessibility tree. */
   .ctr-hero__acts {
     position: relative;
     z-index: 1;
+    display: grid;
     width: 100%;
     max-width: 80rem;
     margin-inline: auto;
     padding: 4rem 1.25rem;
   }
+  .ctr-hero__act {
+    grid-area: 1 / 1;
+    align-self: center;
+    width: min(46rem, 100%);
+  }
   .ctr-hero__act--ridge,
   .ctr-hero__act--ride {
-    display: none;
+    visibility: hidden;
+  }
+  .ctr-hero[data-mode="play"] .ctr-hero__act--ridge,
+  .ctr-hero[data-mode="play"] .ctr-hero__act--ride {
+    visibility: visible;
   }
   .ctr-hero__eyebrow {
     display: flex;
@@ -361,10 +375,6 @@ const chapters = [
   /* ---- Play mode (JS-enabled, capable devices only) ----
      Still one screen: the acts stack in one grid cell (so the stage sizes to the tallest) and
      cross-fade in place as the loop plays. */
-  .ctr-hero[data-mode="play"] .ctr-hero__acts {
-    display: grid;
-    padding-inline: 1.25rem;
-  }
   .ctr-hero[data-mode="play"] .ctr-hero__act {
     grid-area: 1 / 1;
     display: block;
@@ -401,7 +411,7 @@ const chapters = [
     margin-inline-start: auto;
   }
   @media (min-width: 768px) {
-    .ctr-hero[data-mode="play"] .ctr-hero__acts {
+    .ctr-hero__acts {
       max-width: none;
       padding-inline: 7.5rem 8vw;
     }

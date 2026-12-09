@@ -3,7 +3,7 @@ import { useTranslations, type Locale } from "../i18n";
 import { horses, HORSE_PLACEHOLDER_COUNT } from "../data/horses";
 import HorseCard from "../components/HorseCard.astro";
 import PageBand from "../components/PageBand.astro";
-import { v2Clips } from "../data/heroMedia";
+import { photos } from "../data/heroMedia";
 
 interface Props {
   locale: Locale;
@@ -19,7 +19,7 @@ const horseSlots = horses.length > 0 ? horses : Array.from({ length: HORSE_PLACE
   title={t("home.horsesHeading")}
   crumb={t("nav.horsesShort")}
   lead={t("home.horsesIntro")}
-  media={{ poster: v2Clips.group.poster }}
+  media={{ poster: `${photos.groupLine.src}-1600.webp` }}
 />
 
 <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 text-center">
