@@ -143,6 +143,10 @@ it should be resolved before the site goes live publicly.
       page's one big initial style/layout task (~300 ms at 4× CPU, the long home DOM) now lands after
       FCP and is counted. A throttled trace shows no long task after the clip starts. Lever if
       needed: a lighter home DOM/CSS.
+      **Fixed in PR #32:** home sections + footer use `content-visibility: auto`, so the first layout
+      covers ~160 boxes instead of ~1,040. Preview re-measured (median of 3): mobile TBT 20 ms `/`,
+      57 ms `/ar/`, 1 ms `/fr/`; LCP 1.58 / 1.41 / 1.58 s; CLS ≤ 0.002; score 99–100. (#32 also fixed
+      the hero clip, which #29 had left playing at 1280x720 as a box on wide screens.)
 - [ ] Real-device pass: iPhone Safari and a mid-range Android on real mobile data. Check the
       poster→video fade, that the hero autoplays (iOS Low Power Mode refuses autoplay: the poster
       and a Play button should show), and whether the mobile fetch is acceptable (v2 autoplay loop:
