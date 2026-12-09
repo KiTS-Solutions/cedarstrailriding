@@ -12,7 +12,8 @@ Printable version (PDF, with the screenshots): [`signoff/CTR-website-signoff-pac
 
 The redesigned Cedars Trail Riding website is complete and ready for your review. It is a
 ten-page site in English, Arabic and French, built around CTR's own footage and photos, your
-published price list and a booking request form that reaches you by email and WhatsApp.
+published price list, and a booking request form that reaches you by email, next to WhatsApp and call
+buttons on every page.
 
 What we need from you, in order of priority:
 
@@ -20,11 +21,14 @@ What we need from you, in order of priority:
    Screenshots of every page are in Appendix A if you prefer to review on paper.
 2. **Confirm or correct the 20 assumptions** we made on your behalf (section 4). Each one is
    live on the preview today; a single "approved" or a correction per line is enough.
-3. **Send the 9 missing items** in section 5. The most important are your deposit and
+3. **Send the 10 missing items** in section 5. The most important are your deposit and
    weather-cancellation terms, the minimum rider age and your registered business name; until
    they arrive, the site shows neutral wording or "coming soon" in their place, never invented
    details.
 4. **Sign the approval** in section 8 so we can publish the site on cedarstrailriding.com.
+
+We suggest returning sections 4, 5 and 8 by **16 December 2026**; items you cannot answer by
+then can follow later, and the site will launch with their neutral wording.
 
 Nothing goes live until you sign. The current website stays online, unchanged, until then.
 Going live itself takes one working session once the accounts in section 7 are in place.
@@ -36,7 +40,8 @@ Going live itself takes one working session once the accounts in section 7 are i
 - **Link:** <https://kits-solutions.github.io/cedarstrailriding/v2/>. Arabic is at `/v2/ar/`
   and French at `/v2/fr/`; the language buttons (EN · ع · FR) in the header switch between them
   on any page.
-- **This is a private preview.** It is hidden from Google. The booking form on it is live:
+- **This preview is unlisted, not private.** Anyone with the link can open it, but it is hidden
+  from Google. The booking form on it is live:
   requests sent from it arrive at info@cedarstrailriding.com, so please write "TEST" in any
   request you send while reviewing.
 - **Check on your phone first.** Most of your visitors will arrive from Instagram on a phone.
@@ -55,10 +60,10 @@ Going live itself takes one working session once the accounts in section 7 are i
 | Groups & events | Schools, hiking with horses, corporate team-building, birthdays and proposals, with your group prices |
 | Meet the horses | Introduction to the herd; individual horse profiles show "coming soon" until you send them |
 | About | Mission, values and "Managed by Cedars Xtreme"; the founder story shows "coming soon" |
-| Gallery | CTR's own photos and video stills |
+| Gallery | CTR's own photos and video stills, plus three photos taken from your TripAdvisor listing (to confirm: item 5.10) |
 | FAQ | 14 common questions (experience, children, clothing, weather, prices, helmets, booking) |
 | Book / Contact | Booking request form, WhatsApp, both phone numbers, email and the meeting-point map |
-| Privacy policy | How visitor details are handled (draft, needs your review: item 5.5) |
+| Privacy policy | How visitor details are handled (draft, needs your review: item 5.6) |
 
 ---
 
@@ -70,7 +75,7 @@ Going live itself takes one working session once the accounts in section 7 are i
 | Trail renames: Pine Trail → Wild Pines, Beit Eddine Trail → Beiteddine Palace, Custom Trails → Private Tours. Marj Bisri and Barouk Cedars kept. | 4 December 2026 |
 | Meeting point: the Google Maps pin `MHQQ+FQ9`, Samqaniyeh. | 4 December 2026 |
 | Brand spelling: **Cedars Xtreme**. | 9 December 2026 |
-| All footage and photos are CTR's own and free to use. The site never states where a clip or photo was filmed. | 9 December 2026 |
+| All of CTR's footage and photos are CTR's own and free to use, and the place where each clip was filmed does not need to be stated. (Three gallery photos come from your TripAdvisor listing instead: item 5.10.) | 9 December 2026 |
 | Contact details shown exactly: +961 70 211 041 and +961 76 004 686 (both on WhatsApp), info@cedarstrailriding.com. | Original brief |
 
 ---
@@ -95,9 +100,9 @@ Each line is visible on the preview. Reply "approved", or give the correction.
 
 | # | What the site currently says or does | Where |
 |---|---|---|
-| 4.8 | Deposit: *"Short rides are confirmed with a deposit; we'll share the details when you book."* No amount, deadline or refund terms are stated. | FAQ, booking form |
+| 4.8 | Deposit: *"Short rides are confirmed with a deposit — we'll share the details when you book."* (FAQ) and *"Short rides are confirmed with a deposit."* (booking form). No amount, deadline or refund terms are stated. | FAQ, booking form |
 | 4.9 | Weather: *"Rides are weather-dependent; if conditions aren't safe, we'll reschedule with you."* No refund is promised. | FAQ |
-| 4.10 | Children: *"With a local guide, even kids can ride. (Minimum age to confirm.)"* | FAQ |
+| 4.10 | Children: *"Yes — with a local guide, even kids can ride. (Minimum age to confirm.)"* | FAQ |
 | 4.11 | The form is a **booking request**, not an instant booking: *"we'll follow up with availability"*. No reply time (such as "within 24 hours") is promised. | Booking form |
 | 4.12 | The trust line reads **"Rated 4.9 on Google · 5.0 on TripAdvisor"** and **"Free safety gear included"**. Ratings change over time; please confirm they are still current. | Home |
 
@@ -137,6 +142,7 @@ Nothing is invented in the meantime.
 | 5.7 | **Founder story**: name, how CTR started, founding year, a photo. | "Founder story — coming soon" |
 | 5.8 | **Horses and team**: name, a sentence on personality and a portrait for each horse; names, roles and photos of the guides (only "Robin" is confirmed). | "Coming soon — we're introducing you to the herd." |
 | 5.9 | **Approval of each review quote**, word for word, or replacement quotes you have permission to use. | Paraphrased quotes (4.13) |
+| 5.10 | **The three photos taken from your TripAdvisor listing** (in the gallery): confirm they are CTR's own or that you have permission to use them, or ask us to remove them; CTR's own photos can replace them. | Shown, pending your confirmation |
 
 Also helpful, not blocking: group size, age and weight limits per trail; sleeping, meals and
 luggage arrangements on the multi-day treks; which trails run in which months; links for

@@ -1,6 +1,6 @@
 // Captures the owner sign-off screenshots (docs/signoff/): every page in EN and AR at 375 and 1440 px,
 // full page, reduced motion. Serve dist/ first (npm run build && PORT=4475 npm run preview:static), then:
-//   node scripts/capture-signoff-screenshots.mjs http://localhost:4475 <outdir>
+//   node scripts/signoff/capture-screenshots.mjs http://localhost:4475 <outdir>
 import { chromium } from "@playwright/test";
 const [, , origin, out] = process.argv;
 const PAGES = [
