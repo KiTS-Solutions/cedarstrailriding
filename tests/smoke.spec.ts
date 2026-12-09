@@ -1350,6 +1350,15 @@ test.describe("Motion system", () => {
     expect(overflow).toBe(0);
   });
 
+  test("trail ribbon names exactly the trails carded above it", async ({ page }) => {
+    await page.goto("/");
+    const cards = await page.locator("#trails .card h3, #trails .card h2").allTextContents();
+    const ribbon = await page.locator("[data-marquee-track] > span:not(.text-gold)").allTextContents();
+    const unique = [...new Set(ribbon.map((s) => s.trim()))];
+    expect(cards.length).toBeGreaterThan(0);
+    expect(unique).toEqual(cards.map((s) => s.trim()));
+  });
+
   test("home pathway card morphs into the destination band (view transition)", async ({ page }) => {
     await page.goto("/");
     await page.evaluate(() =>

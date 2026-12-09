@@ -3,9 +3,10 @@
 // as the page scrolls (scroll-driven, global.css [data-marquee-track]); static where that isn't
 // supported or under reduced motion. aria-hidden: the same names are in the cards above.
 // overflow-clip (not hidden): a scroll container would capture the view() timeline and freeze it.
-import { trails } from "../data/trails";
+import { trailsIn } from "../data/trails";
 
-const names = trails.filter((trail) => trail.id !== "custom-trails").map((trail) => trail.name);
+// Same set as the home trail cards above it (daily, historical and special trails).
+const names = trailsIn("shouf", "historical", "special").map((trail) => trail.name);
 const loop = [...names, ...names];
 ---
 
