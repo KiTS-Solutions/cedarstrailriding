@@ -111,6 +111,15 @@
 }
 
 @layer components {
+  /* Below-the-fold blocks (home sections, footer): the browser skips their style, layout and paint
+     until they near the viewport. The home page's first layout covered ~1,040 boxes (~90 ms
+     unthrottled, ~300 ms at 4x CPU) and was the whole of its Total Blocking Time. `auto` in the
+     intrinsic size makes a block keep its real height once rendered, so scrolling back stays put. */
+  .defer-render {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 800px;
+  }
+
   .btn-primary {
     @apply inline-flex items-center justify-center rounded-full px-6 py-3 font-medium transition-colors duration-200 bg-gold text-ink hover:bg-cedar-deep hover:text-warm-white;
   }

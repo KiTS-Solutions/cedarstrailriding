@@ -216,10 +216,13 @@ const chapters = [
        it is larger: on fractional-DPR phones the stage height is fractional, the video layer
        snaps up a pixel and its first frame "beat" the poster, moving LCP to whenever the clip
        arrived (2.6-3.1 s in Lighthouse instead of 1.7 s). The poster beneath is frame 0 of the
-       same clip under the edge vignette, so the hairline doesn't show. */
+       same clip under the edge vignette, so the hairline doesn't show.
+       Sized explicitly: a <video> is a replaced element, so `inset` alone doesn't stretch it — with
+       width/height auto it falls back to the clip's own 1280x720 and leaves a sharp box on wide
+       screens (the regression from PR #29). */
     inset: 1px;
-    width: auto;
-    height: auto;
+    width: calc(100% - 2px);
+    height: calc(100% - 2px);
   }
   .ctr-hero[data-mode="play"] .ctr-hero__video {
     display: block;
@@ -431,7 +434,9 @@ const chapters = [
   @media (min-width: 768px) {
     .ctr-hero__acts {
       max-width: none;
-      padding-inline: 7.5rem 8vw;
+      /* Clear of the chapter rail (inline-start gutter; its labels run to ~11rem in FR, "03 CHEVAUCHÉE"),
+         which the h1's big serif used to touch at 1024-1440px. */
+      padding-inline: 12.5rem 8vw;
     }
   }
 
