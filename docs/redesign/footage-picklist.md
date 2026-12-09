@@ -7,6 +7,11 @@ there; landscape clips go to the hero (wide screens) and the gallery.
 
 **Approve, strike or swap any line.** Nothing is encoded until this list is approved.
 
+> **Status 2026-12-10:** encoded and live on the redesign preview (Phase 4). Since PR #36 every trail
+> card and groups card also shows a *representative* still (`scripts/encode-card-stills.sh`),
+> deliberately rider-forward and not a claim about where that trail goes. The owner check below
+> still applies to those stills.
+
 ## Proposed picks
 
 | # | Clip | Orientation | Range | What it shows | Proposed use |
@@ -38,6 +43,7 @@ there; landscape clips go to the hero (wide screens) and the gallery.
 ## Needed from the owner before these go live
 
 - Confirmation that CTR owns this footage and everyone recognisable agreed to appear.
-- **Where each picked clip was filmed.** The site never labels a place or assigns a clip to a
-  named trail without it. The snow-range shots may be outside the Shouf (e.g. Lebanon By Saddle
+- **Where each picked clip was filmed.** The site never labels a place. Trail cards carry
+  representative rider-forward stills (KiTS decision, 2026-12-10), not per-trail footage; the
+  owner should OK them or send one photo per trail. The snow-range shots may be outside the Shouf (e.g. Lebanon By Saddle
   rides), which matters because the hero copy says "Shouf".

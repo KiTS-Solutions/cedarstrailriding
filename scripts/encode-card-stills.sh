@@ -13,14 +13,14 @@ OUT="public/images/cards"
 mkdir -p "$OUT"
 GRADE="eq=saturation=1.06:contrast=1.03"
 
-# card <id> <source> <seek seconds>
+# card <id> <source> <seek seconds> [extra filter, e.g. hflip]
 card() {
-  local id="$1" file="$2" t="$3"
+  local id="$1" file="$2" t="$3" extra="${4:+,$4}"
   [ -f "$file" ] || file="$SRC_DIR/$file"
   for w in 640 960; do
     local h=$((w * 10 / 16))
     ffmpeg -hide_banner -loglevel error -y -ss "$t" -i "$file" -frames:v 1 \
-      -vf "scale=${w}:${h}:force_original_aspect_ratio=increase:flags=lanczos,crop=${w}:${h},gblur=sigma=0.6,${GRADE}" \
+      -vf "scale=${w}:${h}:force_original_aspect_ratio=increase:flags=lanczos,crop=${w}:${h},gblur=sigma=0.6,${GRADE}${extra}" \
       -c:v libwebp -quality 50 "$OUT/$id-$w.webp"
     [ -s "$OUT/$id-$w.webp" ] || { echo "empty output: $id-$w" >&2; exit 1; }
   done
@@ -29,9 +29,9 @@ card() {
 # Trail cards (ids = slugified trail names, src/data/trails.ts)
 card mini-trail          JADZ1830.MOV                    33.3
 card wild-pines          DJI_20250329232256_0027_D.MP4   17.0
-card pines-wild-pines    DJI_20250329232256_0027_D.MP4   30.6
-card rocky-trail         DJI_20250323164858_0026_D.MP4   19.5
-card green-fields        DJI_20250323163750_0015_D.MP4   54.8
+card pines-wild-pines    DJI_20250329232256_0027_D.MP4    5.0 hflip
+card rocky-trail          DJI_20250309095855_0001_D.MP4   30.0
+card green-fields         DJI_20260723100951_0007_D.MP4   22.0
 card panoramic-trail     DJI_20250323162356_0007_D.MP4   71.0
 card mir-amin-palace     DJI_20250309095855_0001_D.MP4   20.0
 card beiteddine-palace   DJI_20251109122235_0005_D.MP4   55.4

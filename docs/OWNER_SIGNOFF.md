@@ -143,6 +143,7 @@ Nothing is invented in the meantime.
 | 5.8 | **Horses and team**: name, a sentence on personality and a portrait for each horse; names, roles and photos of the guides (only "Robin" is confirmed). | "Coming soon — we're introducing you to the herd." |
 | 5.9 | **Approval of each review quote**, word for word, or replacement quotes you have permission to use. | Paraphrased quotes (4.13) |
 | 5.10 | **The three photos taken from your TripAdvisor listing** (in the gallery): confirm they are CTR's own or that you have permission to use them, or ask us to remove them; CTR's own photos can replace them. | Shown, pending your confirmation |
+| 5.11 | **A photo for each trail.** Each trail card currently shows a representative frame from your own footage, not footage of that trail. OK them as they are, tell us any that mislead, or send one photo per trail. | Representative stills from your footage |
 
 Also helpful, not blocking: group size, age and weight limits per trail; sleeping, meals and
 luggage arrangements on the multi-day treks; which trails run in which months; links for
