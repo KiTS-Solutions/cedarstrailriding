@@ -1,4 +1,6 @@
 ---
+import { withBase } from "../i18n";
+
 interface Props {
   name: string;
   audience?: string;
@@ -6,15 +8,37 @@ interface Props {
   index?: number;
   /** h2 when the card sits directly under the page's h1 (/groups/), h3 under a section h2. */
   headingLevel?: 2 | 3;
+  /** Decorative still base path (without "-640.webp" / "-960.webp"), scripts/encode-card-stills.sh. */
+  image?: string;
 }
 
-const { name, audience, index, headingLevel = 2 } = Astro.props;
+const { name, audience, index, headingLevel = 2, image } = Astro.props;
 const Heading = headingLevel === 2 ? "h2" : "h3";
 ---
 
-<article class="card flex h-full flex-col gap-3 p-6" data-reveal>
-  {index !== undefined && <span class="font-display text-sm font-semibold text-gold-deep">{String(index).padStart(2, "0")}</span>}
-  <Heading class="font-display text-xl font-semibold text-cedar-deep">{name}</Heading>
-  <span class="gold-rule"></span>
-  {audience && <p class="text-sm text-ink/80">{audience}</p>}
+<article class="card flex h-full flex-col overflow-hidden" data-reveal>
+  {
+    image && (
+      <div class="aspect-[16/10] overflow-hidden bg-cedar-deep">
+        <img
+          src={withBase(`${image}-640.webp`)}
+          srcset={`${withBase(`${image}-640.webp`)} 640w, ${withBase(`${image}-960.webp`)} 960w`}
+          sizes="(min-width: 640px) 360px, 100vw"
+          alt=""
+          width="640"
+          height="400"
+          loading="lazy"
+          decoding="async"
+          class="h-full w-full object-cover"
+          data-experience-image
+        />
+      </div>
+    )
+  }
+  <div class="flex flex-1 flex-col gap-3 p-6">
+    {index !== undefined && <span class="font-display text-sm font-semibold text-gold-deep">{String(index).padStart(2, "0")}</span>}
+    <Heading class="font-display text-xl font-semibold text-cedar-deep">{name}</Heading>
+    <span class="gold-rule"></span>
+    {audience && <p class="text-sm text-ink/80">{audience}</p>}
+  </div>
 </article>

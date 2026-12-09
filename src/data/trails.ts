@@ -24,10 +24,29 @@ export type Trail = {
   /** English fallback for the card body when no `trail.<id>.descriptor` string exists. */
   summary: string;
   features: string | null;
+  /** Card still base path, without the "-640.webp" / "-960.webp" suffix. */
   image?: string;
 };
 
 const featured = new Set(["Barouk Cedars Trail", "Marj Bisri Trail"]);
+
+// Representative card stills from CTR's own footage (scripts/encode-card-stills.sh), until the
+// owner sends a photo per trail. Rider-forward frames where the landscape is incidental: they
+// are not claims about where a trail goes. A trail missing here keeps the drawn ridge.
+const cardStills = new Set([
+  "mini-trail",
+  "wild-pines",
+  "pines-wild-pines",
+  "rocky-trail",
+  "green-fields",
+  "panoramic-trail",
+  "mir-amin-palace",
+  "beiteddine-palace",
+  "barouk-cedars-trail",
+  "marj-bisri-trail",
+  "north-to-south",
+  "private-tours",
+]);
 
 function slugify(name: string): string {
   return name
@@ -38,6 +57,7 @@ function slugify(name: string): string {
 
 export const trails: Trail[] = siteFacts.offerings.trail_rides.map((trail) => ({
   id: slugify(trail.name),
+  image: cardStills.has(slugify(trail.name)) ? `/images/cards/${slugify(trail.name)}` : undefined,
   name: trail.name,
   group: trail.group as TrailGroup,
   difficulty: (trail.difficulty as Difficulty) ?? null,

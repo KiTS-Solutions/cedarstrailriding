@@ -123,8 +123,13 @@ backend, deployed to Vercel. Full context: `brief/README.md` and `brief/HANDOFF.
   lead) over a blurred v2 backdrop, with a sharp 9:16 panel on md+ (video loop or still). The clip
   never loads on phones (panel hidden). Footage per page: trails=gallop, treks=ridge, groups=group,
   about/contact=flag; horses/gallery/faq use stills. Swap in client photos via `media.poster`.
-- **Trail cards** (`TrailCard.astro`): until per-trail photos exist, a ridge silhouette generated
-  from the trail id (a drawing, never another trail's photo); `trail.image` replaces it when set.
+- **Trail cards** (`TrailCard.astro`): until per-trail photos exist, each card shows a
+  *representative* still from CTR's own footage (`cardStills` in `src/data/trails.ts`, encoded by
+  `scripts/encode-card-stills.sh` to `public/images/cards/<id>-{640,960}.webp`, `alt=""`).
+  Rider-forward frames where the landscape is incidental — never pick a frame that reads as a
+  specific place (no landmarks, no snow-range vista on a named trail). A trail not in `cardStills`
+  falls back to a ridge silhouette drawn from its id. Groups experience cards use the same stills
+  (`exp-*`). Horses keep their placeholders until the owner sends horse photos.
 - **Hero:** src/components/ScrollHero.astro + src/scripts/{scroll-hero,hero-fx,hero-math}.ts — one-screen autoplaying video loop (acts cross-fade with the footage, pause button, rail jumps) with static fallback; the names predate the switch from scroll-scrubbing. Footage variant is `HERO_VARIANT` in `src/data/heroMedia.ts`: **v2** (live) = CTR's own vertical footage, portrait-panel layout on wide screens; **v1** = the old AI-generated landscape clip, kept as a fallback (git tag `hero-v1`). The v2 master (`horse-hero-v2/*.MOV`, git-ignored, ~150 MB) also feeds the `AmbientVideo.astro` / `AmbientBackdrop.astro` loops (the first-visit WelcomeLoader was removed in the redesign) — regenerate everything with `scripts/encode-hero-v2.sh`. See README.md § Hero.
 
 ## Non-negotiables

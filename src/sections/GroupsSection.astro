@@ -32,9 +32,9 @@ const eventRows = events.per_person.map((row) => ({
 
 <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
   <div class="grid gap-6 sm:grid-cols-3">
-    <ExperienceCard index={1} name={t("groups.hiking")} audience={t("groups.hikingNote")} />
-    <ExperienceCard index={2} name={t("groups.business")} audience={t("groups.businessNote")} />
-    <ExperienceCard index={3} name={t("groups.custom")} />
+    <ExperienceCard index={1} name={t("groups.hiking")} audience={t("groups.hikingNote")} image="/images/cards/exp-hiking" />
+    <ExperienceCard index={2} name={t("groups.business")} audience={t("groups.businessNote")} image="/images/cards/exp-events" />
+    <ExperienceCard index={3} name={t("groups.custom")} image="/images/cards/exp-custom" />
   </div>
 
   <div class="card mx-auto mt-12 max-w-2xl p-6 sm:p-8" data-event-prices>

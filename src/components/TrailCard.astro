@@ -35,9 +35,10 @@ const durationText =
       : null;
 const askMessage = t("trail.askMessage").replace("{trail}", trail.name);
 
-// Until the client's trail photos arrive (brief/07_image_assets.md), each card shows a ridge
-// silhouette generated from its id: distinct per trail and honest (a drawing, not a photo of
-// somewhere else). Deterministic, so builds are stable.
+// Media: a representative still from CTR's own footage when `trail.image` is set (see
+// src/data/trails.ts: rider-forward frames, not a claim about where the trail goes; swap in the
+// owner's per-trail photos when they arrive, brief/07_image_assets.md). Otherwise a ridge
+// silhouette generated from the trail id: a drawing, deterministic so builds are stable.
 function rng(seed: string): () => number {
   let h = 2166136261;
   for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
@@ -79,7 +80,9 @@ const nearRidge = ridge(rand, 165, 55);
     {
       trail.image ? (
         <img
-          src={withBase(trail.image)}
+          src={withBase(`${trail.image}-640.webp`)}
+          srcset={`${withBase(`${trail.image}-640.webp`)} 640w, ${withBase(`${trail.image}-960.webp`)} 960w`}
+          sizes="(min-width: 640px) 480px, 100vw"
           alt=""
           width="640"
           height="400"
@@ -108,7 +111,7 @@ const nearRidge = ridge(rand, 165, 55);
         </svg>
       )
     }
-    <div class="topo-bg pointer-events-none absolute inset-0 text-gold" aria-hidden="true"></div>
+    {!trail.image && <div class="topo-bg pointer-events-none absolute inset-0 text-gold" aria-hidden="true"></div>}
     {
       trail.feature && (
         <span class="chip absolute start-3 top-3 bg-warm-white/90 text-cedar-deep shadow-sm">{t("chip.feature")}</span>

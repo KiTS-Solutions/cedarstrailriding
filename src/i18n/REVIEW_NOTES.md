@@ -124,3 +124,8 @@ files as the client approves more translated copy.
     camping) and North to South (Akkar to Tyre) from `05_site_facts.json`.
   - Testimonials stay in the reviewers' English on AR/FR pages, now marked `lang="en"` `dir="ltr"`;
     translating them remains an owner decision (`PRELAUNCH_CHECKLIST.md` § i18n).
+
+- **Phase 9 media fill (2026-12-10, redesign only).** No new strings: the new card stills are
+  decorative (`alt=""`, the card heading names the trail or experience).
+  - Removed: `gallery.soon` (EN/AR/FR) — the "more from the trails" tile at the end of the gallery
+    is now a muted footage loop.

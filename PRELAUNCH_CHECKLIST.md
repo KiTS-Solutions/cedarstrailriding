@@ -59,6 +59,10 @@ it should be resolved before the site goes live publicly.
       Registered legal name to add when known (the policy uses the trade name "Cedars Trail Riding" only).
       Also confirm: hosting provider and email provider wording, the "under 18" guardian rule, and
       whether Lebanon's Law 81/2018 notification duties apply to the business.
+- [ ] **Trail-card stills are representative, not per-trail (2026-12-10).** Each trail card shows a
+      rider-forward frame from CTR's own footage (`scripts/encode-card-stills.sh`), not footage of
+      that trail. Owner to either OK this, swap any frame that misleads (e.g. a palace or Barouk
+      card), or send one photo per trail (drop into `public/images/cards/<trail-id>-{640,960}.webp`).
 - [ ] Confirm usage rights for the 3 TripAdvisor photos currently live in the gallery/hero
       (`public/images/gallery/`, sourced from `brief/assets/`) — see `brief/07_image_assets.md`
       section A. Assumed to belong to the client but not yet confirmed in writing. Asked in the
