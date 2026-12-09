@@ -221,3 +221,156 @@
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='400' viewBox='0 0 600 400' fill='none' stroke='%23000' stroke-width='1.2'%3E%3Cpath d='M-20 330c80-40 140-10 210-50s120-110 210-90 150 70 220 40'/%3E%3Cpath d='M-20 300c90-45 150-15 215-55s115-100 205-80 145 60 220 30'/%3E%3Cpath d='M-20 270c95-50 160-20 220-60s110-90 200-70 140 50 220 20'/%3E%3Cpath d='M30 240c70-35 120-20 170-55s95-75 170-60 120 40 200 10'/%3E%3Cpath d='M90 210c55-25 95-15 135-45s80-60 140-50 100 30 175 5'/%3E%3Cpath d='M160 180c40-18 70-12 100-35s60-45 105-38 80 22 150 2'/%3E%3Cpath d='M240 150c28-12 50-8 70-25s45-30 75-25 60 15 115 0'/%3E%3Cpath d='M-20 380c100-30 170-5 240-40s130-90 220-75 120 50 180 30'/%3E%3Cpath d='M-20 90c60 20 110 5 160-20s100-40 160-20'/%3E%3Cpath d='M-20 60c70 22 120 8 170-18s105-45 170-22'/%3E%3Cpath d='M-20 30c80 25 130 10 180-15s110-50 180-25'/%3E%3C/svg%3E") center / 600px 400px repeat;
   }
 }
+
+/* ===================================================================================== */
+/* Motion system (redesign Phase 3). CSS-first and progressive:                          */
+/* - Everything is fully visible by default. Scroll-driven effects only run where        */
+/*   animation-timeline is supported (Chrome/Edge 115+, Safari 26+); Firefox just shows  */
+/*   finished content.                                                                   */
+/* - Nothing runs under prefers-reduced-motion.                                          */
+/* - Reveals animate the independent translate/scale/opacity properties, never transform,  */
+/*   so they can't fight hover effects that use transform.                               */
+/* ===================================================================================== */
+
+@keyframes ctr-reveal {
+  from {
+    opacity: 0;
+    translate: 0 1.75rem;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes ctr-draw {
+  from {
+    scale: 0 1;
+  }
+  to {
+    scale: 1 1;
+  }
+}
+@keyframes ctr-parallax {
+  to {
+    translate: 0 10%;
+  }
+}
+@keyframes ctr-drift {
+  to {
+    translate: -14% 0;
+  }
+}
+@keyframes ctr-drift-rtl {
+  to {
+    translate: 14% 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Cross-document page transitions (Chrome/Edge 126+, Safari 18.2+; others navigate as
+     usual). The header keeps its own group so it doesn't flash between pages. */
+  @view-transition {
+    navigation: auto;
+  }
+  #site-header {
+    view-transition-name: site-header;
+  }
+  ::view-transition-group(*) {
+    animation-duration: 480ms;
+    animation-timing-function: var(--ease-out-soft);
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 320ms;
+  }
+
+  @supports (animation-timeline: view()) {
+    /* Fade-and-rise as an element scrolls in. Tied to scroll position, so it never runs ahead
+       of the reader and never replays on its own. */
+    [data-reveal] {
+animation-name: ctr-reveal;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-duration: auto;
+      animation-timeline: view();
+      /* Measured against the viewport (cover), not the element: an `entry` range is only as
+         long as the element is tall, so a 36px heading would finish within ~30px of scroll. */
+      animation-range: entry 0% cover 30%;
+    }
+    /* Inside a horizontal phone carousel the block-axis timeline is meaningless: show cards as-is. */
+    @media (max-width: 639px) {
+      .snap-row [data-reveal] {
+        animation: none;
+      }
+    }
+
+    /* Gold hairlines draw in from the inline start. */
+    .gold-rule {
+animation-name: ctr-draw;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-duration: auto;
+      animation-timeline: view();
+      animation-range: entry 0% cover 35%;
+    }
+
+    /* Page bands: the softened backdrop drifts slower than the page as the band scrolls away. */
+    [data-page-band] .ambient-backdrop > * {
+      scale: 1.12;
+animation-name: ctr-parallax;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-duration: auto;
+      animation-timeline: view();
+      animation-range: exit 0% exit 100%;
+    }
+
+    /* Trail-name ribbon: moves only while the page scrolls (no autoplay, so no pause control
+       is needed under WCAG 2.2.2). */
+    [data-marquee-track] {
+animation-name: ctr-drift;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-duration: auto;
+      animation-timeline: view();
+      animation-range: cover 0% cover 100%;
+    }
+    [dir="rtl"] [data-marquee-track] {
+      animation-name: ctr-drift-rtl;
+    }
+  }
+}
+
+@layer components {
+  /* Focus cards (home pathways): pointing at one card softly recedes the others. */
+  .focus-cards > li > .card {
+    transition:
+      opacity var(--dur-2) var(--ease-out-soft),
+      filter var(--dur-2) var(--ease-out-soft),
+      box-shadow var(--dur-2) var(--ease-out-soft);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .focus-cards:has(> li:hover) > li:not(:hover) > .card {
+      opacity: 0.55;
+      filter: blur(2px) saturate(0.8);
+    }
+  }
+
+  /* FAQ accordion: animate the answer's height where the browser can interpolate to `auto`
+     (Chrome 131+); elsewhere it opens instantly as before. */
+  @supports (interpolate-size: allow-keywords) {
+    .faq-item {
+      interpolate-size: allow-keywords;
+    }
+    .faq-item::details-content {
+      block-size: 0;
+      overflow: clip;
+      transition:
+        block-size var(--dur-2) var(--ease-out-soft),
+        content-visibility var(--dur-2) allow-discrete;
+    }
+    .faq-item[open]::details-content {
+      block-size: auto;
+    }
+  }
+}

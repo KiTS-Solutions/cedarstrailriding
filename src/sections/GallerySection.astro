@@ -25,7 +25,7 @@ const t = useTranslations(locale);
   <ul class="columns-2 gap-3 sm:gap-4 md:columns-3" role="list">
     {
       galleryImages.map((image) => (
-        <li class="mb-3 break-inside-avoid sm:mb-4">
+        <li class="mb-3 break-inside-avoid sm:mb-4" data-reveal>
           <figure class="overflow-hidden rounded-2xl bg-cedar-deep">
             <img
               src={withBase(image.src)}
@@ -41,7 +41,7 @@ const t = useTranslations(locale);
         </li>
       ))
     }
-    <li class="mb-3 break-inside-avoid sm:mb-4">
+    <li class="mb-3 break-inside-avoid sm:mb-4" data-reveal>
       <div class="topo-bg flex aspect-[4/5] flex-col items-center justify-center gap-4 rounded-2xl bg-sand p-6 text-center text-cedar-deep">
         <span class="soon-mark size-12 text-gold-deep" style={`--src: url(${withBase(logoMarkSrc)})`} aria-hidden="true"></span>
         <span class="gold-rule mx-auto"></span>

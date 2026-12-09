@@ -1299,3 +1299,101 @@ test.describe("Page bands and cards", () => {
     await expect(page.getByText("eco-tourism", { exact: true })).toHaveCount(0);
   });
 });
+
+test.describe("Motion system", () => {
+  const centerAll = (page: Page) =>
+    page.evaluate(async () => {
+      const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+      const stuck: string[] = [];
+      for (const el of document.querySelectorAll<HTMLElement>("[data-reveal]")) {
+        el.scrollIntoView({ block: "center", behavior: "instant" });
+        await wait(150);
+        if (parseFloat(getComputedStyle(el).opacity) < 0.99) stuck.push(`${el.tagName}: ${el.textContent?.trim().slice(0, 30)}`);
+      }
+      return stuck;
+    });
+
+  for (const route of ["/", "/about/", "/gallery/", "/ar/"]) {
+    test(`every revealed element ends fully visible (${route})`, async ({ page }) => {
+      await page.goto(route);
+      expect(await centerAll(page)).toEqual([]);
+    });
+  }
+
+  test("reveals start hidden below the fold and run on scroll", async ({ page }) => {
+    await page.goto("/");
+    const opacityAt = (offset: number) =>
+      page.evaluate((off) => {
+        const h2 = document.querySelector<HTMLElement>("#trails h2")!;
+        window.scrollTo({ top: h2.getBoundingClientRect().top + window.scrollY - off, behavior: "instant" });
+        return new Promise<number>((r) => setTimeout(() => r(parseFloat(getComputedStyle(h2).opacity)), 120));
+      }, offset);
+    const vh = page.viewportSize()!.height;
+    expect(await opacityAt(vh - 3)).toBeLessThan(0.3);
+    expect(await opacityAt(vh / 3)).toBe(1);
+  });
+
+  test("trail ribbon drifts with scroll and never widens the page", async ({ page }) => {
+    await page.goto("/");
+    const lefts = await page.evaluate(async () => {
+      const track = document.querySelector<HTMLElement>("[data-marquee-track]")!;
+      const out: number[] = [];
+      for (const off of [800, 200]) {
+        window.scrollTo({ top: track.getBoundingClientRect().top + window.scrollY - off, behavior: "instant" });
+        await new Promise((r) => setTimeout(r, 120));
+        out.push(track.getBoundingClientRect().left);
+      }
+      return out;
+    });
+    expect(lefts[1]).toBeLessThan(lefts[0] - 50);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBe(0);
+  });
+
+  test("trail ribbon names exactly the trails carded above it", async ({ page }) => {
+    await page.goto("/");
+    const cards = await page.locator("#trails .card h3, #trails .card h2").allTextContents();
+    const ribbon = await page.locator("[data-marquee-track] > span:not(.text-gold)").allTextContents();
+    const unique = [...new Set(ribbon.map((s) => s.trim()))];
+    expect(cards.length).toBeGreaterThan(0);
+    expect(unique).toEqual(cards.map((s) => s.trim()));
+  });
+
+  test("home pathway card morphs into the destination band (view transition)", async ({ page }) => {
+    await page.goto("/");
+    await page.evaluate(() =>
+      addEventListener("pageswap", (e) => {
+        const img = document.querySelector<HTMLElement>("[data-pathway] img")!;
+        const vt = (e as Event & { viewTransition?: unknown }).viewTransition;
+        sessionStorage.setItem("vt-probe", JSON.stringify({ vt: !!vt, name: img.style.viewTransitionName }));
+      }),
+    );
+    await page.locator("[data-pathway] a").first().click();
+    await page.waitForURL(/\/trails\/$/);
+    const probe = JSON.parse((await page.evaluate(() => sessionStorage.getItem("vt-probe"))) ?? "{}");
+    expect(probe).toEqual({ vt: true, name: "pathway-trails" });
+  });
+
+  test("FAQ answers open one at a time", async ({ page }) => {
+    await page.goto("/faq/");
+    const items = page.locator("details.faq-item");
+    await items.nth(0).locator("summary").click();
+    await items.nth(1).locator("summary").click();
+    await expect(items.nth(1)).toHaveAttribute("open", "");
+    await expect(items.nth(0)).not.toHaveAttribute("open", "");
+  });
+
+  test.describe("reduced motion", () => {
+    test.use({ reducedMotion: "reduce" });
+
+    test("no scroll-driven animation and no page transitions", async ({ page }) => {
+      await page.goto("/");
+      const state = await page.evaluate(() => ({
+        reveal: getComputedStyle(document.querySelector("[data-reveal]")!).animationName,
+        ribbon: getComputedStyle(document.querySelector("[data-marquee-track]")!).animationName,
+        headerVT: getComputedStyle(document.getElementById("site-header")!).viewTransitionName,
+      }));
+      expect(state).toEqual({ reveal: "none", ribbon: "none", headerVT: "none" });
+    });
+  });
+});

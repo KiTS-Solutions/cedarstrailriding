@@ -8,7 +8,7 @@ interface Props {
 const { testimonial } = Astro.props;
 ---
 
-<figure class="card flex flex-col gap-3 p-6">
+<figure class="card flex flex-col gap-3 p-6" data-reveal>
   <blockquote class="font-display text-lg leading-snug text-cedar-deep">
     “{testimonial.quote}”
   </blockquote>
