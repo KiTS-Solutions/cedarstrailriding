@@ -7,7 +7,10 @@ import Footer from "../components/Footer.astro";
 import StickyCta from "../components/StickyCta.astro";
 import JsonLd from "../components/JsonLd.astro";
 import { breadcrumbSchema } from "../data/jsonld";
+import ConsentBanner from "../components/ConsentBanner.astro";
 import { heroPosterPreloads } from "../data/heroMedia";
+import { analyticsEnabled, ga4Id } from "../data/analytics";
+import { CONSENT_KEY, GTAG_SRC, googleConsentState } from "../scripts/consent";
 
 interface Props {
   locale: Locale;
@@ -38,8 +41,15 @@ const canonicalURL = new URL(path(route, locale), Astro.site);
 // Demo/staging builds (PUBLIC_NOINDEX=true) must never be indexed.
 const noindex = import.meta.env.PUBLIC_NOINDEX === "true";
 
-const ga4Id = import.meta.env.PUBLIC_GA4_ID;
-const metaPixelId = import.meta.env.PUBLIC_META_PIXEL_ID;
+// Consent Mode v2 states handed to the inline head script (analytics are consent-gated; see
+// src/scripts/consent.ts for the whole flow).
+const consentVars = {
+  ga4Id,
+  consentKey: CONSENT_KEY,
+  gtagSrc: GTAG_SRC,
+  denied: googleConsentState("denied"),
+  granted: googleConsentState("granted"),
+};
 
 const allSchemas = [
   ...jsonLd,
@@ -96,42 +106,37 @@ if (/tennessee/i.test(pageTitle) || /tennessee/i.test(pageDescription)) {
 
     {allSchemas.map((schema) => <JsonLd data={schema} />)}
 
+    {/* GA4, "basic" Consent Mode: gtag() is defined and the all-"denied" defaults and config are
+        queued, but gtag.js itself is only requested once the visitor has accepted, so nothing
+        reaches Google before a choice. A stored "granted" choice replays the update and loads
+        gtag.js here, so a returning visitor's first page view counts. src/scripts/consent.ts
+        loads it on Accept, and loads the Meta Pixel (which is not in the head at all). */}
     {
       ga4Id && (
-        <>
-          <script async src={`https://www.googletagmanager.com/gtag/js?id=${ga4Id}`} />
-          <script define:vars={{ ga4Id }}>
-            window.dataLayer = window.dataLayer || [];
-            function gtag() {
-              dataLayer.push(arguments);
-            }
-            gtag("js", new Date());
-            gtag("config", ga4Id);
-          </script>
-        </>
-      )
-    }
-    {
-      metaPixelId && (
-        <script define:vars={{ metaPixelId }}>
-          !(function (f, b, e, v, n, t, s) {
-            if (f.fbq) return;
-            n = f.fbq = function () {
-              n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments);
-            };
-            if (!f._fbq) f._fbq = n;
-            n.push = n;
-            n.loaded = !0;
-            n.version = "2.0";
-            n.queue = [];
-            t = b.createElement(e);
-            t.async = !0;
-            t.src = v;
-            s = b.getElementsByTagName(e)[0];
-            s.parentNode.insertBefore(t, s);
-          })(window, document, "script", "https://connect.facebook.net/en_US/fbevents.js");
-          fbq("init", metaPixelId);
-          fbq("track", "PageView");
+        <script is:inline define:vars={consentVars}>
+          window.dataLayer = window.dataLayer || [];
+          function gtag() {
+            dataLayer.push(arguments);
+          }
+          window.gtag = gtag;
+          gtag("consent", "default", denied);
+          var returning = false;
+          try {
+            returning = localStorage.getItem(consentKey) === "granted";
+          } catch (e) {
+            /* storage blocked: stay denied, load nothing */
+          }
+          // A returning visitor's update goes before config so the first page view is consented.
+          if (returning) gtag("consent", "update", granted);
+          gtag("js", new Date());
+          gtag("config", ga4Id);
+          if (returning) {
+            window.ctrGtagLoaded = true;
+            var tag = document.createElement("script");
+            tag.async = true;
+            tag.src = gtagSrc + encodeURIComponent(ga4Id);
+            document.head.appendChild(tag);
+          }
         </script>
       )
     }
@@ -145,6 +150,7 @@ if (/tennessee/i.test(pageTitle) || /tennessee/i.test(pageDescription)) {
     >
       {t("a11y.skip")}
     </a>
+    {analyticsEnabled && <ConsentBanner locale={locale} />}
     <Header locale={locale} route={route} />
     <main id="main" class="flex-1">
       <slot />

@@ -1,0 +1,27 @@
+---
+// Expands the placeholders used by translated prose: {email} -> a mailto link and {address} ->
+// the postal address, both read from siteSettings so the facts are never retyped into strings.
+// Both are Latin text, so they get their own direction island inside Arabic sentences.
+import { contact } from "../data/siteSettings";
+
+interface Props {
+  text: string;
+}
+
+const { text } = Astro.props;
+const parts = text.split(/(\{email\}|\{address\})/);
+---
+
+{
+  parts.map((part) =>
+    part === "{email}" ? (
+      <a href={`mailto:${contact.email}`} class="font-medium text-cedar-deep underline underline-offset-4">
+        <bdi dir="ltr">{contact.email}</bdi>
+      </a>
+    ) : part === "{address}" ? (
+      <bdi dir="ltr">{contact.address}</bdi>
+    ) : (
+      part
+    ),
+  )
+}

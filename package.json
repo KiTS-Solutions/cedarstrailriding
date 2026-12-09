@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
+    "build:consent": "PUBLIC_GA4_ID=G-TEST000000 PUBLIC_META_PIXEL_ID=1234567890123456 astro build --outDir dist-consent",
     "preview": "astro preview",
     "preview:static": "node scripts/static-server.mjs",
     "check": "astro check",

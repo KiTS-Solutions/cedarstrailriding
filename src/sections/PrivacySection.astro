@@ -1,0 +1,59 @@
+---
+import { useTranslations, type Locale } from "../i18n";
+import { privacySections } from "../data/privacy";
+import PageBand from "../components/PageBand.astro";
+import RichText from "../components/RichText.astro";
+import { v2Clips } from "../data/heroMedia";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = useTranslations(locale);
+---
+
+<PageBand
+  locale={locale}
+  title={t("privacy.title")}
+  crumb={t("privacy.title")}
+  lead={t("privacy.lead")}
+  media={{ poster: v2Clips.flag.poster }}
+/>
+
+<article class="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
+  <p class="text-sm font-medium text-ink/70">{t("privacy.updated")}</p>
+
+  {
+    privacySections.map((section) => (
+      <section id={section.id} aria-labelledby={`privacy-${section.id}`} class="mt-10 scroll-mt-24 first-of-type:mt-6">
+        <h2 id={`privacy-${section.id}`} class="font-display text-2xl font-semibold text-cedar-deep">
+          {t(section.heading)}
+        </h2>
+        {section.blocks.map((block) =>
+          block.kind === "p" ? (
+            <p class="mt-3 text-base leading-relaxed text-ink">
+              <RichText text={t(block.key)} />
+            </p>
+          ) : block.kind === "list" ? (
+            <ul class="mt-3 list-disc space-y-2 ps-6 text-base leading-relaxed text-ink marker:text-cedar-soft">
+              {block.keys.map((key) => (
+                <li>
+                  <RichText text={t(key)} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ul class="mt-3 list-disc space-y-3 ps-6 text-base leading-relaxed text-ink marker:text-cedar-soft">
+              {block.items.map((item) => (
+                <li>
+                  <strong class="font-semibold">{t(item.term)}.</strong> <RichText text={t(item.desc)} />
+                </li>
+              ))}
+            </ul>
+          ),
+        )}
+      </section>
+    ))
+  }
+</article>

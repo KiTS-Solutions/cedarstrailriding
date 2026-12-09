@@ -248,5 +248,95 @@
   "faq.13.q": "Comment confirmer une réservation ?",
   "faq.13.a": "Envoyez-nous une demande de réservation ou écrivez-nous sur WhatsApp. Les balades courtes sont confirmées par un acompte ; nous vous donnerons les détails lors de la réservation.",
   "faq.14.q": "Comment prenez-vous soin des chevaux ?",
-  "faq.14.a": "Nos chevaux d'abord : une balade s'arrête si un cheval est trop sollicité. Aimez et respectez votre cheval — guides, chevaux et nature sont vos partenaires de sentier."
+  "faq.14.a": "Nos chevaux d'abord : une balade s'arrête si un cheval est trop sollicité. Aimez et respectez votre cheval — guides, chevaux et nature sont vos partenaires de sentier.",
+
+  "footer.privacy": "Politique de confidentialité",
+
+  "form.privacy.lead": "Comment nous traitons vos données :",
+  "form.privacy.link": "politique de confidentialité",
+
+  "consent.title": "Cookies et statistiques",
+  "consent.body": "Avec votre accord, nous utilisons Google Analytics et le Pixel Meta pour comprendre comment les visiteurs trouvent et utilisent ce site. Ils restent désactivés tant que vous n'acceptez pas.",
+  "consent.more": "Politique de confidentialité",
+  "consent.accept": "Accepter",
+  "consent.decline": "Refuser",
+  "consent.open": "Paramètres des cookies",
+  "consent.savedGranted": "Choix enregistré : statistiques autorisées.",
+  "consent.savedDenied": "Choix enregistré : statistiques refusées.",
+
+  "privacy.title": "Politique de confidentialité",
+
+  "privacy.lead": "Comment nous traitons les données personnelles que vous nous confiez, en termes simples.",
+
+  "privacy.meta": "Comment Cedars Trail Riding collecte, utilise et protège vos données personnelles : demandes de réservation, messages et statistiques facultatives.",
+
+  "privacy.updated": "Dernière mise à jour : 9 décembre 2026",
+
+  "privacy.who.h": "Qui nous sommes",
+  "privacy.who.p1": "Ce site est exploité par Cedars Trail Riding (« CTR », « nous »), un opérateur de tourisme équestre écologique basé à {address}. Nous sommes responsables des données personnelles décrites dans cette politique.",
+  "privacy.who.p2": "Pour toute question sur cette politique ou sur vos données personnelles, écrivez-nous à {email}.",
+
+  "privacy.collect.h": "Ce que nous collectons et pourquoi",
+  "privacy.collect.p1": "Nous ne collectons que ce dont nous avons besoin pour répondre à vos demandes et faire fonctionner le site.",
+  "privacy.collect.form.t": "Formulaire de demande de réservation",
+  "privacy.collect.form.d": "Votre nom, votre numéro de téléphone, votre adresse e-mail (facultative), le type de balade et le parcours qui vous intéressent, la date souhaitée, le nombre de cavaliers, votre niveau d'équitation, votre langue préférée et le message que vous écrivez. Nous l'utilisons pour vous répondre, vérifier les disponibilités et organiser votre balade. Le formulaire nous parvient par e-mail via Web3Forms.",
+  "privacy.collect.messages.t": "Messages et appels",
+  "privacy.collect.messages.d": "Si vous nous contactez par WhatsApp, par téléphone ou par e-mail, nous recevons votre numéro de téléphone ou votre adresse e-mail et ce que vous nous écrivez ou dites. Nous les utilisons uniquement pour vous répondre et gérer votre réservation. WhatsApp est un service de Meta, avec ses propres règles de confidentialité.",
+  "privacy.collect.analytics.t": "Statistiques (uniquement si vous acceptez)",
+  "privacy.collect.analytics.d": "Si vous cliquez sur Accepter dans le bandeau de cookies, Google Analytics 4 et le Pixel Meta enregistrent la façon dont vous utilisez le site : pages consultées, boutons cliqués, localisation approximative, informations sur votre appareil et votre navigateur, et un identifiant conservé dans des cookies. Nous les utilisons pour comprendre comment les visiteurs trouvent et utilisent le site.",
+  "privacy.collect.spam.t": "Protection anti-spam",
+  "privacy.collect.spam.d": "Le formulaire de réservation peut utiliser Cloudflare Turnstile pour distinguer les personnes des robots automatisés. À cette fin, Cloudflare reçoit des informations techniques de votre navigateur, comme votre adresse IP.",
+  "privacy.collect.logs.t": "Journaux du serveur",
+  "privacy.collect.logs.d": "Notre hébergeur enregistre automatiquement des informations techniques sur chaque visite, comme votre adresse IP, la date et l'heure, la page demandée et le type de navigateur, afin de diffuser le site et d'en assurer la sécurité.",
+  "privacy.collect.choice.t": "Votre choix sur les cookies",
+  "privacy.collect.choice.d": "Lorsque les statistiques sont activées sur ce site, nous enregistrons votre choix (Accepter ou Refuser) dans le stockage local de votre navigateur afin de ne pas vous le redemander à chaque visite. Il reste sur votre appareil.",
+
+  "privacy.grounds.h": "Pourquoi nous pouvons traiter vos données",
+  "privacy.grounds.p1": "Nous traitons vos données lorsque vous y avez consenti (statistiques, et case de consentement du formulaire de réservation), lorsque cela est nécessaire pour répondre à votre demande ou exécuter votre réservation, et lorsque nous avons un intérêt légitime à assurer la sécurité du site et à le protéger du spam. Nous pouvons aussi conserver ou communiquer des données lorsque la loi l'exige.",
+
+  "privacy.cookies.h": "Cookies et statistiques",
+  "privacy.cookies.p1": "Les outils de statistiques restent désactivés tant que vous n'acceptez pas. Lorsqu'ils sont activés sur ce site, un bandeau s'affiche lors de votre première visite pour vous demander d'accepter ou de refuser. Refuser n'a aucun effet sur votre utilisation du site ni sur votre possibilité de nous contacter.",
+  "privacy.cookies.p2": "Ni Google Analytics ni le Pixel Meta ne sont chargés avant votre accord : d'ici là, rien n'est envoyé à Google ni à Meta. Si vous acceptez, Google Analytics fonctionne avec le mode de consentement de Google (Consent Mode), le stockage étant défini sur « accordé », et le Pixel Meta est chargé. Si vous refusez ensuite, les deux sont désactivés et leurs cookies supprimés.",
+  "privacy.cookies.p3": "Vous pouvez changer d'avis à tout moment avec le lien « Paramètres des cookies » en bas de page. Si ce lien n'apparaît pas, les statistiques ne sont pas activées sur ce site pour le moment.",
+
+  "privacy.sharing.h": "Avec qui nous les partageons",
+  "privacy.sharing.p1": "Nous ne vendons pas vos données personnelles. Nous les partageons uniquement avec les prestataires qui nous aident à faire fonctionner le site et à gérer les réservations, et seulement dans la mesure nécessaire :",
+  "privacy.sharing.web3forms.t": "Web3Forms",
+  "privacy.sharing.web3forms.d": "transmet les demandes de réservation du formulaire à notre boîte e-mail.",
+  "privacy.sharing.email.t": "Notre fournisseur de messagerie",
+  "privacy.sharing.email.d": "conserve les e-mails que nous recevons et envoyons.",
+  "privacy.sharing.google.t": "Google (Google Analytics 4)",
+  "privacy.sharing.google.d": "reçoit les données statistiques, uniquement si vous acceptez.",
+  "privacy.sharing.meta.t": "Meta (Pixel Meta et WhatsApp)",
+  "privacy.sharing.meta.d": "le Pixel ne reçoit de données statistiques que si vous acceptez ; WhatsApp traite les messages que vous nous y envoyez.",
+  "privacy.sharing.cloudflare.t": "Cloudflare (Turnstile)",
+  "privacy.sharing.cloudflare.d": "assure la vérification anti-spam du formulaire de réservation.",
+  "privacy.sharing.host.t": "Notre hébergeur",
+  "privacy.sharing.host.d": "diffuse le site et conserve des journaux techniques.",
+  "privacy.sharing.p2": "Chaque prestataire traite les données selon ses propres règles de confidentialité. Nous pouvons aussi communiquer des données si une loi ou une autorité compétente l'exige.",
+
+  "privacy.transfers.h": "Transferts internationaux",
+  "privacy.transfers.p1": "Plusieurs de ces prestataires exercent en dehors du Liban, notamment dans l'Union européenne et aux États-Unis ; vos données peuvent donc être traitées dans d'autres pays. Nous choisissons des prestataires qui publient leurs propres règles de protection des données, et nous ne partageons que le nécessaire.",
+
+  "privacy.retention.h": "Combien de temps nous les conservons",
+  "privacy.retention.p1": "Nous conservons les demandes de réservation et les messages associés aussi longtemps que nécessaire pour gérer votre réservation et respecter nos obligations légales.",
+  "privacy.retention.p2": "Les données statistiques sont conservées par Google et Meta selon les paramètres de conservation de nos comptes chez eux. Votre choix sur les cookies reste dans votre navigateur jusqu'à ce que vous l'effaciez.",
+
+  "privacy.rights.h": "Vos droits",
+  "privacy.rights.p1": "Vous avez le droit de :",
+  "privacy.rights.li1": "savoir quelles données personnelles nous détenons sur vous et en obtenir une copie ;",
+  "privacy.rights.li2": "faire corriger les données inexactes ou incomplètes ;",
+  "privacy.rights.li3": "faire supprimer vos données ;",
+  "privacy.rights.li4": "vous opposer à l'utilisation que nous faisons de vos données ;",
+  "privacy.rights.li5": "retirer votre consentement à tout moment, sans que cela affecte ce qui a été fait avant ce retrait ;",
+  "privacy.rights.li6": "lorsque le RGPD s'applique, nous demander de limiter notre traitement ou de vous remettre vos données dans un format portable.",
+  "privacy.rights.p2": "Ces droits découlent de la loi libanaise n° 81 de 2018 relative aux transactions électroniques et aux données à caractère personnel et, pour les visiteurs de l'Union européenne, du Règlement général sur la protection des données (RGPD).",
+  "privacy.rights.p3": "Pour exercer l'un d'eux, écrivez-nous à {email} depuis l'adresse que vous avez utilisée avec nous. Nous pourrons vous demander de confirmer votre identité, et nous répondrons dès que raisonnablement possible.",
+  "privacy.rights.p4": "Si vous êtes dans l'Union européenne et que notre réponse ne vous satisfait pas, vous pouvez aussi déposer une plainte auprès de votre autorité locale de protection des données.",
+
+  "privacy.children.h": "Enfants",
+  "privacy.children.p1": "Les réservations pour des cavaliers de moins de 18 ans doivent être faites par un parent ou un tuteur légal, qui fournit les informations. Nous ne collectons pas sciemment de données personnelles directement auprès d'enfants via ce site.",
+
+  "privacy.changes.h": "Modifications de cette politique",
+  "privacy.changes.p1": "Nous pouvons mettre à jour cette politique de temps à autre. La date en haut de cette page indique sa dernière modification, et nous le signalerons ici si le changement est important."
 }

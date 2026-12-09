@@ -249,5 +249,95 @@
   "faq.13.q": "How do I confirm a booking?",
   "faq.13.a": "Send us a booking request or message us on WhatsApp. Short rides are confirmed with a deposit — we'll share the details when you book.",
   "faq.14.q": "How do you look after the horses?",
-  "faq.14.a": "Our horses come first: a ride stops if a horse is being pushed too far. Love and respect your horse — guides, horses and nature are your trail partners."
+  "faq.14.a": "Our horses come first: a ride stops if a horse is being pushed too far. Love and respect your horse — guides, horses and nature are your trail partners.",
+
+  "footer.privacy": "Privacy policy",
+
+  "form.privacy.lead": "How we handle your details:",
+  "form.privacy.link": "privacy policy",
+
+  "consent.title": "Cookies and analytics",
+  "consent.body": "With your permission we use Google Analytics and the Meta Pixel to understand how visitors find and use this site. They stay off unless you accept.",
+  "consent.more": "Privacy policy",
+  "consent.accept": "Accept",
+  "consent.decline": "Decline",
+  "consent.open": "Cookie settings",
+  "consent.savedGranted": "Preference saved: analytics allowed.",
+  "consent.savedDenied": "Preference saved: analytics declined.",
+
+  "privacy.title": "Privacy Policy",
+
+  "privacy.lead": "How we handle the personal details you share with us, in plain language.",
+
+  "privacy.meta": "How Cedars Trail Riding collects, uses and protects your personal details: booking requests, messages and optional analytics.",
+
+  "privacy.updated": "Last updated: 9 December 2026",
+
+  "privacy.who.h": "Who we are",
+  "privacy.who.p1": "This website is run by Cedars Trail Riding (“CTR”, “we”, “us”), an eco-equestrian tourism operator based at {address}. We are responsible for the personal data described in this policy.",
+  "privacy.who.p2": "For any question about this policy or your personal data, write to us at {email}.",
+
+  "privacy.collect.h": "What we collect and why",
+  "privacy.collect.p1": "We collect only what we need to answer your requests and keep the website running.",
+  "privacy.collect.form.t": "Booking request form",
+  "privacy.collect.form.d": "Your name, phone number, email address (optional), the kind of ride and trail you are interested in, your preferred date, number of riders, riding experience, preferred language and any message you write. We use it to reply, check availability and organise your ride. The form reaches us by email through Web3Forms.",
+  "privacy.collect.messages.t": "Messages and calls",
+  "privacy.collect.messages.d": "If you contact us by WhatsApp, phone or email, we receive your phone number or email address and whatever you tell us. We use it only to answer you and to handle your booking. WhatsApp is a Meta service with its own privacy terms.",
+  "privacy.collect.analytics.t": "Analytics (only if you accept)",
+  "privacy.collect.analytics.d": "If you click Accept in the cookie banner, Google Analytics 4 and the Meta Pixel record how you use the site: pages viewed, buttons clicked, approximate location, device and browser details, and an identifier kept in cookies. We use this to understand how visitors find and use the website.",
+  "privacy.collect.spam.t": "Spam protection",
+  "privacy.collect.spam.d": "The booking form may use Cloudflare Turnstile to tell people from automated bots. For this, Cloudflare receives technical information from your browser, such as your IP address.",
+  "privacy.collect.logs.t": "Server logs",
+  "privacy.collect.logs.d": "Our website hosting provider automatically logs technical details of each visit, such as your IP address, the date and time, the page requested and your browser type, in order to deliver the site and keep it secure.",
+  "privacy.collect.choice.t": "Your cookie choice",
+  "privacy.collect.choice.d": "When analytics are switched on for this site, we save your Accept or Decline choice in your browser's local storage so that we do not ask again on every visit. It stays on your device.",
+
+  "privacy.grounds.h": "Why we may process your data",
+  "privacy.grounds.p1": "We process your data where you have given your consent (analytics, and the consent box on the booking form), where it is needed to answer your request or carry out your booking, and where we have a legitimate interest in keeping the website secure and free of spam. We may also keep or disclose data where the law requires it.",
+
+  "privacy.cookies.h": "Cookies and analytics",
+  "privacy.cookies.p1": "Analytics tools stay off unless you accept. When they are switched on for this site, a banner on your first visit asks you to Accept or Decline. Declining does not affect your use of the site or your ability to contact us.",
+  "privacy.cookies.p2": "Neither Google Analytics nor the Meta Pixel is loaded until you accept: before that, nothing is sent to Google or Meta. If you accept, Google Analytics runs under Google Consent Mode with storage set to “granted”, and the Meta Pixel is loaded. If you later decline, both are switched off and their cookies are removed.",
+  "privacy.cookies.p3": "You can change your mind at any time with the “Cookie settings” link in the footer. If you do not see that link, analytics are not switched on for this site at the moment.",
+
+  "privacy.sharing.h": "Who we share it with",
+  "privacy.sharing.p1": "We do not sell your personal data. We share it only with the providers that help us run the website and handle bookings, and only as far as needed:",
+  "privacy.sharing.web3forms.t": "Web3Forms",
+  "privacy.sharing.web3forms.d": "delivers booking requests from the form to our inbox.",
+  "privacy.sharing.email.t": "Our email provider",
+  "privacy.sharing.email.d": "stores the emails we receive and send.",
+  "privacy.sharing.google.t": "Google (Google Analytics 4)",
+  "privacy.sharing.google.d": "receives analytics data, and only if you accept.",
+  "privacy.sharing.meta.t": "Meta (Meta Pixel and WhatsApp)",
+  "privacy.sharing.meta.d": "the Pixel receives analytics data only if you accept; WhatsApp handles the messages you send us there.",
+  "privacy.sharing.cloudflare.t": "Cloudflare (Turnstile)",
+  "privacy.sharing.cloudflare.d": "provides the spam check on the booking form.",
+  "privacy.sharing.host.t": "Our website hosting provider",
+  "privacy.sharing.host.d": "serves the website and keeps technical logs.",
+  "privacy.sharing.p2": "Each provider handles data under its own privacy terms. We may also disclose data if a law or a competent authority requires it.",
+
+  "privacy.transfers.h": "International transfers",
+  "privacy.transfers.p1": "Several of these providers operate outside Lebanon, including in the European Union and the United States, so your data may be processed in other countries. We choose providers that publish their own data protection terms, and we share only what is needed.",
+
+  "privacy.retention.h": "How long we keep it",
+  "privacy.retention.p1": "We keep booking requests and related messages for as long as needed to handle your booking and our legal obligations.",
+  "privacy.retention.p2": "Analytics data is kept by Google and Meta according to the retention settings of our accounts with them. Your cookie choice stays in your browser until you clear it.",
+
+  "privacy.rights.h": "Your rights",
+  "privacy.rights.p1": "You have the right to:",
+  "privacy.rights.li1": "ask what personal data we hold about you and get a copy of it;",
+  "privacy.rights.li2": "have inaccurate or incomplete data corrected;",
+  "privacy.rights.li3": "have your data deleted;",
+  "privacy.rights.li4": "object to how we use your data;",
+  "privacy.rights.li5": "withdraw your consent at any time, which does not affect what was done before you withdrew it;",
+  "privacy.rights.li6": "where the GDPR applies, ask us to restrict our processing or to give you your data in a portable format.",
+  "privacy.rights.p2": "These rights come from Lebanon's Law No. 81 of 2018 on Electronic Transactions and Personal Data and, for visitors in the European Union, the General Data Protection Regulation (GDPR).",
+  "privacy.rights.p3": "To use any of them, email {email} from the address you used with us. We may ask you to confirm your identity first, and we will reply as soon as we reasonably can.",
+  "privacy.rights.p4": "If you are in the European Union and are not satisfied with our answer, you may also complain to your local data protection authority.",
+
+  "privacy.children.h": "Children",
+  "privacy.children.p1": "Bookings for riders under 18 must be made by a parent or legal guardian, who provides the details. We do not knowingly collect personal data directly from children through this website.",
+
+  "privacy.changes.h": "Changes to this policy",
+  "privacy.changes.p1": "We may update this policy from time to time. The date at the top of this page shows when it last changed, and we will say so here if a change is significant."
 }

@@ -4,6 +4,7 @@ import { brand, contact, social, brandFamily } from "../data/siteSettings";
 import LebanonMap from "./LebanonMap.astro";
 import WhatsAppButton from "./WhatsAppButton.astro";
 import SiteCredit from "./SiteCredit.astro";
+import { analyticsEnabled } from "../data/analytics";
 
 interface Props {
   locale: Locale;
@@ -110,7 +111,17 @@ const companyLinks = [
 
     <div class="mt-10 flex flex-col gap-2 border-t border-warm-white/15 pt-6 text-xs text-warm-white/70 sm:flex-row sm:items-center sm:justify-between">
       <p>© {year} {brand.name} · Samqaniyeh, Beiteddine, Lebanon</p>
-      <p>{t("footer.siteLanguage")}</p>
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-1">
+        <a href={path("/privacy/", locale)} class="footer-link">{t("footer.privacy")}</a>
+        {
+          analyticsEnabled && (
+            <button type="button" class="footer-link" data-consent-open>
+              {t("consent.open")}
+            </button>
+          )
+        }
+        <p>{t("footer.siteLanguage")}</p>
+      </div>
     </div>
 
     <div class="mt-4">
