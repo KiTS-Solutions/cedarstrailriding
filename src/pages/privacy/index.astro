@@ -1,0 +1,22 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import PrivacySection from "../../sections/PrivacySection.astro";
+import { useTranslations, type Locale } from "../../i18n";
+
+const locale: Locale = "en";
+const route = "/privacy/";
+const t = useTranslations(locale);
+---
+
+<BaseLayout
+  locale={locale}
+  route={route}
+  title={t("privacy.title")}
+  description={t("privacy.meta")}
+  breadcrumbs={[
+    { name: t("nav.home"), url: "/" },
+    { name: t("privacy.title"), url: route },
+  ]}
+>
+  <PrivacySection locale={locale} />
+</BaseLayout>

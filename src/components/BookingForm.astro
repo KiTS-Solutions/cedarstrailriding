@@ -1,5 +1,5 @@
 ---
-import { useTranslations, type Locale } from "../i18n";
+import { path, useTranslations, type Locale } from "../i18n";
 import { trails } from "../data/trails";
 
 interface Props {
@@ -121,6 +121,11 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
   </label>
 
   <p class="form-note col-span-2 text-xs text-ink/70">{t("form.disclaimer")}</p>
+
+  <p class="form-note col-span-2 text-xs text-ink/70">
+    {t("form.privacy.lead")}
+    <a href={path("/privacy/", locale)} class="font-medium text-cedar-deep underline underline-offset-4">{t("form.privacy.link")}</a>
+  </p>
 
   <button type="submit" class="btn-primary col-span-2 min-h-12 sm:w-fit">
     {t("form.send")}

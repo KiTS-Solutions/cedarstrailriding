@@ -1,5 +1,7 @@
 # build output
 dist/
+# test-only build with dummy analytics IDs (npm run build:consent)
+dist-consent/
 # generated types
 .astro/
 

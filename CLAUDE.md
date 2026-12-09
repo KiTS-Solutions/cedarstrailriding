@@ -65,7 +65,12 @@ backend, deployed to Vercel. Full context: `brief/README.md` and `brief/HANDOFF.
   `brief/18_client_answers_2026-12-04.md`. The trail catalogue is grouped by `group`
   (shouf / historical / special / multiday / private); the treks page shows only multiday + private.
 - **Analytics:** GA4 + Meta Pixel wired in `src/layouts/BaseLayout.astro`, both env-var driven
-  (`PUBLIC_GA4_ID`, `PUBLIC_META_PIXEL_ID`); render tags only when the ID is set.
+  (`PUBLIC_GA4_ID`, `PUBLIC_META_PIXEL_ID`); render tags only when the ID is set. Consent-gated
+  (redesign Phase 5): with any ID set, Consent Mode v2 defaults to denied before gtag loads, the Pixel
+  loads only after Accept, and `ConsentBanner.astro` + `src/scripts/consent.ts` handle the choice
+  (`localStorage` `ctr-consent-v1`; footer "Cookie settings" reopens it). No ID = no banner. Privacy
+  policy at `/privacy/` (`src/data/privacy.ts` + `privacy.*` strings). e2e tagged `@consent` run against
+  a second dummy-ID build (`npm run build:consent` -> `dist-consent/`, project "consent").
 - **Contact facts** (render exactly, don't paraphrase): phones `+961 70 211 041` /
   `+961 76 004 686` (both WhatsApp-enabled), email `info@cedarstrailriding.com`, location "Samqaniyeh,
   Beiteddine | Shouf District — We operate all over Lebanon," coords `33.6886625, 35.5894906` (owner-confirmed meeting point, MHQQ+FQ9, 2026-12-04; was `33.6864028, 35.5902012`).

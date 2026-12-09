@@ -17,8 +17,13 @@ it should be resolved before the site goes live publicly.
       `.github/workflows/pages.yml`). Vercel: set it again there at cutover.
       After the first live test, check that mailbox's Spam folder and whitelist the Web3Forms
       sender in cPanel -> Spam Filters if needed.
-- [ ] `PUBLIC_GA4_ID` — GA4 measurement ID.
-- [ ] `PUBLIC_META_PIXEL_ID` — Meta Pixel ID.
+- [ ] `PUBLIC_GA4_ID` — GA4 measurement ID. Consent behaviour (redesign only, Phase 5): with an ID set,
+      Google Consent Mode v2 starts all-denied, gtag.js loads, and a consent banner appears; Accept
+      grants. No ID = no banner, no scripts.
+- [ ] `PUBLIC_META_PIXEL_ID` — Meta Pixel ID. The Pixel script is not loaded at all until the visitor
+      accepts in the consent banner (`src/scripts/consent.ts`); declining loads nothing.
+- [ ] After setting either ID: check the banner, the footer "Cookie settings" link and `/privacy/` on the
+      deployed preview, and confirm in GA4 DebugView / Meta Pixel Helper that nothing fires before Accept.
 - [ ] `PUBLIC_TURNSTILE_SITE_KEY` — Cloudflare Turnstile site key (booking form anti-spam;
       the honeypot field works without it, Turnstile is additional).
 - [ ] Vercel/DNS access confirmed for `cedarstrailriding.com` (DNS + email are at HostGator).
@@ -49,6 +54,11 @@ it should be resolved before the site goes live publicly.
       `logo/ctr-1-1-scaled.webp`) so the name stays legible at header size.
 
 ## Rights / legal
+- [ ] Owner/lawyer review of the privacy policy text (`/privacy/`, EN master in
+      `src/i18n/locales/en.json` under `privacy.*`; AR/FR are drafts, see `src/i18n/REVIEW_NOTES.md`).
+      Registered legal name to add when known (the policy uses the trade name "Cedars Trail Riding" only).
+      Also confirm: hosting provider and email provider wording, the "under 18" guardian rule, and
+      whether Lebanon's Law 81/2018 notification duties apply to the business.
 - [ ] Confirm usage rights for the 3 TripAdvisor photos currently live in the gallery/hero
       (`public/images/gallery/`, sourced from `brief/assets/`) — see `brief/07_image_assets.md`
       section A. Assumed to belong to the client but not yet confirmed in writing.

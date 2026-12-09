@@ -1247,7 +1247,7 @@ test.describe("Site credit", () => {
 });
 
 test.describe("Page bands and cards", () => {
-  const innerPages = ["/trails/", "/treks/", "/groups/", "/horses/", "/about/", "/gallery/", "/faq/", "/contact/"];
+  const innerPages = ["/trails/", "/treks/", "/groups/", "/horses/", "/about/", "/gallery/", "/faq/", "/contact/", "/privacy/"];
 
   for (const route of innerPages) {
     test(`${route} opens with a page band: breadcrumb + h1`, async ({ page }) => {
@@ -1395,5 +1395,275 @@ test.describe("Motion system", () => {
       }));
       expect(state).toEqual({ reveal: "none", ribbon: "none", headerVT: "none" });
     });
+  });
+});
+
+test.describe("Privacy policy", () => {
+  const locales = [
+    { prefix: "", lang: "en", dir: "ltr", h1: "Privacy Policy", footer: "Privacy policy", updated: "Last updated: 9 December 2026" },
+    { prefix: "/ar", lang: "ar", dir: "rtl", h1: "سياسة الخصوصية", footer: "سياسة الخصوصية", updated: "آخر تحديث: 9 كانون الأول 2026" },
+    { prefix: "/fr", lang: "fr", dir: "ltr", h1: "Politique de confidentialité", footer: "Politique de confidentialité", updated: "Dernière mise à jour : 9 décembre 2026" },
+  ] as const;
+
+  for (const l of locales) {
+    test(`${l.prefix}/privacy/ renders with h1, dated, and a footer link back`, async ({ page }) => {
+      await page.goto(`${l.prefix}/privacy/`);
+      await expect(page.locator("html")).toHaveAttribute("lang", l.lang);
+      await expect(page.locator("html")).toHaveAttribute("dir", l.dir);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(l.h1);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+      await expect(page.locator("main article")).toContainText(l.updated);
+      // Ten sections, each with an h2.
+      await expect(page.locator("main article h2")).toHaveCount(10);
+      const footerLink = page.locator("footer").getByRole("link", { name: l.footer });
+      await expect(footerLink).toHaveAttribute("href", `${l.prefix}/privacy/`);
+      // Contact details come from siteSettings, not the strings.
+      await expect(page.locator("main article a[href='mailto:info@cedarstrailriding.com']").first()).toBeVisible();
+      await expect(page.locator("main article")).not.toContainText(/\{email\}|\{address\}|privacy\./);
+    });
+  }
+
+  test("English policy states the facts the owner confirmed and claims nothing undocumented", async ({ page }) => {
+    await page.goto("/privacy/");
+    const text = await page.locator("main article").innerText();
+    expect(text).toContain("Cedars Trail Riding");
+    expect(text).toContain("Samqaniyeh, Beiteddine, Shouf District, Lebanon");
+    expect(text).toContain("Law No. 81 of 2018");
+    expect(text).toContain("GDPR");
+    expect(text).toContain("as long as needed to handle your booking and our legal obligations");
+    for (const vendor of ["Web3Forms", "Google", "Meta", "Cloudflare"]) expect(text).toContain(vendor);
+    expect(text).not.toMatch(/certif|data protection officer|\bDPO\b|registered (under|with)|Tennessee/i);
+  });
+
+  test("breadcrumb data and the page band's hreflang alternates cover all locales", async ({ page }) => {
+    await page.goto("/privacy/");
+    const ld = await page.locator('script[type="application/ld+json"]').allInnerTexts();
+    const crumbs = ld.map((j) => JSON.parse(j)).find((j) => j["@type"] === "BreadcrumbList");
+    expect(crumbs.itemListElement.map((i: { name: string }) => i.name)).toEqual(["Home", "Privacy Policy"]);
+    const alternates = await page.locator('link[rel="alternate"][hreflang]').evaluateAll((els) => els.map((e) => e.getAttribute("hreflang")));
+    expect(alternates.sort()).toEqual(["ar", "en", "fr", "x-default"]);
+  });
+
+  test("the policy is in the sitemap in every locale", async ({ request }) => {
+    const xml = await (await request.get("/sitemap-0.xml")).text();
+    for (const route of ["/privacy/", "/ar/privacy/", "/fr/privacy/"]) expect(xml).toContain(route);
+  });
+
+  test("every page links to the policy from the footer", async ({ page }) => {
+    for (const [route, href] of [
+      ["/", "/privacy/"],
+      ["/trails/", "/privacy/"],
+      ["/ar/faq/", "/ar/privacy/"],
+      ["/fr/contact/", "/fr/privacy/"],
+    ] as const) {
+      await page.goto(route, { waitUntil: "domcontentloaded" });
+      await expect(page.locator(`footer a[href="${href}"]`), route).toHaveCount(1);
+    }
+  });
+
+  test("the booking form links to the policy next to the submit button, per locale", async ({ page }) => {
+    for (const [route, href, name] of [
+      ["/contact/", "/privacy/", "privacy policy"],
+      ["/ar/contact/", "/ar/privacy/", "سياسة الخصوصية"],
+      ["/fr/contact/", "/fr/privacy/", "politique de confidentialité"],
+    ] as const) {
+      // domcontentloaded: the contact page's Google Maps iframe can stall the load event.
+      await page.goto(route, { waitUntil: "domcontentloaded" });
+      const link = page.locator("#booking-form").getByRole("link", { name });
+      await expect(link, route).toHaveAttribute("href", href);
+      // It sits in the note directly above the submit button.
+      const [linkBox, buttonBox] = await Promise.all([link.boundingBox(), page.locator('#booking-form button[type="submit"]').boundingBox()]);
+      expect(linkBox!.y).toBeLessThan(buttonBox!.y);
+      expect(buttonBox!.y - linkBox!.y).toBeLessThan(120);
+    }
+  });
+});
+
+test.describe("Analytics off (no IDs set)", () => {
+  test("no banner, no cookie-settings link, no gtag, and no Google or Meta requests", async ({ page }) => {
+    const tracked: string[] = [];
+    page.on("request", (r) => /googletagmanager|google-analytics|facebook\.(net|com)|doubleclick/.test(r.url()) && tracked.push(r.url()));
+    for (const route of ["/", "/contact/", "/ar/", "/fr/privacy/"]) {
+      await page.goto(route, { waitUntil: "domcontentloaded" });
+      await page.waitForTimeout(400);
+      await expect(page.locator("#consent-banner"), route).toHaveCount(0);
+      await expect(page.locator("[data-consent-open]"), route).toHaveCount(0);
+      expect(await page.evaluate(() => ({ g: typeof (window as { gtag?: unknown }).gtag, f: typeof (window as { fbq?: unknown }).fbq, d: typeof (window as { dataLayer?: unknown }).dataLayer })), route).toEqual({ g: "undefined", f: "undefined", d: "undefined" });
+    }
+    expect(tracked).toEqual([]);
+    const html = await (await page.request.get("/")).text();
+    expect(html).not.toMatch(/googletagmanager|fbevents|ctr-consent-v1/);
+  });
+});
+
+// These run against dist-consent/, a second build with dummy GA4 + Pixel IDs (`npm run build:consent`),
+// via the "consent" Playwright project. Google and Meta hosts are aborted: tests never hit the network.
+test.describe("Analytics consent @consent", () => {
+  const TRACKERS = /googletagmanager\.com|google-analytics\.com|facebook\.(net|com)/;
+
+  async function trackRequests(page: Page): Promise<string[]> {
+    const seen: string[] = [];
+    page.on("request", (r) => TRACKERS.test(r.url()) && seen.push(r.url()));
+    await page.route(TRACKERS, (route) => route.abort());
+    return seen;
+  }
+  const dataLayer = (page: Page) =>
+    page.evaluate(() => ((window as { dataLayer?: IArguments[] }).dataLayer ?? []).map((entry) => Array.from(entry)));
+  const banner = (page: Page) => page.locator("#consent-banner");
+  const stored = (page: Page) => page.evaluate(() => localStorage.getItem("ctr-consent-v1"));
+  const pixelRequests = (seen: string[]) => seen.filter((u) => u.includes("fbevents.js"));
+
+  test("first visit: banner shows, Consent Mode defaults to denied before gtag, Pixel is not loaded", async ({ page }) => {
+    const seen = await trackRequests(page);
+    await page.goto("/");
+    await expect(banner(page)).toBeVisible();
+    await expect(banner(page)).toHaveAccessibleName("Cookies and analytics");
+    expect(await stored(page)).toBeNull();
+
+    const layer = await dataLayer(page);
+    const kinds = layer.map((e) => (e[0] === "consent" ? `consent:${e[1]}` : e[0]));
+    expect(kinds).toEqual(["consent:default", "js", "config"]);
+    expect(layer[0]?.[2]).toEqual({ ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied", analytics_storage: "denied" });
+
+    // gtag.js is requested (Consent Mode); the Pixel never is.
+    expect(seen.some((u) => u.includes("googletagmanager.com/gtag/js?id=G-TEST000000"))).toBe(true);
+    expect(pixelRequests(seen)).toEqual([]);
+    expect(await page.evaluate(() => typeof (window as { fbq?: unknown }).fbq)).toBe("undefined");
+  });
+
+  test("Accept and Decline are equal in size and style, and the privacy link works", async ({ page }) => {
+    await trackRequests(page);
+    await page.goto("/");
+    const accept = banner(page).getByRole("button", { name: "Accept" });
+    const decline = banner(page).getByRole("button", { name: "Decline" });
+    const [a, d] = await Promise.all([accept.boundingBox(), decline.boundingBox()]);
+    expect(Math.abs(a!.width - d!.width)).toBeLessThan(1);
+    expect(Math.abs(a!.height - d!.height)).toBeLessThan(1);
+    expect(a!.height).toBeGreaterThanOrEqual(44);
+    const styles = await Promise.all(
+      [accept, decline].map((b) => b.evaluate((el) => { const s = getComputedStyle(el); return [s.backgroundColor, s.color, s.borderTopColor, s.fontWeight, s.borderRadius].join("|"); })),
+    );
+    expect(styles[0]).toBe(styles[1]);
+    await expect(banner(page).getByRole("link", { name: "Privacy policy" })).toHaveAttribute("href", "/privacy/");
+  });
+
+  test("Accept: Consent Mode update to granted, Pixel loads with PageView, choice is stored and remembered", async ({ page }) => {
+    const seen = await trackRequests(page);
+    await page.goto("/");
+    await banner(page).getByRole("button", { name: "Accept" }).click();
+    await expect(banner(page)).toBeHidden();
+    await expect(page.getByRole("status").filter({ hasText: "analytics allowed" })).toHaveCount(1);
+    expect(await stored(page)).toBe("granted");
+    expect((await dataLayer(page)).at(-1)).toEqual(["consent", "update", { ad_storage: "granted", ad_user_data: "granted", ad_personalization: "granted", analytics_storage: "granted" }]);
+    await expect.poll(() => pixelRequests(seen).length).toBe(1);
+    expect(await page.evaluate(() => (window as unknown as { fbq: { queue: unknown[][] } }).fbq.queue)).toEqual([["init", "1234567890123456"], ["track", "PageView"]]);
+
+    // Returning visit: no banner, consent replayed straight after the defaults, before config; Pixel loads again.
+    await page.reload();
+    await expect(banner(page)).toBeHidden();
+    const kinds = (await dataLayer(page)).map((e) => (e[0] === "consent" ? `consent:${e[1]}` : e[0]));
+    expect(kinds).toEqual(["consent:default", "consent:update", "js", "config", "consent:update"]);
+    await expect.poll(() => pixelRequests(seen).length).toBe(2);
+  });
+
+  test("Decline: nothing loads, choice is stored, banner stays away", async ({ page }) => {
+    const seen = await trackRequests(page);
+    await page.goto("/trails/");
+    await banner(page).getByRole("button", { name: "Decline" }).click();
+    await expect(banner(page)).toBeHidden();
+    await expect(page.getByRole("status").filter({ hasText: "analytics declined" })).toHaveCount(1);
+    expect(await stored(page)).toBe("denied");
+    expect((await dataLayer(page)).at(-1)?.[2]).toMatchObject({ analytics_storage: "denied" });
+
+    await page.goto("/faq/");
+    await page.waitForTimeout(300);
+    await expect(banner(page)).toBeHidden();
+    expect(pixelRequests(seen)).toEqual([]);
+    expect(await page.evaluate(() => typeof (window as { fbq?: unknown }).fbq)).toBe("undefined");
+  });
+
+  test("Cookie settings in the footer reopens the banner, and switching to Decline sticks", async ({ page }) => {
+    await trackRequests(page);
+    await page.goto("/");
+    await banner(page).getByRole("button", { name: "Accept" }).click();
+    const open = page.locator("footer [data-consent-open]");
+    await expect(open).toHaveText("Cookie settings");
+    await open.click();
+    await expect(banner(page)).toBeVisible();
+    // Focus moves to the banner for keyboard / screen-reader users, and is handed back afterwards.
+    await expect(page.locator("#consent-title")).toBeFocused();
+    await banner(page).getByRole("button", { name: "Decline" }).click();
+    await expect(banner(page)).toBeHidden();
+    await expect(open).toBeFocused();
+    expect(await stored(page)).toBe("denied");
+    expect((await dataLayer(page)).at(-1)?.[2]).toMatchObject({ analytics_storage: "denied" });
+  });
+
+  test("the banner never traps focus: Tab leaves it, the page stays usable behind it", async ({ page }) => {
+    await trackRequests(page);
+    await page.goto("/about/");
+    await expect(banner(page)).toBeVisible();
+    // It comes straight after the skip link in DOM order, so the keyboard meets it first.
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(banner(page).getByRole("link", { name: "Privacy policy" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(banner(page).getByRole("button", { name: "Accept" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(banner(page).getByRole("button", { name: "Decline" })).toBeFocused();
+    for (let i = 0; i < 6; i++) await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => document.activeElement?.closest("#consent-banner"))).toBeNull();
+    await page.getByRole("link", { name: "Trails" }).first().click();
+    await expect(page).toHaveURL(/\/trails\//);
+  });
+
+  test("Arabic: banner is RTL, localized, and fits the viewport", async ({ page }) => {
+    await trackRequests(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/ar/");
+    await expect(banner(page)).toBeVisible();
+    await expect(banner(page)).toContainText("ملفات تعريف الارتباط والتحليلات");
+    await expect(banner(page).getByRole("link", { name: "سياسة الخصوصية" })).toHaveAttribute("href", "/ar/privacy/");
+    const box = (await banner(page).boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    expect(await page.evaluate(() => getComputedStyle(document.getElementById("consent-banner")!).direction)).toBe("rtl");
+  });
+
+  test("phones: the banner sits above the sticky Book / WhatsApp / Call bar, never over it", async ({ page }) => {
+    await trackRequests(page);
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.goto("/about/");
+    await expect(banner(page)).toBeVisible();
+    const bar = page.locator("#sticky-cta");
+    await expect(bar).toBeVisible();
+    const [b, s] = await Promise.all([banner(page).boundingBox(), bar.boundingBox()]);
+    expect(b!.y + b!.height).toBeLessThanOrEqual(s!.y);
+    expect(b!.y).toBeGreaterThanOrEqual(0);
+
+    // On the booking form the bar slides away and the banner drops to the bottom edge.
+    await page.goto("/contact/", { waitUntil: "domcontentloaded" });
+    await page.locator("#booking-form").scrollIntoViewIfNeeded();
+    await expect(bar).toHaveAttribute("data-hidden", "true");
+    await expect.poll(async () => { const bb = await banner(page).boundingBox(); return Math.round(667 - (bb!.y + bb!.height)); }).toBeLessThanOrEqual(16);
+  });
+
+  test.describe("reduced motion", () => {
+    test.use({ reducedMotion: "reduce" });
+    test("the banner appears without animating", async ({ page }) => {
+      await trackRequests(page);
+      await page.goto("/");
+      await expect(banner(page)).toBeVisible();
+      expect(await banner(page).evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
+    });
+  });
+
+  test("the privacy page works in this build too, and the footer link is next to Cookie settings", async ({ page }) => {
+    await trackRequests(page);
+    await page.goto("/privacy/");
+    await expect(page.locator("footer").getByRole("link", { name: "Privacy policy" })).toBeVisible();
+    await expect(page.locator("footer [data-consent-open]")).toBeVisible();
   });
 });

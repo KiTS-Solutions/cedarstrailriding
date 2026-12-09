@@ -7,7 +7,10 @@ import Footer from "../components/Footer.astro";
 import StickyCta from "../components/StickyCta.astro";
 import JsonLd from "../components/JsonLd.astro";
 import { breadcrumbSchema } from "../data/jsonld";
+import ConsentBanner from "../components/ConsentBanner.astro";
 import { heroPosterPreloads } from "../data/heroMedia";
+import { analyticsEnabled, ga4Id } from "../data/analytics";
+import { CONSENT_KEY, googleConsentState } from "../scripts/consent";
 
 interface Props {
   locale: Locale;
@@ -38,8 +41,14 @@ const canonicalURL = new URL(path(route, locale), Astro.site);
 // Demo/staging builds (PUBLIC_NOINDEX=true) must never be indexed.
 const noindex = import.meta.env.PUBLIC_NOINDEX === "true";
 
-const ga4Id = import.meta.env.PUBLIC_GA4_ID;
-const metaPixelId = import.meta.env.PUBLIC_META_PIXEL_ID;
+// Consent Mode v2 states handed to the inline head script (analytics are consent-gated; see
+// src/scripts/consent.ts for the whole flow).
+const consentVars = {
+  ga4Id,
+  consentKey: CONSENT_KEY,
+  denied: googleConsentState("denied"),
+  granted: googleConsentState("granted"),
+};
 
 const allSchemas = [
   ...jsonLd,
@@ -96,43 +105,30 @@ if (/tennessee/i.test(pageTitle) || /tennessee/i.test(pageDescription)) {
 
     {allSchemas.map((schema) => <JsonLd data={schema} />)}
 
+    {/* GA4: Consent Mode v2 defaults are all "denied" and set BEFORE gtag.js loads; a stored
+        "granted" choice is replayed straight after, so a returning visitor's first hit is
+        already consented. The inline script comes first so its queued commands precede gtag.js.
+        The Meta Pixel is not here at all: src/scripts/consent.ts loads it only after Accept. */}
     {
       ga4Id && (
         <>
-          <script async src={`https://www.googletagmanager.com/gtag/js?id=${ga4Id}`} />
-          <script define:vars={{ ga4Id }}>
+          <script is:inline define:vars={consentVars}>
             window.dataLayer = window.dataLayer || [];
             function gtag() {
               dataLayer.push(arguments);
             }
+            window.gtag = gtag;
+            gtag("consent", "default", denied);
+            try {
+              if (localStorage.getItem(consentKey) === "granted") gtag("consent", "update", granted);
+            } catch (e) {
+              /* storage blocked: stay denied */
+            }
             gtag("js", new Date());
             gtag("config", ga4Id);
           </script>
+          <script async src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(ga4Id)}`} />
         </>
-      )
-    }
-    {
-      metaPixelId && (
-        <script define:vars={{ metaPixelId }}>
-          !(function (f, b, e, v, n, t, s) {
-            if (f.fbq) return;
-            n = f.fbq = function () {
-              n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments);
-            };
-            if (!f._fbq) f._fbq = n;
-            n.push = n;
-            n.loaded = !0;
-            n.version = "2.0";
-            n.queue = [];
-            t = b.createElement(e);
-            t.async = !0;
-            t.src = v;
-            s = b.getElementsByTagName(e)[0];
-            s.parentNode.insertBefore(t, s);
-          })(window, document, "script", "https://connect.facebook.net/en_US/fbevents.js");
-          fbq("init", metaPixelId);
-          fbq("track", "PageView");
-        </script>
       )
     }
   </head>
@@ -145,6 +141,7 @@ if (/tennessee/i.test(pageTitle) || /tennessee/i.test(pageDescription)) {
     >
       {t("a11y.skip")}
     </a>
+    {analyticsEnabled && <ConsentBanner locale={locale} />}
     <Header locale={locale} route={route} />
     <main id="main" class="flex-1">
       <slot />

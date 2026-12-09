@@ -1,0 +1,158 @@
+---
+// Analytics consent banner (GA4 + Meta Pixel). Rendered by BaseLayout only when at least one
+// analytics ID is set; all behaviour lives in src/scripts/consent.ts. Not a modal: it never
+// traps focus or blocks the page. It sits early in the DOM (right after the skip link) so
+// keyboard and screen-reader users meet it in reading order, while position:fixed puts it at the
+// bottom of the viewport. Accept and Decline share one style, so neither is favoured.
+import { path, useTranslations, type Locale } from "../i18n";
+import { ga4Id, metaPixelId } from "../data/analytics";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = useTranslations(locale);
+---
+
+<section
+  id="consent-banner"
+  class="consent-banner"
+  aria-labelledby="consent-title"
+  aria-describedby="consent-desc"
+  data-ga4={ga4Id ? "true" : undefined}
+  data-meta-pixel-id={metaPixelId}
+  hidden
+>
+  <div class="consent-copy">
+    <p id="consent-title" class="consent-title" tabindex="-1">{t("consent.title")}</p>
+    <p id="consent-desc" class="consent-desc">
+      {t("consent.body")}{" "}
+      <a href={path("/privacy/", locale)} class="consent-link">{t("consent.more")}</a>
+    </p>
+  </div>
+  <div class="consent-actions">
+    <button type="button" class="btn-secondary consent-btn" data-consent-choice="granted">{t("consent.accept")}</button>
+    <button type="button" class="btn-secondary consent-btn" data-consent-choice="denied">{t("consent.decline")}</button>
+  </div>
+</section>
+{/* Announces the saved choice after the banner itself has been hidden. */}
+<div
+  class="sr-only"
+  role="status"
+  aria-live="polite"
+  data-consent-status
+  data-granted={t("consent.savedGranted")}
+  data-denied={t("consent.savedDenied")}
+>
+</div>
+
+<style>
+  .consent-banner {
+    position: fixed;
+    z-index: 50;
+    inset-inline: 0.75rem;
+    bottom: calc(0.75rem + env(safe-area-inset-bottom));
+    margin-inline: auto;
+    display: flex;
+    max-width: 52rem;
+    flex-direction: column;
+    gap: 0.875rem;
+    border: 1px solid rgb(60 71 16 / 0.18);
+    border-radius: 1rem;
+    background: rgb(251 247 238 / 0.98);
+    padding: 1rem;
+    color: var(--color-ink);
+    box-shadow: 0 10px 40px rgb(28 36 31 / 0.22);
+  }
+  .consent-banner[hidden] {
+    display: none;
+  }
+  .consent-title {
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-cedar-deep);
+  }
+  .consent-title:focus-visible {
+    outline: 3px solid var(--color-cedar-deep);
+    outline-offset: 3px;
+    border-radius: 0.25rem;
+  }
+  .consent-desc {
+    margin-top: 0.25rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  .consent-link {
+    font-weight: 500;
+    color: var(--color-cedar-deep);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .consent-actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .consent-btn {
+    min-height: 2.75rem;
+    flex: 1 1 0;
+    padding-inline: 1rem;
+    font-size: 0.875rem;
+  }
+  .consent-btn:focus-visible,
+  .consent-link:focus-visible {
+    outline: 3px solid var(--color-cedar-deep);
+    outline-offset: 3px;
+  }
+
+  @media (min-width: 40rem) {
+    .consent-banner {
+      flex-direction: row;
+      align-items: center;
+      gap: 1.5rem;
+      padding: 1rem 1.25rem;
+    }
+    .consent-copy {
+      flex: 1 1 auto;
+    }
+    .consent-actions {
+      flex: 0 0 auto;
+    }
+    .consent-btn {
+      flex: 0 0 auto;
+      min-width: 7rem;
+    }
+  }
+
+  /* Phones: stay clear of the sticky Book / WhatsApp / Call bar (StickyCta.astro, 4.5rem plus the
+     safe-area inset). That bar slides away over the hero and booking form; the banner follows it
+     down. Without :has() support the banner just keeps the clearance. */
+  @media (max-width: 39.999rem) {
+    .consent-banner {
+      bottom: calc(4.5rem + 0.5rem + env(safe-area-inset-bottom));
+    }
+    :global(body:has(#sticky-cta[data-hidden="true"])) .consent-banner {
+      bottom: calc(0.75rem + env(safe-area-inset-bottom));
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .consent-banner {
+      transition: bottom 0.25s ease;
+      animation: consent-in 0.35s var(--ease-out-soft) both;
+    }
+    @keyframes consent-in {
+      from {
+        opacity: 0;
+        transform: translateY(0.75rem);
+      }
+    }
+  }
+</style>
+
+<script>
+  import { initConsent } from "../scripts/consent";
+
+  initConsent(document, window);
+</script>

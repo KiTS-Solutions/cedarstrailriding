@@ -88,3 +88,18 @@ files as the client approves more translated copy.
     Tours).
   - Prices are written as "$40" (Latin digits, dollar sign first) in all three locales, as
     Lebanese customers expect. A French reviewer may prefer "40 $".
+- **Privacy policy and analytics consent (EN/AR/FR, 2026-12-09, redesign Phase 5).** **New EN copy
+  needs owner/lawyer review; all AR/FR are drafts** (formal register, plain language; the AR/FR legal
+  terms in particular want a native legal reviewer).
+  - Added: `privacy.*` (page: `title`, `lead`, `meta`, `updated`; sections `who`, `collect`, `grounds`,
+    `cookies`, `sharing`, `transfers`, `retention`, `rights`, `children`, `changes`, each with `.h`,
+    `.p1..` and, for the term lists, `<item>.t` / `<item>.d`), `consent.*` (`title`, `body`, `more`,
+    `accept`, `decline`, `open`, `savedGranted`, `savedDenied`), `footer.privacy`, `form.privacy.lead`,
+    `form.privacy.link`.
+  - `{email}` / `{address}` placeholders in `privacy.*` are expanded from `siteSettings` by
+    `RichText.astro`; keep them when editing. The postal address stays in English in every locale
+    (same as the footer).
+  - Wording to confirm: legal grounds paragraph, "under 18" guardian rule, Consent Mode disclosure
+    (`privacy.cookies.p2`), no stated response deadline for rights requests, "Last updated: 9 December
+    2026". AR month is "كانون الأول"; FR uses "Pixel Meta" and "RGPD".
+
