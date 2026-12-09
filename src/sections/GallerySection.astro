@@ -1,7 +1,8 @@
 ---
 import { useTranslations, withBase, type Locale } from "../i18n";
 import { galleryImages } from "../data/gallery";
-import { logoMarkSrc } from "../data/siteSettings";
+import { footageClips } from "../data/heroMedia";
+import AmbientVideo from "../components/AmbientVideo.astro";
 import PageBand from "../components/PageBand.astro";
 
 interface Props {
@@ -41,21 +42,9 @@ const t = useTranslations(locale);
         </li>
       ))
     }
-    <li class="mb-3 break-inside-avoid sm:mb-4" data-reveal>
-      <div class="topo-bg flex aspect-[4/5] flex-col items-center justify-center gap-4 rounded-2xl bg-sand p-6 text-center text-cedar-deep">
-        <span class="soon-mark size-12 text-gold-deep" style={`--src: url(${withBase(logoMarkSrc)})`} aria-hidden="true"></span>
-        <span class="gold-rule mx-auto"></span>
-        <p class="max-w-[16ch] text-sm font-medium text-cedar-soft">{t("gallery.soon")}</p>
-      </div>
+    {/* A live loop closes the grid (it was a "more photos coming soon" tile). */}
+    <li class="mb-3 break-inside-avoid sm:mb-4" data-reveal data-gallery-loop>
+      <AmbientVideo video={footageClips.snow.video} poster={footageClips.snow.poster} class="aspect-[4/5] rounded-2xl" />
     </li>
   </ul>
 </section>
-
-<style>
-  .soon-mark {
-    display: block;
-    background-color: currentColor;
-    -webkit-mask: var(--src) center / contain no-repeat;
-    mask: var(--src) center / contain no-repeat;
-  }
-</style>

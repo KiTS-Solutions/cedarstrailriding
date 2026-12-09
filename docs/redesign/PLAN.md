@@ -25,6 +25,7 @@ into `main`. Claude pushes, opens PRs and (since 2026-12-09) merges them itself 
 | 6 | QA fixes: per-page metadata, OG, 404, i18n chrome, a11y | Merged 2026-12-09 | PR #26 |
 | 7 | Owner sign-off pack (go-live runbook = `docs/SETUP_WALKTHROUGH.md` § 10) | Merged 2026-12-09; awaiting owner reply | PR #27, `docs/OWNER_SIGNOFF.md` |
 | 8 | Performance and hardening: hero LCP, lighter phone clip, Arabic font trim, CSP, gzip test server | Merged 2026-12-09 | PR #29 |
+| 9 | Smoother scrolling (no per-frame compositor work over footage) + fill image placeholders from footage | Merged 2026-12-10 | PR #35, #36 |
 
 ## Phase 4 — footage and photos
 
@@ -71,6 +72,17 @@ Keeps autoplay on every device (KiTS decision, 2026-12-09). Hero clip starts aft
 phone clip re-encoded at CRF 34 (1.18 -> 0.70 MB); IBM Plex Sans Arabic 700 dropped; CSP header in
 `vercel.json`, enforced in e2e via `scripts/static-server.mjs` (which also gzips text now). Not
 doable from here: real-device pass and Google's Rich Results Test on the production domain.
+
+## Phase 9 — smoothness and media fill
+
+- **Smoothness (PR #35):** the jank was compositor-side (blend modes, CSS blur and an animated
+  light-shaft layer over playing video), not main-thread. Removed the shafts and blends, baked the
+  section-backdrop blur into 180×320 `-soft.mp4` clips, canvas-side blur for mirrored backdrops,
+  no header `backdrop-filter`. Dropped frames while scrolling at 1440×900: home 41–49% → 0–6%.
+- **Media fill (PR #36):** every trail card and groups experience card now shows a representative
+  still from CTR's footage (`scripts/encode-card-stills.sh`); the gallery's "coming soon" tile is a
+  muted footage loop. Horses stay placeholders by decision (KiTS, 2026-12-10). The stills are not
+  claims about where each trail goes — the owner should replace them with per-trail photos.
 
 ## Still owed by the owner
 

@@ -2054,6 +2054,30 @@ test.describe("Phase 8: performance and CSP", () => {
     expect(biz.openingHoursSpecification).toBeUndefined(); // unknown until the owner says
   });
 
+  test("trail and experience cards show footage stills; horses stay placeholders", async ({ page }) => {
+    await page.goto("/trails/");
+    const cards = page.locator("[data-trail-card]");
+    const n = await cards.count();
+    expect(n).toBeGreaterThan(10);
+    // Every card carries a decorative still with a 640/960 srcset, and the files exist.
+    const imgs = page.locator("[data-trail-card] .trail-card__media img");
+    await expect(imgs).toHaveCount(n);
+    for (const img of await imgs.all()) {
+      await expect(img).toHaveAttribute("alt", "");
+      await expect(img).toHaveAttribute("loading", "lazy");
+      await expect(img).toHaveAttribute("srcset", /-640\.webp 640w, .*-960\.webp 960w$/);
+      for (const src of (await img.getAttribute("srcset"))!.split(", ").map((c) => c.split(" ")[0]))
+        expect((await page.request.get(src)).ok(), src).toBe(true);
+    }
+    await page.goto("/groups/");
+    await expect(page.locator("[data-experience-image]")).toHaveCount(3);
+    // The gallery closes on a decorative loop, not a "coming soon" tile.
+    await page.goto("/gallery/");
+    await expect(page.locator("[data-gallery-loop] [data-ambient-video]")).toHaveCount(1);
+    await page.goto("/horses/");
+    await expect(page.locator("main img")).toHaveCount(await page.locator("main .page-band img").count());
+  });
+
   test("no per-frame compositor filters or blends over moving footage", async ({ page }) => {
     await page.goto("/");
     const heroLayers = await page.locator(".ctr-hero *").evaluateAll((els) =>
