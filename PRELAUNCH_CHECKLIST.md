@@ -145,8 +145,13 @@ it should be resolved before the site goes live publicly.
 - [ ] Re-run Lighthouse once real imagery replaces the placeholders — image weight will change
       the numbers. Targets and current measurements live in the "Hero video" Lighthouse item
       above (this is the launch-time re-run and is NOT done yet).
-- [ ] Validate JSON-LD with Google's Rich Results Test (statically validated 2026-09-20; removed aggregateRating, fixed locale breadcrumb URLs; Google tool itself not yet run) (LocalBusiness/TouristTrip on
-      home + contact, FAQPage on `/faq`, BreadcrumbList sitewide).
+- [ ] Validate JSON-LD with Google's Rich Results Test (statically validated 2026-09-20; removed aggregateRating, fixed locale breadcrumb URLs) (LocalBusiness/TouristTrip on
+      home + contact, FAQPage on `/faq`, BreadcrumbList sitewide). **Run 2026-12-09 on the `/v2/`
+      preview:** home = Breadcrumbs, Local business and Organization each "1 valid item", the latter two
+      with non-critical (optional-field) warnings — most likely opening hours / street address /
+      price range, which stay empty until the owner supplies them; `/faq/` = Breadcrumbs valid (Google
+      no longer shows FAQ rich results for most sites, so FAQPage isn't reported). Google flagged the
+      crawl itself as failed because the preview is `noindex`. Re-run on the production domain at launch.
 - [x] (audited 2026-09-20; fixed contact overflow at 375px and reversed English fallback text; `/ar/trails/` still mostly English, needs Arabic translation) Test every page at `dir="rtl"` (`/ar/...`) for layout mirroring issues.
 - [x] Colour contrast — fixed 2026-10-01 (Lighthouse flagged brand-palette pairs site-wide). Added
       text-safe tokens in `global.css` (`gold-bright` on cedar 4.66:1, `gold-deep` on sand 4.73:1,
