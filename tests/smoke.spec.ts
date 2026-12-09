@@ -1910,3 +1910,69 @@ test.describe("Phase 6 QA: metadata, 404, i18n chrome, a11y", () => {
     await expect(page.getByRole("navigation", { name: "Quick contact" })).toHaveAttribute("id", "sticky-cta");
   });
 });
+
+test.describe("Phase 8: performance and CSP", () => {
+  // The static test server applies vercel.json's headers, so this is the production policy.
+  const collectCsp = (page: Page) =>
+    page.addInitScript(() => {
+      (window as unknown as { __csp: string[] }).__csp = [];
+      document.addEventListener("securitypolicyviolation", (e) =>
+        (window as unknown as { __csp: string[] }).__csp.push(`${e.violatedDirective} ${e.blockedURI}`),
+      );
+    });
+  const violations = (page: Page) => page.evaluate(() => (window as unknown as { __csp: string[] }).__csp);
+
+  test("pages are served with the CSP and nothing on them violates it", async ({ page, request }) => {
+    const csp = (await request.get("/")).headers()["content-security-policy"] ?? "";
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("frame-ancestors 'self'");
+    expect(csp).toContain("object-src 'none'");
+    await collectCsp(page);
+    for (const url of ["/", "/contact/", "/trails/", "/gallery/", "/about/", "/ar/", "/fr/faq/", "/privacy/", "/no-such-page/"]) {
+      await page.goto(url);
+      await page.evaluate(async () => {
+        for (let y = 0; y < document.documentElement.scrollHeight; y += 700) {
+          window.scrollTo(0, y);
+          await new Promise((r) => setTimeout(r, 30));
+        }
+      });
+      await page.waitForLoadState("load");
+      expect(await violations(page), url).toEqual([]);
+    }
+  });
+
+  test("Analytics consent @consent: GA4 and the Pixel load under the CSP after Accept", async ({ page }) => {
+    await collectCsp(page);
+    const seen: string[] = [];
+    const TRACKERS = /googletagmanager\.com|google-analytics\.com|facebook\.(net|com)/;
+    page.on("request", (r) => TRACKERS.test(r.url()) && seen.push(r.url()));
+    await page.route(TRACKERS, (route) => route.abort());
+    await page.goto("/");
+    await page.locator("#consent-banner").getByRole("button", { name: "Accept" }).click();
+    await expect.poll(() => seen.filter((u) => /gtag\/js|fbevents\.js/.test(u)).length).toBe(2);
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("the hero clip is requested only after the page has loaded, and still autoplays", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    let clipAt = 0;
+    page.on("request", (r) => {
+      if (/\/images\/hero\/.*\.mp4/.test(r.url()) && !clipAt) clipAt = Date.now();
+    });
+    const loaded = page.waitForEvent("load").then(() => Date.now());
+    await page.goto("/");
+    const loadAt = await loaded;
+    await expect(page.locator(".ctr-hero")).toHaveAttribute("data-ready", "true", { timeout: 15_000 });
+    expect(clipAt).toBeGreaterThan(0);
+    expect(clipAt).toBeGreaterThanOrEqual(loadAt);
+  });
+
+  test("text is compressed and Arabic pages declare no 700-weight Plex face", async ({ request }) => {
+    const res = await request.get("/ar/", { headers: { "Accept-Encoding": "gzip" } });
+    expect(res.headers()["content-encoding"]).toBe("gzip");
+    const html = await res.text();
+    const plexWeights = [...html.matchAll(/@font-face\s*\{[^}]*IBM Plex Sans Arabic[^}]*font-weight:\s*(\d+)/g)].map((m) => m[1]);
+    expect(plexWeights.length).toBeGreaterThan(0);
+    expect(plexWeights).not.toContain("700");
+  });
+});

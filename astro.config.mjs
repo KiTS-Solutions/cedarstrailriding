@@ -55,7 +55,9 @@ export default defineConfig({
       name: 'IBM Plex Sans Arabic',
       cssVariable: '--font-plex-arabic',
       provider: fontProviders.google(),
-      weights: [400, 500, 600, 700],
+      // No 700: only two small uppercase hero labels asked for it, and the browser renders them in
+      // 600 instead of fetching two more files (Arabic + Latin subsets) on /ar/.
+      weights: [400, 500, 600],
       styles: ['normal'],
       subsets: ['arabic', 'latin'],
       fallbacks: ['sans-serif'],

@@ -212,6 +212,14 @@ const chapters = [
     display: none;
     opacity: 0;
     transition: opacity 0.4s ease;
+    /* 1px inside the poster on every side. Chrome only takes a later paint as the LCP element if
+       it is larger: on fractional-DPR phones the stage height is fractional, the video layer
+       snaps up a pixel and its first frame "beat" the poster, moving LCP to whenever the clip
+       arrived (2.6-3.1 s in Lighthouse instead of 1.7 s). The poster beneath is frame 0 of the
+       same clip under the edge vignette, so the hairline doesn't show. */
+    inset: 1px;
+    width: auto;
+    height: auto;
   }
   .ctr-hero[data-mode="play"] .ctr-hero__video {
     display: block;

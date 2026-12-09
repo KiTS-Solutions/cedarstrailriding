@@ -24,6 +24,7 @@ into `main`. Claude pushes, opens PRs and (since 2026-12-09) merges them itself 
 | 5 | Trust and legal: privacy page, consent for GA4/Pixel | Merged 2026-12-09 | PR #24 (+ setup walkthrough #23) |
 | 6 | QA fixes: per-page metadata, OG, 404, i18n chrome, a11y | Merged 2026-12-09 | PR #26 |
 | 7 | Owner sign-off pack (go-live runbook = `docs/SETUP_WALKTHROUGH.md` § 10) | Merged 2026-12-09; awaiting owner reply | PR #27, `docs/OWNER_SIGNOFF.md` |
+| 8 | Performance and hardening: hero LCP, lighter phone clip, Arabic font trim, CSP, gzip test server | Merged 2026-12-09 | PR #29 |
 
 ## Phase 4 — footage and photos
 
@@ -62,6 +63,14 @@ One document for the owner: preview link, screenshots per page and language, eve
 made on his behalf (see `brief/18` § 5), the open questions, and the rights confirmations needed
 for footage, photos and testimonials. Plus a go-live runbook (merge to `main`, Vercel project,
 env vars, HostGator `A` + `www` records only).
+
+## Phase 8 — performance and hardening
+
+Keeps autoplay on every device (KiTS decision, 2026-12-09). Hero clip starts after poster paint +
+`load` + idle, and the video layer sits 1 px inside the poster so the poster stays the LCP element;
+phone clip re-encoded at CRF 34 (1.18 -> 0.70 MB); IBM Plex Sans Arabic 700 dropped; CSP header in
+`vercel.json`, enforced in e2e via `scripts/static-server.mjs` (which also gzips text now). Not
+doable from here: real-device pass and Google's Rich Results Test on the production domain.
 
 ## Still owed by the owner
 

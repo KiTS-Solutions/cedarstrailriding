@@ -8,6 +8,7 @@
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = fileURLToPath(new URL("../", import.meta.url));
@@ -33,6 +34,18 @@ const CONTENT_TYPES = {
   ".webmanifest": "application/manifest+json",
 };
 
+// Apply vercel.json's `headers` (security headers, CSP, caching) the way Vercel would, so the e2e
+// suite runs under the production Content-Security-Policy. The sources there are simple enough
+// ("/(.*)", "/_astro/(.*)", "/(a.png|b.ico)") to read as regular expressions directly.
+const vercelConfig = JSON.parse(await readFile(join(repoRoot, "vercel.json"), "utf8"));
+const headerRules = (vercelConfig.headers ?? []).map((rule) => ({
+  re: new RegExp(`^${rule.source}$`),
+  headers: Object.fromEntries(rule.headers.map((h) => [h.key, h.value])),
+}));
+function vercelHeaders(pathname) {
+  return Object.assign({}, ...headerRules.filter((r) => r.re.test(pathname)).map((r) => r.headers));
+}
+
 async function resolveFile(root, pathname) {
   let filePath = join(root, pathname);
   try {
@@ -56,6 +69,7 @@ function serve(root, listenPort) {
         const start = range[1] === "" ? 0 : Number(range[1]);
         const end = range[2] === "" ? data.length - 1 : Math.min(Number(range[2]), data.length - 1);
         res.writeHead(206, {
+          ...vercelHeaders(pathname),
           "Content-Type": type,
           "Accept-Ranges": "bytes",
           "Content-Range": `bytes ${start}-${end}/${data.length}`,
@@ -64,13 +78,22 @@ function serve(root, listenPort) {
         res.end(data.subarray(start, end + 1));
         return;
       }
-      res.writeHead(200, { "Content-Type": type, "Accept-Ranges": "bytes", "Content-Length": data.length });
+      // Compress text like Vercel and GitHub Pages do, so local Lighthouse runs see production-sized
+      // HTML/CSS/JS rather than raw bytes.
+      const headers = { "Content-Type": type, ...vercelHeaders(pathname) };
+      if (/^(text\/|application\/(json|xml|manifest))/.test(type) && /\bgzip\b/.test(req.headers["accept-encoding"] ?? "")) {
+        const body = gzipSync(data);
+        res.writeHead(200, { ...headers, "Content-Encoding": "gzip", "Content-Length": body.length, Vary: "Accept-Encoding" });
+        res.end(body);
+        return;
+      }
+      res.writeHead(200, { ...headers, "Accept-Ranges": "bytes", "Content-Length": data.length });
       res.end(data);
     } catch {
       // Like Vercel and GitHub Pages: any miss gets the site's root 404.html, with a 404 status.
       try {
         const page = await readFile(join(root, "404.html"));
-        res.writeHead(404, { "Content-Type": CONTENT_TYPES[".html"], "Content-Length": page.length });
+        res.writeHead(404, { ...vercelHeaders("/404.html"), "Content-Type": CONTENT_TYPES[".html"], "Content-Length": page.length });
         res.end(page);
       } catch {
         res.writeHead(404, { "Content-Type": "text/plain" });
