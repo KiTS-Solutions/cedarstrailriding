@@ -17,8 +17,10 @@ Everything the public sources could NOT tell us. Get these answered by the clien
 - **Languages** → EN + AR + FR.
 
 ### ❗ Still needed
-1. **Pricing** → ✅ RESOLVED: do not publish prices; use "contact us for pricing" CTAs.
-   (If the client later wants "from $X" indicators, we can add them under `offerings.pricing`.)
+1. **Pricing** → ✅ RESOLVED (revised 2026-12-04): the owner chose to publish his **full price
+   list**, USD per person (`offerings.pricing` in `05_site_facts.json`; source
+   `18_client_answers_2026-12-04.md`). This replaces the earlier "do not publish prices" answer.
+   Live on the redesign (`redesign/v2`) only.
 2. **Booking policy** — deposit/payment method? cancellation policy? (nice-to-have for FAQ)
 3. **Real operating hours** → ✅ RESOLVED: year-round, daily; trails remain seasonal.
 4. **Pickup** → ✅ RESOLVED: available on request only — mention in FAQ/contact, not as a

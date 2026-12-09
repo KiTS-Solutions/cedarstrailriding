@@ -1,5 +1,6 @@
 import { brand, contact, logoSrc, social } from "./siteSettings";
 import type { FaqItem } from "./faq";
+import { pricing, trails } from "./trails";
 
 const SITE_URL = "https://cedarstrailriding.com";
 const BUSINESS_ID = `${SITE_URL}/#business`;
@@ -38,6 +39,20 @@ export function touristTripSchema() {
     description: brand.mission,
     provider: { "@id": BUSINESS_ID },
     touristType: ["Families", "Couples", "Solo travelers", "Beginners", "Adventure seekers"],
+    // Published per-person prices (owner's list, brief/05_site_facts.json). On-request items are omitted.
+    offers: trails.flatMap((trail) =>
+      trail.priceUsd === null
+        ? []
+        : [
+            {
+              "@type": "Offer",
+              name: trail.name,
+              price: trail.priceUsd,
+              priceCurrency: pricing.currency,
+              ...(trail.durationMinutes !== null && { description: `${trail.durationMinutes} min, per person` }),
+            },
+          ],
+    ),
   };
 }
 

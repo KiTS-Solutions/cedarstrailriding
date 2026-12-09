@@ -1,26 +1,30 @@
 import siteFacts from "../../brief/05_site_facts.json";
+import { DIR, type Locale } from "../i18n";
 
 export type Difficulty = "Beginner-Friendly" | "Scenic Ride" | "Adventure/Challenging" | null;
+
+/**
+ * Where a trail sits on the site (brief/05_site_facts.json `offerings.trail_rides[].group`):
+ * shouf = daily trails around Samqaniyeh/Beiteddine, historical = Beiteddine historical trails,
+ * special = longer one-off trails, multiday = treks, private = private tours on request.
+ */
+export type TrailGroup = "shouf" | "historical" | "special" | "multiday" | "private";
 
 export type Trail = {
   id: string;
   name: string;
+  group: TrailGroup;
   difficulty: Difficulty;
+  /** Free-text duration for multi-day items ("1 to 3 days"); null when `durationMinutes` is set or unknown. */
   duration: string | null;
+  durationMinutes: number | null;
+  /** USD per person; null = price on request. */
+  priceUsd: number | null;
   feature: boolean;
+  /** English fallback for the card body when no `trail.<id>.descriptor` string exists. */
   summary: string;
   features: string | null;
   image?: string;
-};
-
-const summaries: Record<string, string> = {
-  "Pine Trail": "A gentle start through forest paths — perfect for first riders.",
-  "Beit Eddine Trail": "Slow pace, big views near historic Beiteddine.",
-  "Panoramic Trail": "Ridgeline vistas over the Shouf; bring a camera.",
-  "Rocky Trail": "Technical terrain for riders who want more.",
-  "Barouk Cedars Trail": "Our longest canter trail to the Barouk Cedars Reserve.",
-  "Marj Bisri Trail": "Riverside camping and activities on a short expedition.",
-  "Custom Trails": "Create your own full-day or multi-day trek.",
 };
 
 const featured = new Set(["Barouk Cedars Trail", "Marj Bisri Trail"]);
@@ -35,9 +39,69 @@ function slugify(name: string): string {
 export const trails: Trail[] = siteFacts.offerings.trail_rides.map((trail) => ({
   id: slugify(trail.name),
   name: trail.name,
+  group: trail.group as TrailGroup,
   difficulty: (trail.difficulty as Difficulty) ?? null,
   duration: trail.duration ?? null,
+  durationMinutes: trail.duration_minutes ?? null,
+  priceUsd: trail.price_usd ?? null,
   feature: featured.has(trail.name),
-  summary: summaries[trail.name] ?? trail.features ?? "",
+  summary: trail.features ?? "",
   features: trail.features ?? null,
 }));
+
+export function trailsIn(...groups: TrailGroup[]): Trail[] {
+  return trails.filter((trail) => groups.includes(trail.group));
+}
+
+export const pricing = siteFacts.offerings.pricing;
+export const riderPolicies = siteFacts.offerings.rider_policies;
+export const lebanonBySaddle = siteFacts.offerings.lebanon_by_saddle;
+
+/** "$40": USD, whole dollars, Latin digits in every locale (how Lebanese customers read prices). */
+export function usd(amount: number): string {
+  return `$${amount}`;
+}
+
+/** Replace `{name}` placeholders in a translated string. */
+export function fill(template: string, values: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (match, name: string) => values[name] ?? match);
+}
+
+/**
+ * Localized duration from minutes. Templates come from i18n (`duration.minutes`, `duration.hours`,
+ * `duration.hoursMinutes`) with `{h}`, `{m}` and `{total}` placeholders, so a locale can pick its
+ * own style (AR uses total minutes throughout).
+ */
+export function formatDuration(minutes: number, t: (key: string) => string): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  const key = h === 0 ? "duration.minutes" : m === 0 ? "duration.hours" : "duration.hoursMinutes";
+  return fill(t(key), { h: String(h), m: String(m), total: String(minutes) });
+}
+
+const knownPrices = trails.flatMap((trail) => (trail.priceUsd === null ? [] : [trail.priceUsd]));
+
+/** Values any price/policy string may reference: `{dailyFirstHour}`, `{maxWeight}`, … */
+export const priceTokens: Record<string, string> = {
+  dailyFirstHour: usd(pricing.daily_program.first_hour),
+  dailyExtra30: usd(pricing.daily_program.per_extra_30_min),
+  saddleFirstHour: usd(pricing.lebanon_by_saddle.first_hour),
+  saddleExtraHour: usd(pricing.lebanon_by_saddle.per_extra_hour),
+  fromPrice: usd(Math.min(...knownPrices)),
+  maxWeight: String(riderPolicies.max_rider_weight_kg),
+  arriveEarly: String(riderPolicies.arrive_early_minutes),
+};
+
+// Unicode isolates (LRI … PDI): the plain-text twin of <bdi dir="ltr">. Inside Arabic sentences a
+// bare "$40" can lose its "$" to the wrong side or swap places with a neighbouring Latin run.
+const LRI = "\u2066";
+const PDI = "\u2069";
+const rtlPriceTokens: Record<string, string> = Object.fromEntries(
+  Object.entries(priceTokens).map(([name, value]) => [name, `${LRI}${value}${PDI}`]),
+);
+
+/** Translate `key` and fill any price/policy tokens in it (isolated as LTR runs on RTL locales). */
+export function withPrices(t: (key: string) => string, locale: Locale = "en"): (key: string) => string {
+  const tokens = DIR[locale] === "rtl" ? rtlPriceTokens : priceTokens;
+  return (key) => fill(t(key), tokens);
+}

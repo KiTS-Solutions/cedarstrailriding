@@ -68,4 +68,23 @@ files as the client approves more translated copy.
   - `contact.mapTitle` — the map iframe title was hard-coded English.
   - Rewritten (client-facing leaks): `gallery.intro` (said "More imagery is on the way from the
     client") and `treks.feature.body` (said details were "being finalized with the client").
-
+- **Pricing & rider rules (EN/AR/FR, 2026-12-04, redesign only).** Built from the owner's WhatsApp
+  price list and rider rules (`brief/18_client_answers_2026-12-04.md`). **New EN copy needs owner
+  sign-off; all AR/FR are drafts.**
+  - Added: `duration.*` (AR always uses total minutes, e.g. "90 دقيقة"), `price.*`, `trail.price`,
+    `trails.shouf.*`, `trails.historical.*`, `trails.saddle.*` ("Lebanon By Saddle" is kept as the
+    owner's English programme name in every locale, like trail names), `trails.more.heading`,
+    `treks.priceNote`, `groups.events.*`, `faq.8`–`faq.14` (cost, weight limit, helmet, waiver,
+    arrival time, deposit, horse welfare).
+  - New trail descriptors: `mini-trail`, `pines-wild-pines`, `green-fields`, `mir-amin-palace`,
+    `north-to-south`. Moved from the renamed trails: `wild-pines` (was `pine-trail`),
+    `beiteddine-palace` (was `beit-eddine-trail`, reworded), `private-tours` (was `custom-trails`).
+    EN `barouk-cedars-trail` / `marj-bisri-trail` added (EN used to come from `trails.ts`).
+  - Removed: `trail.pine-trail.descriptor`, `trail.beit-eddine-trail.descriptor`,
+    `trail.custom-trails.descriptor`, `trail.custom-trails.duration`.
+  - Rewritten: `nav.trailsDesc`, `home.ridesDesc`, `home.heroSub`, `meta.desc` ("1 hour" → "40
+    min/minutes"); `faq.6.a` (dropped the refund promise); `form.disclaimer` (no longer says "no
+    prices are shown"; mentions the deposit); `home.customNote` / `trails.customNote` (Private
+    Tours).
+  - Prices are written as "$40" (Latin digits, dollar sign first) in all three locales, as
+    Lebanese customers expect. A French reviewer may prefer "40 $".

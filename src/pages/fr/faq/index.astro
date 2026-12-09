@@ -14,7 +14,7 @@ const t = useTranslations(locale);
   locale={locale}
   route={route}
   title={t("nav.faq")}
-  jsonLd={[faqPageSchema(localizedFaqItems(t))]}
+  jsonLd={[faqPageSchema(localizedFaqItems(t, locale))]}
   breadcrumbs={[
     { name: t("nav.home"), url: "/" },
     { name: t("nav.faq"), url: route },

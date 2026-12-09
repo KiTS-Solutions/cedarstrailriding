@@ -155,3 +155,24 @@ it should be resolved before the site goes live publicly.
       **only** the apex `A` record and the `www` `CNAME` to the values Vercel shows when the domain is
       attached. Do **not** touch MX / SPF / DKIM / DMARC records, and do **not** move nameservers to
       Vercel — either would break HostGator email. Screenshot the zone before editing.
+
+## Pricing & rider rules (2026-12-04, redesign only)
+Source: `brief/18_client_answers_2026-12-04.md`. The owner chose to publish his full price list
+(USD, per person). Trails, treks, groups and FAQ now show prices and the rider rules.
+- [x] Trail catalogue rebuilt from the owner's list: Pine Trail → Wild Pines, Beit Eddine Trail →
+      Beiteddine Palace, Custom Trails → Private Tours (owner-confirmed). Barouk Cedars and Marj
+      Bisri kept. New: Mini Trail, Pines-Wild Pines, Green Fields, Mir Amin Palace, North to South.
+- [x] Meeting-point pin moved to the Google listing the owner confirmed (`MHQQ+FQ9`, ~250 m north of
+      the old coordinates). Used by the contact map, the hero coordinates and the JSON-LD `geo`.
+- [ ] Owner still to answer: **deposit/cancellation terms** (his "non-refundable within 72h, 3 months
+      credit" is ambiguous; the site only says short rides need a deposit), **weather cancellations**
+      (FAQ now says "we'll reschedule with you", with no refund promise), **minimum rider age**
+      (`faq.2.a` still says "to confirm"), the **Lebanon By Saddle schedule** link, and the
+      **Xtreme / X-treme** spelling.
+- [ ] Confirm that "including meals & transportation" applies to the half and full day only. The
+      groups page currently shows it that way.
+- [ ] Owner review of the new trail descriptions (Mini Trail, Pines-Wild Pines, Green Fields,
+      Mir Amin Palace, North to South; EN is new copy) and of all new AR/FR strings
+      (`src/i18n/REVIEW_NOTES.md`).
+- [ ] `main` (v1) still shows no prices and the old trail list. It only gets them if the redesign
+      launches without them landing there separately.
