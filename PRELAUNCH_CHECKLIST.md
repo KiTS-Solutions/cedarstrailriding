@@ -132,6 +132,11 @@ it should be resolved before the site goes live publicly.
       `dist/` now gzip-compressed like production. Re-measured (Lighthouse 13.7.0, median of 3, local):
       mobile LCP 1.73 s `/`, 2.03 s `/ar/`, 1.73 s `/fr/`, 1.58 s `/trails/` (worst run 1.80 s); desktop
       0.36–0.70 s; CLS 0.000; score 99–100. LCP element is the poster on every home run.
+      Deployed-preview check after merge found mobile CLS 0.118 on `/` in 2 of 3 runs: a pre-existing
+      font-swap shift (Inter's metric-matched fallback is Arial, absent on Android and Linux, so the
+      hero chips wrapped to 2 rows in the system font and 3 in Inter). It only shows when first paint
+      beats the font, which faster delivery made common. Fixed in PR #30 by stacking the chips one per
+      row below 640 px.
 - [ ] Real-device pass: iPhone Safari and a mid-range Android on real mobile data. Check the
       poster→video fade, that the hero autoplays (iOS Low Power Mode refuses autoplay: the poster
       and a Play button should show), and whether the mobile fetch is acceptable (v2 autoplay loop:

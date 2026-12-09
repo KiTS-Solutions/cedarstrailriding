@@ -1967,6 +1967,18 @@ test.describe("Phase 8: performance and CSP", () => {
     expect(clipAt).toBeGreaterThanOrEqual(loadAt);
   });
 
+  test("hero chips stack one per row on phones, so a font swap can't change their row count", async ({ page }) => {
+    for (const width of [360, 412]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const url of ["/", "/ar/", "/fr/"]) {
+        await page.goto(url);
+        const tops = await page.locator(".ctr-hero__chips .chip").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+        expect(tops, `${url} @ ${width}`).toHaveLength(3);
+        expect(new Set(tops).size, `${url} @ ${width}`).toBe(3);
+      }
+    }
+  });
+
   test("text is compressed and Arabic pages declare no 700-weight Plex face", async ({ request }) => {
     const res = await request.get("/ar/", { headers: { "Accept-Encoding": "gzip" } });
     expect(res.headers()["content-encoding"]).toBe("gzip");
