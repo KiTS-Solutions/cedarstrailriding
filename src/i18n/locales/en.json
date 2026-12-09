@@ -82,6 +82,7 @@
   "hero.play": "Play video",
   "hero.v2.chapter2": "Ridge",
   "hero.v2.act2.body": "Mountain ridges, open highlands and golden-hour trails across the Shouf, seen at a horse's pace.",
+  "hero.v3.act2.body": "Snow-capped ridges, open highlands and mountain trails, seen at a horse's pace.",
 
   "trails.intro": "Our trails are hand-picked for safety, beauty, and seasonal charm. Each trail is carefully studied to minimize environmental impact, foster a partnership with our horses, and support local communities.",
   "trails.customNote": "Private tours on request — create your own full-day or multi-day trek.",
@@ -200,6 +201,14 @@
   "gallery.alt.ridge": "Riders with flags spread out along a ridge track as the sun sets",
   "gallery.alt.group": "Following a line of riders up a mountain track at dusk",
   "gallery.alt.aerial": "Aerial view of riders with flags crossing the hills",
+  "gallery.alt.still-crest": "A rider pauses on a rocky crest beneath snow-capped mountains",
+  "gallery.alt.still-caravan": "A line of riders along a rocky ridge, snowy peaks behind them",
+  "gallery.alt.still-stream": "Seen from above: riders cross a stream bed between the trees",
+  "gallery.alt.still-descent": "Riders follow a track along a green hillside toward the valley",
+  "gallery.alt.photo-flag-jeep": "Riders on a hillside track pass a vintage jeep flying the Lebanese flag",
+  "gallery.alt.photo-group-line": "A group of riders in single file on a rocky slope",
+  "gallery.alt.photo-three-riders": "Three riders in helmets pause their horses against a clear sky",
+  "gallery.alt.photo-rocky-climb": "Riders climb a rocky hillside on horseback",
   "contact.mapTitle": "Map: Cedars Trail Riding, Samqaniyeh, Beiteddine",
 
   "duration.minutes": "{m} min",

@@ -4,7 +4,7 @@ import { trailsIn } from "../data/trails";
 import TrailCard from "../components/TrailCard.astro";
 import PageBand from "../components/PageBand.astro";
 import WhatsAppButton from "../components/WhatsAppButton.astro";
-import { v2Clips } from "../data/heroMedia";
+import { footageClips } from "../data/heroMedia";
 
 interface Props {
   locale: Locale;
@@ -22,7 +22,7 @@ const multiDayTrails = trailsIn("multiday", "private");
   title={t("home.treksHeading")}
   crumb={t("nav.treks")}
   lead={t("home.treksLead")}
-  media={v2Clips.ridge}
+  media={footageClips.snow}
   transitionName="pathway-treks"
 />
 

@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { heroMedia } from "../src/data/heroMedia";
 
 test.describe("Home page", () => {
   test("renders the hero and primary nav", async ({ page }) => {
@@ -156,7 +157,8 @@ test.describe("Header", () => {
       const eyebrow = (await page
         .locator('[data-act="intro"] .ctr-hero__eyebrow')
         .boundingBox())!;
-      expect(plate.y).toBeGreaterThanOrEqual(headerBottom);
+      // The panel sits below the header; a full-bleed video deliberately runs under it.
+      if (heroMedia.layout === "panel") expect(plate.y).toBeGreaterThanOrEqual(headerBottom);
       expect(eyebrow.y).toBeGreaterThanOrEqual(headerBottom);
     });
   });
@@ -421,7 +423,8 @@ test.describe("Autoplay hero", () => {
     const media = mediaRequests(page);
     await page.goto("/");
     await untilPlaying(page);
-    expect(media.some((u) => u.includes("play-mobile.mp4"))).toBe(true);
+    const lite = (heroMedia.video.lite ?? heroMedia.video.mobile).split("/").pop()!;
+    expect(media.some((u) => u.includes(lite))).toBe(true);
     expect(media.some((u) => u.includes("play-hd.mp4"))).toBe(false);
   });
 
@@ -716,6 +719,7 @@ test.describe("Autoplay hero", () => {
   test("the panel's blurred backdrop mirrors real frames once playing", async ({
     page,
   }) => {
+    test.skip(heroMedia.layout !== "panel", "only the panel layout draws a backdrop");
     await page.goto("/");
     await untilPlaying(page);
     await expect
@@ -1179,7 +1183,66 @@ test.describe("Ambient clips", () => {
   });
 });
 
+test.describe("Hero full-bleed layout (v3 landscape footage, v2 on phones)", () => {
+  test.skip(heroMedia.layout !== "bleed", "the live hero uses another layout");
+  const heroVideo = (page: Page) => page.locator("[data-hero-video]");
+  const mediaRequests = (page: Page): string[] => {
+    const media: string[] = [];
+    page.on("request", (r) => {
+      if (/\.mp4(\?|$)/.test(r.url())) media.push(r.url());
+    });
+    return media;
+  };
+  const untilPlaying = async (page: Page) => {
+    await expect(page.locator("[data-hero]")).toHaveAttribute("data-ready", "true");
+  };
+
+  test("desktop: the landscape loop fills the stage edge to edge", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const media = mediaRequests(page);
+    await page.goto("/");
+    await expect(page.locator("[data-hero]")).toHaveAttribute("data-layout", "bleed");
+    await untilPlaying(page);
+    const box = (await page.locator(".ctr-hero__plate").boundingBox())!;
+    expect(box.x).toBeLessThanOrEqual(0.5);
+    expect(box.width).toBeGreaterThanOrEqual(1439);
+    const v = await heroVideo(page).evaluate((el: HTMLVideoElement) => el.videoWidth / el.videoHeight);
+    expect(v).toBeCloseTo(16 / 9, 1);
+    expect(media.some((u) => u.includes(`${heroMedia.dir}/play-hd.mp4`))).toBe(true);
+  });
+
+  test("phone portrait: the vertical loop and poster, not the landscape ones", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const media = mediaRequests(page);
+    await page.goto("/");
+    await untilPlaying(page);
+    const v = await heroVideo(page).evaluate((el: HTMLVideoElement) => el.videoHeight / el.videoWidth);
+    expect(v).toBeCloseTo(16 / 9, 1);
+    expect(media.some((u) => u.includes(heroMedia.video.mobile))).toBe(true);
+    expect(media.some((u) => u.includes(`${heroMedia.dir}/play-hd.mp4`))).toBe(false);
+    const poster = await page.locator(".ctr-hero__poster").evaluate((img: HTMLImageElement) => img.currentSrc);
+    expect(poster).toContain(heroMedia.poster.mobile);
+  });
+
+  test("the clip is requested only after the poster has loaded (LCP)", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const order: string[] = [];
+    page.on("requestfinished", (r) => {
+      const u = r.url();
+      if (u.includes("poster-hd.webp")) order.push("poster");
+    });
+    page.on("request", (r) => {
+      if (r.url().includes("play-hd.mp4")) order.push("clip");
+    });
+    await page.goto("/");
+    await untilPlaying(page);
+    expect(order.indexOf("poster")).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf("poster")).toBeLessThan(order.indexOf("clip"));
+  });
+});
+
 test.describe("Hero panel layout (v2 vertical footage)", () => {
+  test.skip(heroMedia.layout !== "panel", "the live hero uses another layout");
   const plateBox = async (page: Page, path: string) => {
     await page.goto(path);
     await expect(page.locator("[data-hero]")).toHaveAttribute(

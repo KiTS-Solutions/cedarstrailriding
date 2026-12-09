@@ -1,7 +1,7 @@
 ---
 import { useTranslations, type Locale } from "../i18n";
 import { values } from "../data/siteSettings";
-import { v2Clips } from "../data/heroMedia";
+import { footageClips } from "../data/heroMedia";
 import PageBand from "../components/PageBand.astro";
 
 interface Props {
@@ -20,7 +20,7 @@ const valueKey = (value: string) => `value.${value.toLowerCase().replace(/[^a-z0
   title={t("about.heading")}
   crumb={t("nav.about")}
   lead={t("nav.aboutDesc")}
-  media={v2Clips.flag}
+  media={footageClips.river}
 />
 
 <section class="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-16">

@@ -2,7 +2,7 @@
 import { useTranslations, path, type Locale } from "../i18n";
 import ExperienceCard from "../components/ExperienceCard.astro";
 import PageBand from "../components/PageBand.astro";
-import { v2Clips } from "../data/heroMedia";
+import { footageClips } from "../data/heroMedia";
 import { formatDuration, pricing, usd } from "../data/trails";
 
 interface Props {
@@ -26,7 +26,7 @@ const eventRows = events.per_person.map((row) => ({
   title={t("home.groupsHeading")}
   crumb={t("nav.groups")}
   lead={t("nav.groupsDesc")}
-  media={v2Clips.group}
+  media={footageClips.vineyard}
   transitionName="pathway-groups"
 />
 

@@ -15,7 +15,7 @@ import ScrollHero from "../components/ScrollHero.astro";
 import AmbientVideo from "../components/AmbientVideo.astro";
 import AmbientBackdrop from "../components/AmbientBackdrop.astro";
 import Icon from "../components/Icon.astro";
-import { v2Clips } from "../data/heroMedia";
+import { footageClips, v2Clips } from "../data/heroMedia";
 
 interface Props {
   locale: Locale;
@@ -32,8 +32,8 @@ const previewFaq = faqItems.slice(0, 4).map((_, index) => {
 // last segment leads as the tagline, the rest render as chips (a string without " · " is all tagline).
 const pathways = [
   { href: "/trails/", title: t("home.ridesTitle"), desc: t("home.ridesDesc"), image: v2Clips.gallop.poster, vt: "pathway-trails" },
-  { href: "/treks/", title: t("home.treksCardTitle"), desc: t("home.treksCardDesc"), image: v2Clips.ridge.poster, vt: "pathway-treks" },
-  { href: "/groups/", title: t("home.groupsCardTitle"), desc: t("home.groupsCardDesc"), image: v2Clips.group.poster, vt: "pathway-groups" },
+  { href: "/treks/", title: t("home.treksCardTitle"), desc: t("home.treksCardDesc"), image: footageClips.snow.poster, vt: "pathway-treks" },
+  { href: "/groups/", title: t("home.groupsCardTitle"), desc: t("home.groupsCardDesc"), image: footageClips.vineyard.poster, vt: "pathway-groups" },
 ].map(({ desc, ...pathway }) => {
   const segments = desc.split(" · ");
   return { ...pathway, tagline: segments.at(-1) ?? desc, facts: segments.slice(0, -1) };

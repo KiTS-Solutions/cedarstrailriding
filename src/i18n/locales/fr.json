@@ -71,6 +71,7 @@
   "hero.play": "Lire la vidéo",
   "hero.v2.chapter2": "Crêtes",
   "hero.v2.act2.body": "Crêtes de montagne, hauts plateaux et pistes à l'heure dorée dans le Chouf, au rythme du cheval.",
+  "hero.v3.act2.body": "Crêtes enneigées, hauts plateaux et sentiers de montagne, au rythme du cheval.",
 
   "chip.beginner": "Adapté aux débutants",
   "chip.scenic": "Balade panoramique",
@@ -201,6 +202,14 @@
   "gallery.alt.ridge": "Des cavaliers avec des drapeaux sur un chemin de crête au coucher du soleil",
   "gallery.alt.group": "Derrière une file de cavaliers sur un chemin de montagne au crépuscule",
   "gallery.alt.aerial": "Vue aérienne de cavaliers avec des drapeaux traversant les collines",
+  "gallery.alt.still-crest": "Un cavalier s'arrête sur une crête rocheuse face aux montagnes enneigées",
+  "gallery.alt.still-caravan": "Une file de cavaliers sur une crête rocheuse, sommets enneigés en arrière-plan",
+  "gallery.alt.still-stream": "Vue du ciel : des cavaliers traversent le lit d'un ruisseau entre les arbres",
+  "gallery.alt.still-descent": "Des cavaliers suivent une piste sur un versant verdoyant vers la vallée",
+  "gallery.alt.photo-flag-jeep": "Des cavaliers croisent une jeep ancienne arborant le drapeau libanais",
+  "gallery.alt.photo-group-line": "Un groupe de cavaliers en file indienne sur une pente rocheuse",
+  "gallery.alt.photo-three-riders": "Trois cavaliers casqués arrêtent leurs chevaux sous un ciel dégagé",
+  "gallery.alt.photo-rocky-climb": "Des cavaliers gravissent une colline rocheuse à cheval",
   "contact.mapTitle": "Carte : Cedars Trail Riding, Samqaniyeh, Beiteddine",
 
   "duration.minutes": "{m} min",

@@ -1,0 +1,71 @@
+# Redesign v2: build plan to launch-ready
+
+Living plan for the 2026-10 → 2026-12 redesign of cedarstrailriding.com. It replaces the original
+phase plan, which was kept outside the repo and is lost; phases 1–3 below match what was actually
+shipped, and phases 4–7 are a reconstruction agreed with KiTS on 2026-12-09.
+
+**Definition of done:** launch-ready on the `/v2/` GitHub Pages preview — everything built,
+tested and QA'd, plus a sign-off pack for the owner. Going live (merge to `main`, Vercel, DNS)
+is a separate step that needs owner sign-off, a client-owned Vercel account and HostGator DNS
+access (see `PRELAUNCH_CHECKLIST.md` § Hosting).
+
+**Working rules:** every phase is a branch off `redesign/v2` with a PR into `redesign/v2`, never
+into `main`. Claude pushes and opens PRs; KiTS reviews and merges. Facts come only from
+`brief/` (latest owner answers: `brief/18_client_answers_2026-12-04.md`); never invent them.
+
+| # | Phase | Status | Where |
+|---|---|---|---|
+| 1 | Foundation: self-hosted fonts, tokens, loader removal | Merged 2026-10-02 | PR #18 |
+| 2 | Page bands, trail cards, designed empty states | Merged 2026-10-03 | PR #20 |
+| — | Owner content: price list, renamed trails, rider rules, map pin | PR open | PR #21 |
+| 3 | CSS-first motion system (reveals, ribbon, view transitions) | PR open, stacked on #21 | PR #22 |
+| 4 | Client footage and photos (2026-12 media drop) | Pick list awaiting KiTS approval | `redesign/p4-footage` |
+| 5 | Trust and legal: privacy page, consent for GA4/Pixel | Needs decisions (below) | — |
+| 6 | QA: Lighthouse, a11y, RTL, JSON-LD, real devices | Baseline audit running 2026-12-09 | — |
+| 7 | Owner sign-off pack + go-live runbook | After 4–6 | — |
+
+## Phase 4 — footage and photos
+
+Source: `~/ghanem/0 Media for Website CTR/` (16 GB, 20 clips + 4 photos; outside the repo, never
+committed). All clips are 8-bit Rec.709 (no log/HLG grading needed); most have no audio track.
+Shortlist and proposed placement: [`footage-picklist.md`](footage-picklist.md).
+
+1. KiTS approves or edits the pick list.
+2. `scripts/encode-footage.sh` (new, modelled on `scripts/encode-hero-v2.sh`): trims each picked
+   range to a short seamless loop, encodes H.264 MP4 at 1080p and 720p (landscape) or 1080×1920
+   and 720×1280 (portrait), no audio, `+faststart`, plus a WebP poster. Masters stay outside git.
+3. Wire-up: a landscape hero variant for wide screens (the vertical v2 hero stays on phones),
+   page-band clips, gallery tiles and the OG image from the photos.
+4. Rule kept from phase 2: trail cards only ever show a photo **of that trail**. No clip is
+   assigned to a named trail until the owner says where it was filmed.
+5. Re-run Lighthouse after encoding: the video weight changes LCP and bytes.
+
+## Phase 5 — trust and legal (needs input)
+
+- Privacy policy page in EN/AR/FR. Lebanon's Law 81/2018 (electronic transactions and personal
+  data) applies; GDPR applies to EU visitors; Meta requires a policy for the Pixel. Needs the
+  registered business name and a privacy contact (questionnaire Q6, unanswered).
+- Consent for GA4 and the Meta Pixel (both off until their IDs exist).
+- Testimonials on AR/FR pages: keep English with a label, or commission translations (open).
+
+## Phase 6 — QA
+
+Baseline audit on the phase 3 build, then a final pass after phase 4: Lighthouse at 375 px and
+1440 px on `/`, `/ar/`, `/fr/` (LCP < 2.5 s, CLS < 0.1), accessibility (WCAG AA), RTL overflow and
+bidi checks on every `/ar/` page, JSON-LD validation (Google Rich Results Test), real iPhone
+Safari and mid-range Android on mobile data.
+
+## Phase 7 — sign-off pack
+
+One document for the owner: preview link, screenshots per page and language, every assumption
+made on his behalf (see `brief/18` § 5), the open questions, and the rights confirmations needed
+for footage, photos and testimonials. Plus a go-live runbook (merge to `main`, Vercel project,
+env vars, HostGator `A` + `www` records only).
+
+## Still owed by the owner
+
+Deposit and weather-cancellation terms · minimum rider age · Lebanon By Saddle schedule link ·
+"Xtreme" vs "X-treme" · registered business name and privacy contact · footage and photo rights
+plus rider consent (the new drop includes footage by an outside videographer, "Roy Fly",
+watermarked) · where each picked clip was filmed · founder story, horses, team · GA4 and Meta
+Pixel IDs · Vercel account and DNS access.
