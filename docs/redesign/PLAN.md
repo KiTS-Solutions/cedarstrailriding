@@ -22,8 +22,8 @@ into `main`. Claude pushes, opens PRs and (since 2026-12-09) merges them itself 
 | 3 | CSS-first motion system (reveals, ribbon, view transitions) | Merged 2026-12-09 | PR #22 |
 | 4 | Client footage and photos (2026-12 media drop) | Merged 2026-12-09 | PR #25 |
 | 5 | Trust and legal: privacy page, consent for GA4/Pixel | Merged 2026-12-09 | PR #24 (+ setup walkthrough #23) |
-| 6 | QA fixes: per-page metadata, OG, 404, i18n chrome, a11y | In progress 2026-12-09 | `redesign/p6-qa` |
-| 7 | Owner sign-off pack + go-live runbook | After 4–6 | — |
+| 6 | QA fixes: per-page metadata, OG, 404, i18n chrome, a11y | Merged 2026-12-09 | PR #26 |
+| 7 | Owner sign-off pack (go-live runbook = `docs/SETUP_WALKTHROUGH.md` § 10) | PR open 2026-12-09 | `docs/OWNER_SIGNOFF.md` |
 
 ## Phase 4 — footage and photos
 

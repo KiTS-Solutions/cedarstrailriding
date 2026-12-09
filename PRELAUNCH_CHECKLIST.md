@@ -110,6 +110,15 @@ it should be resolved before the site goes live publicly.
       mobile LCP 1.47 s `/`, 1.50 s `/ar/`, 1.45 s `/fr/`, 0.92 s `/trails/`; desktop LCP 0.30–0.41 s;
       CLS ≤ 0.011 everywhere (0.000 on mobile); TBT ≤ 9 ms. Performance score 94–100. Passes the
       budget with headroom. Still to do: the same run on the Vercel production domain at launch.
+      **Re-measured 2026-12-09 after Phases 4–6** (Lighthouse 13.7.0, median of 3 runs each, machine
+      lightly loaded). Deployed GitHub Pages preview: mobile LCP 2.14 s `/`, 1.43 s `/ar/`, 2.02 s
+      `/fr/`, 1.46 s `/trails/` (worst single run 2.69 s on `/ar/`); desktop 0.37–0.58 s; CLS ≤ 0.031;
+      score 99–100. Local `dist/` (uncompressed static server): mobile LCP 3.83 s `/`, 2.93 s `/ar/`,
+      2.33 s `/fr/`, 2.10 s `/trails/`; desktop 0.46–0.78 s; CLS ≤ 0.012. The local home misses come
+      from runs where the autoplaying hero video's first frame, not the poster, becomes the LCP
+      element (bimodal 2.33 / 3.98 s); with compression on the CDN it stays inside 2.5 s but with
+      less headroom than October (1.47 s). If the Vercel run at launch exceeds 2.5 s, first lever:
+      start the hero clip after the poster has painted (or after `load`) so the poster stays the LCP.
 - [ ] Real-device pass: iPhone Safari and a mid-range Android on real mobile data. Check the
       poster→video fade, that the hero autoplays (iOS Low Power Mode refuses autoplay: the poster
       and a Play button should show), and whether the mobile fetch is acceptable (v2 autoplay loop:
