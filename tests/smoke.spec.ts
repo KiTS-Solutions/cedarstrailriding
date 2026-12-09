@@ -1109,7 +1109,7 @@ test.describe("Ambient clips", () => {
     await page.goto("/");
     const clip = page.locator("#about .ambient-backdrop [data-ambient-video]");
     await clip.scrollIntoViewIfNeeded();
-    await expect(clip).toHaveAttribute("src", /ambient-gallop\.mp4$/);
+    await expect(clip).toHaveAttribute("src", /ambient-gallop-soft\.mp4$/);
     await expect(clip).toHaveAttribute("data-playing", "true");
     await expect(clip).toHaveCSS("opacity", "1");
   });
@@ -1120,7 +1120,7 @@ test.describe("Ambient clips", () => {
     await page.goto("/");
     const clip = page.locator("#horses .ambient-backdrop [data-ambient-video]");
     await clip.scrollIntoViewIfNeeded();
-    await expect(clip).toHaveAttribute("src", /ambient-group\.mp4$/);
+    await expect(clip).toHaveAttribute("src", /ambient-group-soft\.mp4$/);
     await expect(clip).toHaveAttribute("data-playing", "true");
     await expect(clip).toHaveCSS("opacity", "1");
   });
@@ -2052,6 +2052,27 @@ test.describe("Phase 8: performance and CSP", () => {
     expect(biz.logo).toMatch(/\/images\/brand\/ctr-logo\.webp$/);
     expect(biz.image[0]).toMatch(/\/og-image\.jpg$/);
     expect(biz.openingHoursSpecification).toBeUndefined(); // unknown until the owner says
+  });
+
+  test("no per-frame compositor filters or blends over moving footage", async ({ page }) => {
+    await page.goto("/");
+    const heroLayers = await page.locator(".ctr-hero *").evaluateAll((els) =>
+      els.filter((e) => getComputedStyle(e).mixBlendMode !== "normal").map((e) => e.className),
+    );
+    expect(heroLayers).toEqual([]);
+    expect(await page.locator(".site-header__bar").evaluate((e) => getComputedStyle(e).backdropFilter)).toBe("none");
+    // Standalone section backdrops play the pre-softened clip, with no CSS filter on top.
+    const soft = await page.locator("video.ambient-backdrop__media").evaluateAll((els) =>
+      els.map((e) => [e.getAttribute("data-src"), getComputedStyle(e).filter]),
+    );
+    expect(soft.length).toBeGreaterThan(0);
+    for (const [src, filter] of soft) {
+      expect(src).toMatch(/-soft\.mp4$/);
+      expect(filter).toBe("none");
+    }
+    for (const [src] of soft) expect((await page.request.get(src!)).ok()).toBe(true);
+    await page.goto("/about/");
+    expect(await page.locator(".grain").first().evaluate((e) => getComputedStyle(e, "::after").mixBlendMode)).toBe("normal");
   });
 
   test("text is compressed and Arabic pages declare no 700-weight Plex face", async ({ request }) => {

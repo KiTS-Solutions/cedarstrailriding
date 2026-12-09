@@ -37,7 +37,9 @@ export function createFx(
 
   const resize = (): void => {
     const rect = canvas.getBoundingClientRect();
-    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    // 1x backing store: soft dust specks don't need retina pixels, and a 1.5x full-screen canvas
+    // was ~2.25x the pixels to clear, draw and upload every frame.
+    dpr = 1;
     width = Math.max(1, Math.round(rect.width * dpr));
     height = Math.max(1, Math.round(rect.height * dpr));
     canvas.width = width;

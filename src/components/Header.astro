@@ -206,8 +206,9 @@ const telHref = (phone: string) => `tel:${phone.replace(/\s+/g, "")}`;
     height: var(--site-header-h);
     pointer-events: auto;
     color: var(--color-ink);
-    background-color: rgb(251 247 238 / 0.95);
-    backdrop-filter: blur(12px);
+    /* No backdrop-filter: at 95%+ opacity the blur was invisible, yet it re-blurred whatever moved
+       underneath (page-band footage) on every frame. */
+    background-color: rgb(251 247 238 / 0.97);
     border-bottom: 1px solid rgb(60 71 16 / 0.1);
     transition:
       height 0.3s ease,
@@ -240,7 +241,6 @@ const telHref = (phone: string) => `tel:${phone.replace(/\s+/g, "")}`;
   .site-header[data-state="top"] .site-header__bar {
     color: var(--color-warm-white);
     background-color: transparent;
-    backdrop-filter: none;
     border-color: transparent;
     box-shadow: none;
   }
@@ -249,8 +249,8 @@ const telHref = (phone: string) => `tel:${phone.replace(/\s+/g, "")}`;
   }
   /* Scrolling through the hero: hero copy now passes under the nav, so frost the bar. */
   .site-header[data-state="top"][data-scrolled] .site-header__bar {
-    background-color: rgb(22 17 12 / 0.55);
-    backdrop-filter: blur(12px);
+    /* A darker tint in place of a 12px backdrop blur over the playing hero video. */
+    background-color: rgb(22 17 12 / 0.8);
   }
   .site-header[data-state="top"][data-scrolled] .site-header__bar::before {
     opacity: 0;
