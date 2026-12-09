@@ -125,10 +125,18 @@ it should be resolved before the site goes live publicly.
       bandwidth. With compression on the CDN both stay inside 2.5 s, with less headroom than
       October (1.47 s). If the Vercel run at launch exceeds 2.5 s, first lever:
       start the hero clip after the poster has painted (or after `load`) so the poster stays the LCP.
+      **Phase 8 (2026-12-09) — done:** the clip now starts after poster paint + `load` + an idle slot
+      (autoplay unchanged on every device), the video layer sits 1 px inside the poster so its first
+      frame can no longer replace the poster as the LCP element, the phone clip is re-encoded
+      1.18 MB -> 0.70 MB (CRF 34), and IBM Plex Sans Arabic 700 is dropped (renders as 600). Local
+      `dist/` now gzip-compressed like production. Re-measured (Lighthouse 13.7.0, median of 3, local):
+      mobile LCP 1.73 s `/`, 2.03 s `/ar/`, 1.73 s `/fr/`, 1.58 s `/trails/` (worst run 1.80 s); desktop
+      0.36–0.70 s; CLS 0.000; score 99–100. LCP element is the poster on every home run.
 - [ ] Real-device pass: iPhone Safari and a mid-range Android on real mobile data. Check the
       poster→video fade, that the hero autoplays (iOS Low Power Mode refuses autoplay: the poster
       and a Play button should show), and whether the mobile fetch is acceptable (v2 autoplay loop:
-      1.2 MB phone / 3g, 2.5 MB desktop panel, 0.5 MB landscape phone; v1 was 2.37 / 4.68 MB).
+      0.7 MB phone since Phase 8 (was 1.2 MB), 2.1 MB desktop panel, 0.5 MB landscape phone; v1 was
+      2.37 / 4.68 MB). Not possible from the dev machine — needs a person with the devices.
 - [x] Site-wide LCP work — resolved 2026-09-20: cause was oversized eager brand logos (~545 KB -> ~50 KB after resize, lazy footer images, width/height). Local Lighthouse mobile LCP now 1.8 s `/`, 1.8 s `/ar/`, 2.0 s `/fr/`, 1.3 s `/faq/`; re-verify on the Vercel build. (Original note: render-blocking CSS/fonts and a preload of
       the LCP poster in the `BaseLayout` head. The hero is not the cause (hero-free `/faq/` control
       measures the same mobile LCP.)
@@ -184,7 +192,7 @@ it should be resolved before the site goes live publicly.
 
 ## Hosting (Vercel)
 - [x] GitHub repo `KiTS-Solutions/cedarstrailriding` (private); Vercel project `cedarstrailriding` created (team "casio699's projects"), not yet linked to Git or deployed.
-- [x] `vercel.json`: trailingSlash, immutable caching for `/_astro/*`, image/icon caching, baseline security headers. No CSP yet — add one once GA4/Meta Pixel/Turnstile/Web3Forms are finalized.
+- [x] `vercel.json`: trailingSlash, immutable caching for `/_astro/*`, image/icon caching, baseline security headers, and (Phase 8, 2026-12-09) a Content-Security-Policy header covering GA4, the Meta Pixel, Web3Forms, Turnstile, the Google Maps embed and WhatsApp links. `scripts/static-server.mjs` applies `vercel.json`'s headers, so the e2e suite runs under the real policy and fails on any violation (default and consent builds). If a new third-party service is added, add its origin to the CSP or it will be blocked.
 - [ ] Install/authorize the Vercel GitHub app for `KiTS-Solutions`, then Project Settings -> Git -> connect the repo (or run `vercel login` locally and `vercel deploy`).
 - [ ] Set env vars in Vercel (Production + Preview): `PUBLIC_WEB3FORMS_ACCESS_KEY`, `PUBLIC_GA4_ID`, `PUBLIC_META_PIXEL_ID`, `PUBLIC_TURNSTILE_SITE_KEY`.
 - [ ] Attach `cedarstrailriding.com` once DNS access is confirmed; the project has Vercel Auth (SSO) protection on by default, so disable it for public launch.

@@ -394,17 +394,26 @@ function upgrade(root: HTMLElement): void {
   });
 
   // ---- Start ----
-  // Start the clip only once the poster has painted (QA 2026-12-09: on /ar/ and /fr/ the
-  // 1 MB+ clip was requested alongside the poster and became the LCP element, over 2.5 s on
-  // mobile). Two frames after the poster loads = it has been painted.
+  // Start the clip only once the poster has painted AND the page has finished loading (QA
+  // 2026-12-09): requested alongside the poster, the 0.7-1 MB clip competed with the poster,
+  // fonts and CSS for bandwidth on phones, and in some Lighthouse runs its first frame became the
+  // LCP element (3.8 s mobile LCP locally). After `load`, an idle slot (capped at 1.5 s) keeps it
+  // out of the way of anything else the first view still needs. Autoplay itself is unchanged.
   const poster = root.querySelector<HTMLImageElement>(".ctr-hero__poster");
+  const release = (): void => {
+    posterReady = true;
+    sync();
+  };
+  const whenIdle = (): void => {
+    if ("requestIdleCallback" in window) requestIdleCallback(release, { timeout: 1500 });
+    else setTimeout(release, 200);
+  };
+  const afterLoad = (): void => {
+    if (document.readyState === "complete") whenIdle();
+    else window.addEventListener("load", whenIdle, { once: true });
+  };
   const afterPaint = (): void => {
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        posterReady = true;
-        sync();
-      }),
-    );
+    requestAnimationFrame(() => requestAnimationFrame(afterLoad));
   };
   if (!poster || (poster.complete && poster.naturalWidth > 0)) afterPaint();
   else {

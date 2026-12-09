@@ -14,7 +14,7 @@
 #   ambient-gallop= clip 3 (flag-bearer sprinting at the camera), seamless loop — About backdrop
 #
 # Usage: scripts/encode-hero-v2.sh <master.MOV>
-# Env:   HD_CRF (30) MOBILE_CRF (31) COMPACT_CRF (31) LOOP_CRF (28)
+# Env:   HD_CRF (30) MOBILE_CRF (34) COMPACT_CRF (31) LOOP_CRF (28)
 #        DENOISE (hqdn3d=2:2:4:4 — iPhone grain is most of the bitrate)
 set -euo pipefail
 
@@ -89,7 +89,7 @@ still() {
 }
 
 hero 720 1280 "${HD_CRF:-30}" "$OUT/play-hd.mp4"
-hero 540 960 "${MOBILE_CRF:-31}" "$OUT/play-mobile.mp4"
+hero 540 960 "${MOBILE_CRF:-34}" "$OUT/play-mobile.mp4"
 hero 360 640 "${COMPACT_CRF:-31}" "$OUT/play-compact.mp4"
 
 loop 21.5 4.0 0.6 540 960 "${LOOP_CRF:-28}" "$OUT/ambient-flag.mp4"
