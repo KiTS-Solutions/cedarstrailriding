@@ -2021,6 +2021,39 @@ test.describe("Phase 8: performance and CSP", () => {
     await expect(page.locator(".ctr-hero")).not.toHaveClass(/defer-render/);
   });
 
+  test("header fits in every language at desktop widths (no overflow, logo has room)", async ({ page }) => {
+    for (const width of [1024, 1100, 1152, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const url of ["/", "/ar/", "/fr/", "/fr/trails/"]) {
+        await page.goto(url);
+        await page.evaluate(() => document.fonts.ready);
+        const r = await page.evaluate(() => {
+          const bar = document.querySelector(".site-header__bar > div")!;
+          const rects = [...bar.children]
+            .filter((e) => getComputedStyle(e).display !== "none")
+            .map((e) => e.getBoundingClientRect())
+            .sort((a, b) => a.left - b.left);
+          const minGap = Math.min(...rects.slice(1).map((x, i) => x.left - rects[i].right));
+          const squeezed = [...bar.querySelectorAll("nav a")].filter((a) => a.getClientRects().length > 1 || a.scrollWidth > a.clientWidth + 1).length;
+          return { overflow: document.documentElement.scrollWidth - innerWidth, minGap, squeezed };
+        });
+        expect(r.overflow, `${url} @ ${width}`).toBeLessThanOrEqual(0);
+        expect(r.squeezed, `${url} @ ${width}`).toBe(0);
+        expect(r.minGap, `${url} @ ${width}`).toBeGreaterThanOrEqual(24);
+      }
+    }
+  });
+
+  test("LocalBusiness data carries Google's recommended price range, logo and a photo", async ({ page }) => {
+    await page.goto("/");
+    const ld = (await page.locator('script[type="application/ld+json"]').allInnerTexts()).map((j) => JSON.parse(j));
+    const biz = ld.find((j) => j["@type"] === "LocalBusiness");
+    expect(biz.priceRange).toBe("$30–$85"); // min/max of the owner's per-person trail prices
+    expect(biz.logo).toMatch(/\/images\/brand\/ctr-logo\.webp$/);
+    expect(biz.image[0]).toMatch(/\/og-image\.jpg$/);
+    expect(biz.openingHoursSpecification).toBeUndefined(); // unknown until the owner says
+  });
+
   test("text is compressed and Arabic pages declare no 700-weight Plex face", async ({ request }) => {
     const res = await request.get("/ar/", { headers: { "Accept-Encoding": "gzip" } });
     expect(res.headers()["content-encoding"]).toBe("gzip");

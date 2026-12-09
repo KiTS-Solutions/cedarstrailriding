@@ -1,9 +1,15 @@
 import { brand, contact, logoSrc, social } from "./siteSettings";
 import type { FaqItem } from "./faq";
 import { pricing, trails } from "./trails";
+import { OG_IMAGE } from "./pageMeta";
 
 const SITE_URL = "https://cedarstrailriding.com";
 const BUSINESS_ID = `${SITE_URL}/#business`;
+
+// Google's recommended LocalBusiness `priceRange`, from the owner's published per-person trail
+// prices (never typed here). Opening hours stay out until the owner supplies them.
+const ridePrices = trails.flatMap((trail) => (trail.priceUsd === null ? [] : [trail.priceUsd]));
+const priceRange = ridePrices.length ? `$${Math.min(...ridePrices)}–$${Math.max(...ridePrices)}` : undefined;
 
 export function localBusinessSchema() {
   return {
@@ -13,7 +19,9 @@ export function localBusinessSchema() {
     name: brand.name,
     description: brand.positioning,
     url: SITE_URL,
-    image: `${SITE_URL}${logoSrc}`,
+    image: [`${SITE_URL}${OG_IMAGE.src}`, `${SITE_URL}${logoSrc}`],
+    logo: `${SITE_URL}${logoSrc}`,
+    ...(priceRange && { priceRange }),
     telephone: contact.phones,
     email: contact.email,
     address: {
