@@ -167,6 +167,9 @@ it should be resolved before the site goes live publicly.
       price range, which stay empty until the owner supplies them; `/faq/` = Breadcrumbs valid (Google
       no longer shows FAQ rich results for most sites, so FAQPage isn't reported). Google flagged the
       crawl itself as failed because the preview is `noindex`. Re-run on the production domain at launch.
+      PR #34 added the recommended fields we can source: `priceRange` ("$30–$85", min/max of the
+      owner's per-person trail prices), `logo`, and a photo (`og-image.jpg`) as the first `image`.
+      Still empty on purpose until the owner supplies them: opening hours, postal code.
 - [x] (audited 2026-09-20; fixed contact overflow at 375px and reversed English fallback text; `/ar/trails/` still mostly English, needs Arabic translation) Test every page at `dir="rtl"` (`/ar/...`) for layout mirroring issues.
 - [x] Colour contrast — fixed 2026-10-01 (Lighthouse flagged brand-palette pairs site-wide). Added
       text-safe tokens in `global.css` (`gold-bright` on cedar 4.66:1, `gold-deep` on sand 4.73:1,
