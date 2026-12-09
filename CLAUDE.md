@@ -66,8 +66,8 @@ backend, deployed to Vercel. Full context: `brief/README.md` and `brief/HANDOFF.
   (shouf / historical / special / multiday / private); the treks page shows only multiday + private.
 - **Analytics:** GA4 + Meta Pixel wired in `src/layouts/BaseLayout.astro`, both env-var driven
   (`PUBLIC_GA4_ID`, `PUBLIC_META_PIXEL_ID`); render tags only when the ID is set. Consent-gated
-  (redesign Phase 5): with any ID set, Consent Mode v2 defaults to denied before gtag loads, the Pixel
-  loads only after Accept, and `ConsentBanner.astro` + `src/scripts/consent.ts` handle the choice
+  (redesign Phase 5): with any ID set, gtag.js and the Pixel load only after Accept ("basic" Consent Mode v2: defaults denied, nothing sent to Google or Meta before a choice), and
+  `ConsentBanner.astro` + `src/scripts/consent.ts` handle the choice
   (`localStorage` `ctr-consent-v1`; footer "Cookie settings" reopens it). No ID = no banner. Privacy
   policy at `/privacy/` (`src/data/privacy.ts` + `privacy.*` strings). e2e tagged `@consent` run against
   a second dummy-ID build (`npm run build:consent` -> `dist-consent/`, project "consent").

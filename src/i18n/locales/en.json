@@ -297,7 +297,7 @@
 
   "privacy.cookies.h": "Cookies and analytics",
   "privacy.cookies.p1": "Analytics tools stay off unless you accept. When they are switched on for this site, a banner on your first visit asks you to Accept or Decline. Declining does not affect your use of the site or your ability to contact us.",
-  "privacy.cookies.p2": "Google Analytics runs under Google Consent Mode: storage is set to “denied” before it loads and changes to “granted” only if you accept. While it is denied, Google may still receive limited signals that use no cookies, such as the page address and browser details. The Meta Pixel is not loaded at all until you accept.",
+  "privacy.cookies.p2": "Neither Google Analytics nor the Meta Pixel is loaded until you accept: before that, nothing is sent to Google or Meta. If you accept, Google Analytics runs under Google Consent Mode with storage set to “granted”, and the Meta Pixel is loaded. If you later decline, both are switched off and their cookies are removed.",
   "privacy.cookies.p3": "You can change your mind at any time with the “Cookie settings” link in the footer. If you do not see that link, analytics are not switched on for this site at the moment.",
 
   "privacy.sharing.h": "Who we share it with",

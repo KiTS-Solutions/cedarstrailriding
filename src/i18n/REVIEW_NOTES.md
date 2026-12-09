@@ -99,7 +99,7 @@ files as the client approves more translated copy.
   - `{email}` / `{address}` placeholders in `privacy.*` are expanded from `siteSettings` by
     `RichText.astro`; keep them when editing. The postal address stays in English in every locale
     (same as the footer).
-  - Wording to confirm: legal grounds paragraph, "under 18" guardian rule, Consent Mode disclosure
-    (`privacy.cookies.p2`), no stated response deadline for rights requests, "Last updated: 9 December
+  - Wording to confirm: legal grounds paragraph, "under 18" guardian rule, "nothing loads before Accept" disclosure
+    (`privacy.cookies.p2`, rewritten 2026-12-09 when GA4 moved to basic Consent Mode), no stated response deadline for rights requests, "Last updated: 9 December
     2026". AR month is "كانون الأول"; FR uses "Pixel Meta" and "RGPD".
 

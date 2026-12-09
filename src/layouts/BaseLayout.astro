@@ -10,7 +10,7 @@ import { breadcrumbSchema } from "../data/jsonld";
 import ConsentBanner from "../components/ConsentBanner.astro";
 import { heroPosterPreloads } from "../data/heroMedia";
 import { analyticsEnabled, ga4Id } from "../data/analytics";
-import { CONSENT_KEY, googleConsentState } from "../scripts/consent";
+import { CONSENT_KEY, GTAG_SRC, googleConsentState } from "../scripts/consent";
 
 interface Props {
   locale: Locale;
@@ -46,6 +46,7 @@ const noindex = import.meta.env.PUBLIC_NOINDEX === "true";
 const consentVars = {
   ga4Id,
   consentKey: CONSENT_KEY,
+  gtagSrc: GTAG_SRC,
   denied: googleConsentState("denied"),
   granted: googleConsentState("granted"),
 };
@@ -105,30 +106,38 @@ if (/tennessee/i.test(pageTitle) || /tennessee/i.test(pageDescription)) {
 
     {allSchemas.map((schema) => <JsonLd data={schema} />)}
 
-    {/* GA4: Consent Mode v2 defaults are all "denied" and set BEFORE gtag.js loads; a stored
-        "granted" choice is replayed straight after, so a returning visitor's first hit is
-        already consented. The inline script comes first so its queued commands precede gtag.js.
-        The Meta Pixel is not here at all: src/scripts/consent.ts loads it only after Accept. */}
+    {/* GA4, "basic" Consent Mode: gtag() is defined and the all-"denied" defaults and config are
+        queued, but gtag.js itself is only requested once the visitor has accepted, so nothing
+        reaches Google before a choice. A stored "granted" choice replays the update and loads
+        gtag.js here, so a returning visitor's first page view counts. src/scripts/consent.ts
+        loads it on Accept, and loads the Meta Pixel (which is not in the head at all). */}
     {
       ga4Id && (
-        <>
-          <script is:inline define:vars={consentVars}>
-            window.dataLayer = window.dataLayer || [];
-            function gtag() {
-              dataLayer.push(arguments);
-            }
-            window.gtag = gtag;
-            gtag("consent", "default", denied);
-            try {
-              if (localStorage.getItem(consentKey) === "granted") gtag("consent", "update", granted);
-            } catch (e) {
-              /* storage blocked: stay denied */
-            }
-            gtag("js", new Date());
-            gtag("config", ga4Id);
-          </script>
-          <script async src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(ga4Id)}`} />
-        </>
+        <script is:inline define:vars={consentVars}>
+          window.dataLayer = window.dataLayer || [];
+          function gtag() {
+            dataLayer.push(arguments);
+          }
+          window.gtag = gtag;
+          gtag("consent", "default", denied);
+          var returning = false;
+          try {
+            returning = localStorage.getItem(consentKey) === "granted";
+          } catch (e) {
+            /* storage blocked: stay denied, load nothing */
+          }
+          // A returning visitor's update goes before config so the first page view is consented.
+          if (returning) gtag("consent", "update", granted);
+          gtag("js", new Date());
+          gtag("config", ga4Id);
+          if (returning) {
+            window.ctrGtagLoaded = true;
+            var tag = document.createElement("script");
+            tag.async = true;
+            tag.src = gtagSrc + encodeURIComponent(ga4Id);
+            document.head.appendChild(tag);
+          }
+        </script>
       )
     }
   </head>

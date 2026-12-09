@@ -2,11 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   CONSENT_KEY,
+  GTAG_SRC,
   META_PIXEL_SRC,
   applyConsent,
   clearTrackingCookies,
   cookieDomains,
   googleConsentState,
+  loadGoogleTag,
   loadMetaPixel,
   parseConsent,
   readConsent,
@@ -101,6 +103,30 @@ test("accept: Consent Mode update to granted, then the Pixel loads", () => {
   applyConsent(win, "granted", { pixelId: "123" });
   assert.deepEqual(win.calls, [["consent", "update", googleConsentState("granted")]]);
   assert.equal(win.scripts.length, 1);
+});
+
+test("loadGoogleTag requests gtag.js once, with the ID URL-encoded", () => {
+  const win = fakeWindow();
+  loadGoogleTag(win, "G-ABC 123");
+  loadGoogleTag(win, "G-ABC 123");
+  assert.deepEqual(win.scripts, [{ async: true, src: `${GTAG_SRC}G-ABC%20123` }]);
+});
+
+test("loadGoogleTag does nothing when the head script already loaded gtag.js", () => {
+  const win = fakeWindow();
+  win.ctrGtagLoaded = true;
+  loadGoogleTag(win, "G-ABC123");
+  assert.equal(win.scripts.length, 0);
+});
+
+test("accept with a GA4 ID loads gtag.js after the Consent Mode update; decline never does", () => {
+  const granted = fakeWindow();
+  applyConsent(granted, "granted", { ga4Id: "G-ABC123" });
+  assert.deepEqual(granted.calls, [["consent", "update", googleConsentState("granted")]]);
+  assert.deepEqual(granted.scripts.map((s) => s.src), [`${GTAG_SRC}G-ABC123`]);
+  const denied = fakeWindow();
+  applyConsent(denied, "denied", { ga4Id: "G-ABC123" });
+  assert.equal(denied.scripts.length, 0);
 });
 
 test("accept without a Pixel ID only updates Consent Mode", () => {

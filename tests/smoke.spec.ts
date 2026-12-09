@@ -1513,7 +1513,7 @@ test.describe("Analytics consent @consent", () => {
   const stored = (page: Page) => page.evaluate(() => localStorage.getItem("ctr-consent-v1"));
   const pixelRequests = (seen: string[]) => seen.filter((u) => u.includes("fbevents.js"));
 
-  test("first visit: banner shows, Consent Mode defaults to denied before gtag, Pixel is not loaded", async ({ page }) => {
+  test("first visit: banner shows, Consent Mode queued as denied, nothing loads from Google or Meta", async ({ page }) => {
     const seen = await trackRequests(page);
     await page.goto("/");
     await expect(banner(page)).toBeVisible();
@@ -1525,9 +1525,9 @@ test.describe("Analytics consent @consent", () => {
     expect(kinds).toEqual(["consent:default", "js", "config"]);
     expect(layer[0]?.[2]).toEqual({ ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied", analytics_storage: "denied" });
 
-    // gtag.js is requested (Consent Mode); the Pixel never is.
-    expect(seen.some((u) => u.includes("googletagmanager.com/gtag/js?id=G-TEST000000"))).toBe(true);
-    expect(pixelRequests(seen)).toEqual([]);
+    // Basic Consent Mode: neither gtag.js nor the Pixel is requested before a choice.
+    await page.waitForLoadState("load");
+    expect(seen).toEqual([]);
     expect(await page.evaluate(() => typeof (window as { fbq?: unknown }).fbq)).toBe("undefined");
   });
 
@@ -1556,6 +1556,7 @@ test.describe("Analytics consent @consent", () => {
     expect(await stored(page)).toBe("granted");
     expect((await dataLayer(page)).at(-1)).toEqual(["consent", "update", { ad_storage: "granted", ad_user_data: "granted", ad_personalization: "granted", analytics_storage: "granted" }]);
     await expect.poll(() => pixelRequests(seen).length).toBe(1);
+    expect(seen.filter((u) => u.includes("googletagmanager.com/gtag/js?id=G-TEST000000"))).toHaveLength(1);
     expect(await page.evaluate(() => (window as unknown as { fbq: { queue: unknown[][] } }).fbq.queue)).toEqual([["init", "1234567890123456"], ["track", "PageView"]]);
 
     // Returning visit: no banner, consent replayed straight after the defaults, before config; Pixel loads again.

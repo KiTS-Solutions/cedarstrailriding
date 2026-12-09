@@ -3,10 +3,12 @@
 // (src/components/ConsentBanner.astro); with neither set this module is never loaded.
 //
 // Flow
-//   - head (BaseLayout): Consent Mode defaults are all "denied" BEFORE gtag.js loads. A stored
-//     "granted" choice is replayed right after the defaults, so a returning visitor's first
-//     page view already carries their consent.
-//   - Accept: Consent Mode update -> granted, load the Meta Pixel, fire PageView.
+//   - head (BaseLayout): defines gtag() and queues Consent Mode defaults (all "denied") plus the
+//     GA4 config, but does NOT load gtag.js. Nothing is sent to Google before a choice ("basic"
+//     Consent Mode). A stored "granted" choice is replayed and gtag.js loaded straight away, so a
+//     returning visitor's first page view is counted.
+//   - Accept: Consent Mode update -> granted, load gtag.js (which then drains the queue), load the
+//     Meta Pixel, fire PageView.
 //   - Decline: nothing is loaded. If the visitor had accepted earlier, the update flips back to
 //     denied, the Pixel (if already loaded this page) is revoked and the tracking cookies cleared.
 //   - The choice lives in localStorage under CONSENT_KEY; the banner stays hidden once it exists
@@ -17,6 +19,7 @@
 
 export const CONSENT_KEY = "ctr-consent-v1";
 export const META_PIXEL_SRC = "https://connect.facebook.net/en_US/fbevents.js";
+export const GTAG_SRC = "https://www.googletagmanager.com/gtag/js?id=";
 
 export type ConsentChoice = "granted" | "denied";
 
@@ -116,6 +119,8 @@ export function loadMetaPixel(win: PixelWindow, pixelId: string): void {
 
 export interface ConsentWindow extends PixelWindow {
   gtag?: (...args: unknown[]) => void;
+  /** Set once gtag.js has been requested (by the head script or loadGoogleTag). */
+  ctrGtagLoaded?: boolean;
   location: { hostname: string };
 }
 
@@ -147,7 +152,21 @@ export function clearTrackingCookies(jar: CookieJar, hostname: string): void {
   }
 }
 
+/**
+ * Load gtag.js after consent. The head script has already defined gtag() and queued the defaults
+ * and config, so the library drains that queue when it arrives. Idempotent.
+ */
+export function loadGoogleTag(win: ConsentWindow, ga4Id: string): void {
+  if (win.ctrGtagLoaded) return;
+  win.ctrGtagLoaded = true;
+  const script = win.document.createElement("script");
+  script.async = true;
+  script.src = GTAG_SRC + encodeURIComponent(ga4Id);
+  win.document.head.appendChild(script as never);
+}
+
 export interface ApplyOptions {
+  ga4Id?: string;
   pixelId?: string;
   /** Document whose cookies are cleared on withdrawal. */
   jar?: CookieJar;
@@ -157,6 +176,7 @@ export interface ApplyOptions {
 export function applyConsent(win: ConsentWindow, choice: ConsentChoice, options: ApplyOptions = {}): void {
   win.gtag?.("consent", "update", googleConsentState(choice));
   if (choice === "granted") {
+    if (options.ga4Id) loadGoogleTag(win, options.ga4Id);
     if (options.pixelId) loadMetaPixel(win, options.pixelId);
     return;
   }
@@ -180,10 +200,11 @@ export function initConsent(doc: Document, win: Window & typeof globalThis): voi
   if (!banner) return;
 
   const pixelId = banner.dataset.metaPixelId || undefined;
+  const ga4Id = banner.dataset.ga4Id || undefined;
   const status = doc.querySelector<HTMLElement>("[data-consent-status]");
   const storage = browserStorage(win);
   const consentWindow = win as unknown as ConsentWindow;
-  const options: ApplyOptions = { pixelId, jar: doc };
+  const options: ApplyOptions = { ga4Id, pixelId, jar: doc };
 
   let opener: HTMLElement | null = null;
 
@@ -210,8 +231,8 @@ export function initConsent(doc: Document, win: Window & typeof globalThis): voi
 
   const stored = readConsent(storage);
   if (stored === "granted") {
-    // Returning visitor: the head script already replayed the Consent Mode update (repeating it
-    // is harmless); this loads the Pixel.
+    // Returning visitor: the head script already replayed the Consent Mode update and loaded
+    // gtag.js (both repeat harmlessly); this loads the Pixel.
     applyConsent(consentWindow, "granted", options);
   } else if (stored === null) {
     show(false);

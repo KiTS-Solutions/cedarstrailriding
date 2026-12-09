@@ -296,7 +296,7 @@
 
   "privacy.cookies.h": "Cookies et statistiques",
   "privacy.cookies.p1": "Les outils de statistiques restent désactivés tant que vous n'acceptez pas. Lorsqu'ils sont activés sur ce site, un bandeau s'affiche lors de votre première visite pour vous demander d'accepter ou de refuser. Refuser n'a aucun effet sur votre utilisation du site ni sur votre possibilité de nous contacter.",
-  "privacy.cookies.p2": "Google Analytics fonctionne avec le mode de consentement de Google (Consent Mode) : le stockage est défini sur « refusé » avant son chargement et ne passe à « accordé » que si vous acceptez. Tant qu'il est refusé, Google peut tout de même recevoir des signaux limités sans cookies, comme l'adresse de la page et des informations sur le navigateur. Le Pixel Meta n'est pas chargé du tout avant votre accord.",
+  "privacy.cookies.p2": "Ni Google Analytics ni le Pixel Meta ne sont chargés avant votre accord : d'ici là, rien n'est envoyé à Google ni à Meta. Si vous acceptez, Google Analytics fonctionne avec le mode de consentement de Google (Consent Mode), le stockage étant défini sur « accordé », et le Pixel Meta est chargé. Si vous refusez ensuite, les deux sont désactivés et leurs cookies supprimés.",
   "privacy.cookies.p3": "Vous pouvez changer d'avis à tout moment avec le lien « Paramètres des cookies » en bas de page. Si ce lien n'apparaît pas, les statistiques ne sont pas activées sur ce site pour le moment.",
 
   "privacy.sharing.h": "Avec qui nous les partageons",
