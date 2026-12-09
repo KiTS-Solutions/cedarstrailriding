@@ -1,0 +1,26 @@
+---
+// Decorative ribbon of trail names between the home Trails and Treks sections. It drifts only
+// as the page scrolls (scroll-driven, global.css [data-marquee-track]); static where that isn't
+// supported or under reduced motion. aria-hidden: the same names are in the cards above.
+// overflow-clip (not hidden): a scroll container would capture the view() timeline and freeze it.
+import { trails } from "../data/trails";
+
+const names = trails.filter((trail) => trail.id !== "custom-trails").map((trail) => trail.name);
+const loop = [...names, ...names];
+---
+
+<div class="overflow-clip border-y border-cedar-deep/10 bg-warm-white py-6 sm:py-8" aria-hidden="true">
+  <div
+    class="flex w-max items-center gap-8 whitespace-nowrap ps-4 font-display text-3xl italic text-cedar-deep/80 sm:gap-12 sm:text-5xl"
+    data-marquee-track
+  >
+    {
+      loop.map((name) => (
+        <>
+          <span>{name}</span>
+          <span class="text-lg not-italic text-gold sm:text-2xl">✦</span>
+        </>
+      ))
+    }
+  </div>
+</div>

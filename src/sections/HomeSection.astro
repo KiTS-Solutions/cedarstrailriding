@@ -10,6 +10,7 @@ import HorseCard from "../components/HorseCard.astro";
 import FaqAccordion from "../components/FaqAccordion.astro";
 import WhatsAppButton from "../components/WhatsAppButton.astro";
 import BookingForm from "../components/BookingForm.astro";
+import TrailRibbon from "../components/TrailRibbon.astro";
 import ScrollHero from "../components/ScrollHero.astro";
 import AmbientVideo from "../components/AmbientVideo.astro";
 import AmbientBackdrop from "../components/AmbientBackdrop.astro";
@@ -30,9 +31,9 @@ const previewFaq = faqItems.slice(0, 4).map((_, index) => {
 // Pathway cards under the hero. Each desc string is "fact · fact · tagline" in every locale: the
 // last segment leads as the tagline, the rest render as chips (a string without " · " is all tagline).
 const pathways = [
-  { href: "/trails/", title: t("home.ridesTitle"), desc: t("home.ridesDesc"), image: v2Clips.gallop.poster },
-  { href: "/treks/", title: t("home.treksCardTitle"), desc: t("home.treksCardDesc"), image: v2Clips.ridge.poster },
-  { href: "/groups/", title: t("home.groupsCardTitle"), desc: t("home.groupsCardDesc"), image: v2Clips.group.poster },
+  { href: "/trails/", title: t("home.ridesTitle"), desc: t("home.ridesDesc"), image: v2Clips.gallop.poster, vt: "pathway-trails" },
+  { href: "/treks/", title: t("home.treksCardTitle"), desc: t("home.treksCardDesc"), image: v2Clips.ridge.poster, vt: "pathway-treks" },
+  { href: "/groups/", title: t("home.groupsCardTitle"), desc: t("home.groupsCardDesc"), image: v2Clips.group.poster, vt: "pathway-groups" },
 ].map(({ desc, ...pathway }) => {
   const segments = desc.split(" · ");
   return { ...pathway, tagline: segments.at(-1) ?? desc, facts: segments.slice(0, -1) };
@@ -43,14 +44,15 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
 <ScrollHero locale={locale} />
 
 <section data-pathways class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
-  <ul class="grid gap-4 md:grid-cols-3 md:gap-6">
+  <ul class="focus-cards grid gap-4 md:grid-cols-3 md:gap-6">
     {
       pathways.map((pathway) => (
         <li>
-          <article class="group card relative flex h-full overflow-hidden has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-cedar-deep md:flex-col">
+          <article data-pathway class="group card relative flex h-full overflow-hidden has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-cedar-deep md:flex-col">
             <div class="relative w-28 shrink-0 overflow-hidden bg-cedar-deep sm:w-44 md:aspect-[4/3] md:w-auto">
               <img
                 src={withBase(pathway.image)}
+                data-vt-name={pathway.vt}
                 alt=""
                 width="540"
                 height="960"
@@ -97,7 +99,7 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
 >
   <AmbientBackdrop video={v2Clips.gallop.video} poster={v2Clips.gallop.poster} scrim="even" />
   <div class="mx-auto max-w-3xl text-center">
-    <h2 class="font-display text-3xl font-semibold">{t("home.aboutHeading")}</h2>
+    <h2 class="font-display text-3xl font-semibold" data-reveal>{t("home.aboutHeading")}</h2>
     <p class="mt-4">{t("home.aboutBody")}</p>
     <blockquote class="mt-6 font-display text-xl italic">“{t("home.aboutQuote")}”</blockquote>
     <a href={path("/about/", locale)} class="mt-4 inline-flex min-h-11 items-center font-semibold text-warm-white underline">
@@ -107,7 +109,7 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
 </section>
 
 <section id="trails" class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
-  <h2 class="text-center font-display text-3xl font-semibold text-cedar-deep">{t("home.trailsHeading")}</h2>
+  <h2 class="text-center font-display text-3xl font-semibold text-cedar-deep" data-reveal>{t("home.trailsHeading")}</h2>
   <div class="snap-row mt-8 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3" tabindex="0" role="group" aria-label={t("home.trailsHeading")}>
     {trailsIn("shouf", "historical", "special").map((trail) => <TrailCard trail={trail} locale={locale} />)}
   </div>
@@ -117,6 +119,8 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
   </div>
 </section>
 
+<TrailRibbon />
+
 <section
   id="treks"
   class="relative isolate overflow-hidden bg-cedar-deep px-4 py-16 text-warm-white sm:px-6"
@@ -125,7 +129,7 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
   <AmbientBackdrop poster={v2Clips.ridge.poster} />
   <div class="mx-auto grid max-w-5xl items-center gap-10 md:grid-cols-[1fr_auto]">
     <div class="text-center md:text-start">
-      <h2 class="font-display text-3xl font-semibold">{t("home.treksHeading")}</h2>
+      <h2 class="font-display text-3xl font-semibold" data-reveal>{t("home.treksHeading")}</h2>
       <p class="mt-4">{t("home.treksLead")}</p>
       <div class="mt-6">
         <a href={path("/treks/", locale)} class="btn-primary">{t("cta.exploreTreks")}</a>
@@ -140,7 +144,7 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
 </section>
 
 <section id="groups" class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
-  <h2 class="text-center font-display text-3xl font-semibold text-cedar-deep">{t("home.groupsHeading")}</h2>
+  <h2 class="text-center font-display text-3xl font-semibold text-cedar-deep" data-reveal>{t("home.groupsHeading")}</h2>
   <div class="mt-8 grid items-center gap-6 md:grid-cols-[18rem_1fr] md:gap-10">
     <AmbientVideo
       video={v2Clips.group.video}
@@ -172,7 +176,7 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
 >
   <AmbientBackdrop video={v2Clips.group.video} poster={v2Clips.group.poster} scrim="even" />
   <div class="mx-auto max-w-6xl text-center">
-    <h2 class="font-display text-3xl font-semibold">{t("home.horsesHeading")}</h2>
+    <h2 class="font-display text-3xl font-semibold" data-reveal>{t("home.horsesHeading")}</h2>
     <p class="mx-auto mt-3 max-w-2xl">{t("home.horsesIntro")}</p>
     <div class="mt-8 grid gap-6 sm:grid-cols-3">
       {horseSlots.map((horse, i) => (
@@ -183,7 +187,7 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
 </section>
 
 <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
-  <h2 class="text-center font-display text-3xl font-semibold text-cedar-deep">{t("home.testimonialsHeading")}</h2>
+  <h2 class="text-center font-display text-3xl font-semibold text-cedar-deep" data-reveal>{t("home.testimonialsHeading")}</h2>
   <div class="snap-row mt-8 sm:grid-cols-3 sm:gap-6" tabindex="0" role="group" aria-label={t("home.testimonialsHeading")}>
     {testimonials.map((testimonial) => <TestimonialCard testimonial={testimonial} />)}
   </div>
@@ -192,7 +196,7 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
 
 <section id="faq" class="bg-sand px-4 py-12 sm:px-6 sm:py-16">
   <div class="mx-auto max-w-3xl">
-    <h2 class="text-center font-display text-3xl font-semibold text-cedar-deep">{t("nav.faq")}</h2>
+    <h2 class="text-center font-display text-3xl font-semibold text-cedar-deep" data-reveal>{t("nav.faq")}</h2>
     <div class="mt-8">
       <FaqAccordion items={previewFaq} />
     </div>
@@ -203,7 +207,7 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
 </section>
 
 <section id="contact" class="mx-auto max-w-4xl px-4 py-12 sm:px-6 sm:py-16">
-  <h2 class="text-center font-display text-3xl font-semibold text-cedar-deep">{t("home.contactHeading")}</h2>
+  <h2 class="text-center font-display text-3xl font-semibold text-cedar-deep" data-reveal>{t("home.contactHeading")}</h2>
   <p class="mx-auto mt-3 max-w-2xl text-center text-ink/80">{t("contact.body")}</p>
   <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:gap-4">
     <WhatsAppButton label={t("cta.whatsapp")} class="min-h-12" />
@@ -213,3 +217,19 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
     <BookingForm locale={locale} />
   </div>
 </section>
+
+<script>
+  // Card -> page morph (global.css @view-transition): name only the clicked card's image, so the
+  // transition morphs it into the destination band's panel (PageBand `transitionName`) and no
+  // other card flies across the screen.
+  document.querySelectorAll<HTMLElement>("[data-pathway]").forEach((card) => {
+    card.addEventListener("click", () => {
+      const img = card.querySelector<HTMLElement>("[data-vt-name]");
+      if (img?.dataset.vtName) img.style.viewTransitionName = img.dataset.vtName;
+    });
+  });
+  // Restored from the back/forward cache: clear the name so it can't leak into the next navigation.
+  addEventListener("pageshow", () => {
+    document.querySelectorAll<HTMLElement>("[data-vt-name]").forEach((img) => (img.style.viewTransitionName = ""));
+  });
+</script>

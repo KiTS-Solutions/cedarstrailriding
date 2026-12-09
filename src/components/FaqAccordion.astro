@@ -9,7 +9,7 @@ const { items } = Astro.props;
 <div class="divide-y divide-cedar-deep/10 rounded-2xl border border-cedar-deep/10 bg-sand">
   {
     items.map((item) => (
-      <details class="group">
+      <details class="faq-item group" name="faq" data-reveal>
         <summary class="flex min-h-14 cursor-pointer list-none items-center px-5 py-3 font-display text-base font-semibold text-cedar-deep marker:content-none">
           <span class="flex w-full items-center justify-between gap-4">
             {item.question}

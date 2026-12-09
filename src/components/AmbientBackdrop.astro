@@ -61,7 +61,9 @@ const { poster, video, scrim = "side", eager = false } = Astro.props;
     position: absolute;
     inset: 0;
     z-index: -1;
-    overflow: hidden;
+    /* clip, not hidden: hidden makes this a scroll container, which would capture the page
+       band's scroll-driven parallax timeline (global.css) and freeze it. */
+    overflow: clip;
   }
   .ambient-backdrop img,
   .ambient-backdrop__media {
