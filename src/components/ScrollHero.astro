@@ -344,6 +344,16 @@ const chapters = [
     font-size: 0.875rem;
     color: rgb(251 247 238 / 0.8);
   }
+  /* Phones: one chip per row. Wrapped as a row, the chips' line count depended on which font was
+     showing: the metric-matched fallback for Inter is Arial, which Android doesn't have, so the
+     system font filled two rows and Inter three, and the swap grew the hero by a row (CLS 0.11 on
+     mobile home, 2026-12-09). Stacked, it's three rows in any font — what Inter showed anyway. */
+  @media (max-width: 639px) {
+    .ctr-hero__chips {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
   :global(html[dir="rtl"]) .ctr-hero__h1,
   :global(html[dir="rtl"]) .ctr-hero__h2,
   :global(html[dir="rtl"]) .ctr-hero__eyebrow {
