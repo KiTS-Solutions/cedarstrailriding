@@ -43,7 +43,7 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
 
 <ScrollHero locale={locale} />
 
-<section data-pathways class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+<section data-pathways class="defer-render mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
   <ul class="focus-cards grid gap-4 md:grid-cols-3 md:gap-6">
     {
       pathways.map((pathway) => (
@@ -95,7 +95,7 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
 
 <section
   id="about"
-  class="relative isolate overflow-hidden bg-cedar-deep px-4 py-12 text-warm-white sm:px-6 sm:py-16"
+  class="defer-render relative isolate overflow-hidden bg-cedar-deep px-4 py-12 text-warm-white sm:px-6 sm:py-16"
 >
   <AmbientBackdrop video={v2Clips.gallop.video} poster={v2Clips.gallop.poster} scrim="even" />
   <div class="mx-auto max-w-3xl text-center">
@@ -108,7 +108,7 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
   </div>
 </section>
 
-<section id="trails" class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+<section id="trails" class="defer-render mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
   <h2 class="text-center font-display text-3xl font-semibold text-cedar-deep" data-reveal>{t("home.trailsHeading")}</h2>
   {/* No tabindex: the cards' own links already give keyboard users a way into the phone carousel. */}
   <div class="snap-row mt-8 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3" role="group" aria-label={t("home.trailsHeading")}>
@@ -124,7 +124,7 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
 
 <section
   id="treks"
-  class="relative isolate overflow-hidden bg-cedar-deep px-4 py-16 text-warm-white sm:px-6"
+  class="defer-render relative isolate overflow-hidden bg-cedar-deep px-4 py-16 text-warm-white sm:px-6"
   data-ambient-scope
 >
   <AmbientBackdrop poster={v2Clips.ridge.poster} />
@@ -144,7 +144,7 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
   </div>
 </section>
 
-<section id="groups" class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+<section id="groups" class="defer-render mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
   <h2 class="text-center font-display text-3xl font-semibold text-cedar-deep" data-reveal>{t("home.groupsHeading")}</h2>
   <div class="mt-8 grid items-center gap-6 md:grid-cols-[18rem_1fr] md:gap-10">
     <AmbientVideo
@@ -173,7 +173,7 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
 
 <section
   id="horses"
-  class="relative isolate overflow-hidden bg-cedar-deep px-4 py-12 text-warm-white sm:px-6 sm:py-16"
+  class="defer-render relative isolate overflow-hidden bg-cedar-deep px-4 py-12 text-warm-white sm:px-6 sm:py-16"
 >
   <AmbientBackdrop video={v2Clips.group.video} poster={v2Clips.group.poster} scrim="even" />
   <div class="mx-auto max-w-6xl text-center">
@@ -187,7 +187,7 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
   </div>
 </section>
 
-<section class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+<section class="defer-render mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
   <h2 class="text-center font-display text-3xl font-semibold text-cedar-deep" data-reveal>{t("home.testimonialsHeading")}</h2>
   {/* Quotes hold nothing focusable, so the phone carousel itself takes focus to be keyboard-scrollable;
       the script below drops that tab stop wherever the row doesn't actually scroll (sm+ grid). */}
@@ -197,7 +197,7 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
   <p class="mt-6 text-center text-sm font-medium text-cedar-soft">{t("home.testimonialsSource")}</p>
 </section>
 
-<section id="faq" class="bg-sand px-4 py-12 sm:px-6 sm:py-16">
+<section id="faq" class="defer-render bg-sand px-4 py-12 sm:px-6 sm:py-16">
   <div class="mx-auto max-w-3xl">
     <h2 class="text-center font-display text-3xl font-semibold text-cedar-deep" data-reveal>{t("nav.faq")}</h2>
     <div class="mt-8">
@@ -209,7 +209,7 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
   </div>
 </section>
 
-<section id="contact" class="mx-auto max-w-4xl px-4 py-12 sm:px-6 sm:py-16">
+<section id="contact" class="defer-render mx-auto max-w-4xl px-4 py-12 sm:px-6 sm:py-16">
   <h2 class="text-center font-display text-3xl font-semibold text-cedar-deep" data-reveal>{t("home.contactHeading")}</h2>
   <p class="mx-auto mt-3 max-w-2xl text-center text-ink/80">{t("contact.body")}</p>
   <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:gap-4">
@@ -239,6 +239,11 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
     };
     sync();
     new ResizeObserver(sync).observe(row);
+    // The section is `content-visibility: auto` (.defer-render): while it's off screen its layout
+    // is skipped and the observer stays quiet, so also re-check on viewport changes and when the
+    // section starts rendering.
+    addEventListener("resize", sync, { passive: true });
+    row.closest(".defer-render")?.addEventListener("contentvisibilityautostatechange", sync);
   });
   // Restored from the back/forward cache: clear the name so it can't leak into the next navigation.
   addEventListener("pageshow", () => {

@@ -21,6 +21,9 @@ for (const width of [375, 1440]) {
       const page = await ctx.newPage();
       const url = origin + (loc === "en" ? "" : "/ar") + route;
       await page.goto(url, { waitUntil: "networkidle" });
+      // Full-page shots: render the `content-visibility: auto` blocks too, or everything outside
+      // the viewport comes out as empty bands.
+      await page.addStyleTag({ content: ".defer-render { content-visibility: visible !important; }" });
       // Walk the page so lazy images load, then return to the top.
       const h = await page.evaluate(() => document.documentElement.scrollHeight);
       for (let y = 0; y < h; y += 600) {

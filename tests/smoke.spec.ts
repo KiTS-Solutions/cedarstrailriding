@@ -1979,6 +1979,48 @@ test.describe("Phase 8: performance and CSP", () => {
     }
   });
 
+  test("the playing hero clip fills the hero (no sharp box over the blurred backdrop)", async ({ page }) => {
+    for (const [width, height] of [[1440, 900], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto("/");
+      await expect(page.locator(".ctr-hero")).toHaveAttribute("data-ready", "true", { timeout: 15_000 });
+      const [v, p] = await Promise.all([".ctr-hero__video", ".ctr-hero__poster"].map((s) => page.locator(s).boundingBox()));
+      for (const k of ["x", "y", "width", "height"] as const) expect(Math.abs(v![k] - p![k]), `${k} @ ${width}`).toBeLessThanOrEqual(2);
+    }
+  });
+
+  test("the chapter rail never touches the hero copy (EN/AR/FR)", async ({ page }) => {
+    for (const width of [768, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const url of ["/", "/ar/", "/fr/"]) {
+        await page.goto(url);
+        await expect(page.locator(".ctr-hero")).toHaveAttribute("data-ready", "true", { timeout: 15_000 });
+        await page.evaluate(() => document.fonts.ready);
+        const gap = await page.evaluate(() => {
+          const rtl = document.dir === "rtl";
+          const rail = [...document.querySelectorAll(".ctr-hero__rail a")].map((a) => a.getBoundingClientRect());
+          const text = [...document.querySelectorAll(".ctr-hero__act :is(h1, h2, p, .chip, .btn-primary)")].map((e) => {
+            const r = document.createRange();
+            r.selectNodeContents(e);
+            return r.getBoundingClientRect();
+          }).filter((r) => r.width > 0);
+          return rtl
+            ? Math.min(...rail.map((r) => r.left)) - Math.max(...text.map((r) => r.right))
+            : Math.min(...text.map((r) => r.left)) - Math.max(...rail.map((r) => r.right));
+        });
+        expect(gap, `${url} @ ${width}`).toBeGreaterThanOrEqual(12);
+      }
+    }
+  });
+
+  test("below-the-fold home blocks and the footer defer their rendering", async ({ page }) => {
+    await page.goto("/");
+    const cv = await page.locator("main section.defer-render, footer").evaluateAll((els) => els.map((e) => getComputedStyle(e).contentVisibility));
+    expect(cv.length).toBeGreaterThanOrEqual(9);
+    expect(new Set(cv)).toEqual(new Set(["auto"]));
+    await expect(page.locator(".ctr-hero")).not.toHaveClass(/defer-render/);
+  });
+
   test("text is compressed and Arabic pages declare no 700-weight Plex face", async ({ request }) => {
     const res = await request.get("/ar/", { headers: { "Accept-Encoding": "gzip" } });
     expect(res.headers()["content-encoding"]).toBe("gzip");
