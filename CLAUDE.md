@@ -103,6 +103,10 @@ backend, deployed to Vercel. Full context: `brief/README.md` and `brief/HANDOFF.
   on home/contact, FAQPage on `/faq`, BreadcrumbList sitewide). `BaseLayout.astro` throws a build
   error if "Tennessee" ever appears in page title/description as a guard against the "Cedars of
   Lebanon" collision (`brief/04_seo_and_audit.md`).
+- **CSP + headers:** `vercel.json` carries the security headers and a Content-Security-Policy
+  (GA4, Meta Pixel, Web3Forms, Turnstile, Google Maps embed). `scripts/static-server.mjs` applies
+  those headers and gzips text, so e2e runs under the real CSP and a smoke test fails on any
+  violation. Adding a third-party script, iframe, form target or beacon = add its origin to the CSP.
 - **Accessibility:** WCAG AA target, native `<details>` FAQ accordion (keyboard-accessible by
   default), skip-to-content link, `lang`/`dir` set per locale.
 - **Fonts:** self-hosted via the Astro Fonts API (`fonts` in `astro.config.mjs`, `<Font>` tags in

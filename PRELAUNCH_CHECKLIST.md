@@ -137,6 +137,12 @@ it should be resolved before the site goes live publicly.
       hero chips wrapped to 2 rows in the system font and 3 in Inter). It only shows when first paint
       beats the font, which faster delivery made common. Fixed in PR #30 by stacking the chips one per
       row below 640 px.
+      **Deployed preview after #29 + #30** (Lighthouse 13.7.0, median of 3): mobile LCP 1.43 s `/`,
+      1.30 s `/ar/`, 1.41 s `/fr/`, 1.43 s `/trails/` (worst run 1.70 s); desktop 0.47–0.60 s; CLS ≤ 0.002
+      mobile, ≤ 0.035 desktop; score 95–100. Mobile TBT 136–236 ms (was ~0): with FCP earlier, the
+      page's one big initial style/layout task (~300 ms at 4× CPU, the long home DOM) now lands after
+      FCP and is counted. A throttled trace shows no long task after the clip starts. Lever if
+      needed: a lighter home DOM/CSS.
 - [ ] Real-device pass: iPhone Safari and a mid-range Android on real mobile data. Check the
       poster→video fade, that the hero autoplays (iOS Low Power Mode refuses autoplay: the poster
       and a Play button should show), and whether the mobile fetch is acceptable (v2 autoplay loop:
