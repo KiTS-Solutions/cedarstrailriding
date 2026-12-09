@@ -49,6 +49,11 @@ export function path(route: string, locale: Locale): string {
   return withBase(`${localeBase(locale)}${route}`);
 }
 
+/** True when `locale`'s own dictionary has `key` (no English fallback). */
+export function hasTranslation(locale: Locale, key: string): boolean {
+  return key in dictionaries[locale];
+}
+
 /**
  * Translate `key` for `locale`, falling back to English when the string hasn't been
  * translated yet (per brief/12_translation_pack.md: "missing/[REVIEW] -> fall back to

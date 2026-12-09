@@ -15,17 +15,19 @@ const phone = contact.phones[0] ?? "";
 ---
 
 {/* Sits above the sticky header and scrolls away with the page; Header's script measures it
-    (data-topbar) to know when the header has become stuck. */}
+    (data-topbar) to know when the header has become stuck. A labelled <aside> so its content
+    sits inside a landmark (it can't move into <header> without breaking the sticky measurement). */}
 {
   variant === "announcement" ? (
-    <p
+    <aside
       data-topbar
+      aria-label={t("a11y.topBar")}
       class="bg-cedar-deep px-4 py-2 text-center text-sm font-medium leading-snug text-warm-white"
     >
       {t("home.trustBar")}
-    </p>
+    </aside>
   ) : (
-    <div data-topbar class="hidden bg-cedar-deep text-warm-white lg:block">
+    <aside data-topbar aria-label={t("a11y.topBar")} class="hidden bg-cedar-deep text-warm-white lg:block">
       <div class="mx-auto flex max-w-7xl items-center justify-between gap-6 px-6 py-2 text-xs">
         <p class="flex items-center gap-1.5 text-warm-white/85">
           <Icon name="pin" class="size-3.5 shrink-0 text-gold-bright" />
@@ -52,6 +54,6 @@ const phone = contact.phones[0] ?? "";
           </li>
         </ul>
       </div>
-    </div>
+    </aside>
   )
 }

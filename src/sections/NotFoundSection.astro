@@ -1,0 +1,53 @@
+---
+import { path, useTranslations, type Locale } from "../i18n";
+import PageBand from "../components/PageBand.astro";
+import Icon from "../components/Icon.astro";
+import { v2Clips } from "../data/heroMedia";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = useTranslations(locale);
+
+// Ways back: the pages a lost visitor most likely wanted.
+const links = [
+  { label: t("nav.home"), desc: t("nav.aboutDesc"), route: "/" },
+  { label: t("nav.trails"), desc: t("nav.trailsDesc"), route: "/trails/" },
+  { label: t("nav.treks"), desc: t("nav.treksDesc"), route: "/treks/" },
+  { label: t("nav.contact"), desc: t("contact.basedIn"), route: "/contact/" },
+];
+---
+
+<PageBand
+  locale={locale}
+  title={t("notFound.heading")}
+  crumb={t("meta.notFound.title")}
+  lead={t("notFound.body")}
+  media={{ poster: v2Clips.ridge.poster }}
+/>
+
+<section class="mx-auto max-w-4xl px-4 py-12 sm:px-6 sm:py-16">
+  <p class="eyebrow">{t("notFound.eyebrow")}</p>
+  <ul class="mt-6 grid gap-4 sm:grid-cols-2">
+    {
+      links.map((link) => (
+        <li>
+          <a
+            href={path(link.route, locale)}
+            class="card group flex h-full items-start justify-between gap-4 p-5 transition-colors hover:bg-sand"
+          >
+            <span>
+              <span class="block font-display text-lg font-semibold text-cedar-deep group-hover:underline">
+                {link.label}
+              </span>
+              <span class="mt-1 block text-sm text-ink/70">{link.desc}</span>
+            </span>
+            <Icon name="arrow" class="mt-1.5 size-4 shrink-0 text-gold-deep rtl:-scale-x-100" />
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</section>

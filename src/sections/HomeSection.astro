@@ -110,7 +110,8 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
 
 <section id="trails" class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
   <h2 class="text-center font-display text-3xl font-semibold text-cedar-deep" data-reveal>{t("home.trailsHeading")}</h2>
-  <div class="snap-row mt-8 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3" tabindex="0" role="group" aria-label={t("home.trailsHeading")}>
+  {/* No tabindex: the cards' own links already give keyboard users a way into the phone carousel. */}
+  <div class="snap-row mt-8 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3" role="group" aria-label={t("home.trailsHeading")}>
     {trailsIn("shouf", "historical", "special").map((trail) => <TrailCard trail={trail} locale={locale} />)}
   </div>
   <p class="mt-6 text-center text-sm text-ink/70">{t("home.customNote")}</p>
@@ -188,7 +189,9 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
 
 <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
   <h2 class="text-center font-display text-3xl font-semibold text-cedar-deep" data-reveal>{t("home.testimonialsHeading")}</h2>
-  <div class="snap-row mt-8 sm:grid-cols-3 sm:gap-6" tabindex="0" role="group" aria-label={t("home.testimonialsHeading")}>
+  {/* Quotes hold nothing focusable, so the phone carousel itself takes focus to be keyboard-scrollable;
+      the script below drops that tab stop wherever the row doesn't actually scroll (sm+ grid). */}
+  <div class="snap-row mt-8 sm:grid-cols-3 sm:gap-6" tabindex="0" data-focus-when-scrollable role="group" aria-label={t("home.testimonialsHeading")}>
     {testimonials.map((testimonial) => <TestimonialCard testimonial={testimonial} />)}
   </div>
   <p class="mt-6 text-center text-sm font-medium text-cedar-soft">{t("home.testimonialsSource")}</p>
@@ -227,6 +230,15 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
       const img = card.querySelector<HTMLElement>("[data-vt-name]");
       if (img?.dataset.vtName) img.style.viewTransitionName = img.dataset.vtName;
     });
+  });
+  // Scroll rows are tab stops only while they overflow (phones); on the sm+ grid they'd be empty stops.
+  document.querySelectorAll<HTMLElement>("[data-focus-when-scrollable]").forEach((row) => {
+    const sync = () => {
+      if (row.scrollWidth > row.clientWidth + 1) row.tabIndex = 0;
+      else row.removeAttribute("tabindex");
+    };
+    sync();
+    new ResizeObserver(sync).observe(row);
   });
   // Restored from the back/forward cache: clear the name so it can't leak into the next navigation.
   addEventListener("pageshow", () => {

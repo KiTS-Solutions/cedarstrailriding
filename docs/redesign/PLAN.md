@@ -10,18 +10,19 @@ is a separate step that needs owner sign-off, a client-owned Vercel account and 
 access (see `PRELAUNCH_CHECKLIST.md` § Hosting).
 
 **Working rules:** every phase is a branch off `redesign/v2` with a PR into `redesign/v2`, never
-into `main`. Claude pushes and opens PRs; KiTS reviews and merges. Facts come only from
+into `main`. Claude pushes, opens PRs and (since 2026-12-09) merges them itself once `npm run check`,
+`npm run build` and the full Playwright suite pass; KiTS reviews after the fact. Facts come only from
 `brief/` (latest owner answers: `brief/18_client_answers_2026-12-04.md`); never invent them.
 
 | # | Phase | Status | Where |
 |---|---|---|---|
 | 1 | Foundation: self-hosted fonts, tokens, loader removal | Merged 2026-10-02 | PR #18 |
-| 2 | Page bands, trail cards, designed empty states | Merged 2026-10-03 | PR #20 |
-| — | Owner content: price list, renamed trails, rider rules, map pin | PR open | PR #21 |
-| 3 | CSS-first motion system (reveals, ribbon, view transitions) | PR open, stacked on #21 | PR #22 |
-| 4 | Client footage and photos (2026-12 media drop) | Pick list awaiting KiTS approval | `redesign/p4-footage` |
-| 5 | Trust and legal: privacy page, consent for GA4/Pixel | Needs decisions (below) | — |
-| 6 | QA: Lighthouse, a11y, RTL, JSON-LD, real devices | Baseline audit running 2026-12-09 | — |
+| 2 | Page bands, trail cards, designed empty states | Merged 2026-10-02 | PR #20 |
+| — | Owner content: price list, renamed trails, rider rules, map pin | Merged 2026-12-09 | PR #21 |
+| 3 | CSS-first motion system (reveals, ribbon, view transitions) | Merged 2026-12-09 | PR #22 |
+| 4 | Client footage and photos (2026-12 media drop) | Merged 2026-12-09 | PR #25 |
+| 5 | Trust and legal: privacy page, consent for GA4/Pixel | Merged 2026-12-09 | PR #24 (+ setup walkthrough #23) |
+| 6 | QA fixes: per-page metadata, OG, 404, i18n chrome, a11y | In progress 2026-12-09 | `redesign/p6-qa` |
 | 7 | Owner sign-off pack + go-live runbook | After 4–6 | — |
 
 ## Phase 4 — footage and photos
@@ -65,7 +66,9 @@ env vars, HostGator `A` + `www` records only).
 ## Still owed by the owner
 
 Deposit and weather-cancellation terms · minimum rider age · Lebanon By Saddle schedule link ·
-"Xtreme" vs "X-treme" · registered business name and privacy contact · footage and photo rights
-plus rider consent (the new drop includes footage by an outside videographer, "Roy Fly",
-watermarked) · where each picked clip was filmed · founder story, horses, team · GA4 and Meta
-Pixel IDs · Vercel account and DNS access.
+registered business name and privacy contact · privacy policy review · founder story, horses,
+team · verbatim testimonial approval · approval of the new EN copy and AR/FR drafts
+(`src/i18n/REVIEW_NOTES.md`) · GA4 and Meta Pixel IDs · Vercel account and DNS access.
+
+Settled 2026-12-09: brand spelling "Cedars Xtreme"; all footage and photos are CTR's own and free to
+use; the site never states where footage was filmed (so no per-location confirmation is needed).

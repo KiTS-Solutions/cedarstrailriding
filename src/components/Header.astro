@@ -9,9 +9,11 @@ import Icon from "./Icon.astro";
 interface Props {
   locale: Locale;
   route: string;
+  /** Route the language switcher links to (404 pages send it to the locale homes). */
+  switcherRoute?: string;
 }
 
-const { locale, route } = Astro.props;
+const { locale, route, switcherRoute = route } = Astro.props;
 const t = useTranslations(locale);
 
 // Home is the only page with a full-bleed hero, so it's the only page where the header
@@ -48,7 +50,7 @@ const telHref = (phone: string) => `tel:${phone.replace(/\s+/g, "")}`;
         <span class="sr-only">{brand.name}</span>
       </a>
 
-      <nav aria-label="Primary" class="hidden items-center gap-3 lg:flex xl:gap-7">
+      <nav aria-label={t("a11y.navPrimary")} class="hidden items-center gap-3 lg:flex xl:gap-7">
         {
           navItems.map((item) => (
             <a href={path(item.route, locale)} class="nav-link" aria-current={current(item.route)}>
@@ -59,7 +61,7 @@ const telHref = (phone: string) => `tel:${phone.replace(/\s+/g, "")}`;
       </nav>
 
       <div class="flex items-center gap-2 sm:gap-3">
-        <LanguageSwitcher locale={locale} route={route} class="hidden sm:flex" />
+        <LanguageSwitcher locale={locale} route={switcherRoute} class="hidden sm:flex" />
         {/* Dropped at lg–xl, where the full nav needs the room (the FR labels are the longest). */}
         <WhatsAppButton
           label={t("cta.whatsapp")}
@@ -104,7 +106,7 @@ const telHref = (phone: string) => `tel:${phone.replace(/\s+/g, "")}`;
 <dialog id="mobile-menu" class="menu-drawer" aria-label={t("nav.menu")}>
   <div class="flex h-full flex-col gap-5 overflow-y-auto bg-warm-white px-5 pb-6 pt-3">
     <div class="flex items-center justify-between gap-3 text-cedar-deep">
-      <LanguageSwitcher locale={locale} route={route} class="sm:hidden" />
+      <LanguageSwitcher locale={locale} route={switcherRoute} class="sm:hidden" />
       <button
         type="button"
         id="menu-close"
@@ -115,7 +117,7 @@ const telHref = (phone: string) => `tel:${phone.replace(/\s+/g, "")}`;
       </button>
     </div>
 
-    <nav aria-label="Primary mobile">
+    <nav aria-label={t("a11y.navPrimaryMobile")}>
       <ul class="divide-y divide-cedar-deep/10">
         {
           navItems.map((item) => (

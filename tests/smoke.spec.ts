@@ -1731,3 +1731,182 @@ test.describe("Analytics consent @consent", () => {
     await expect(page.locator("footer [data-consent-open]")).toBeVisible();
   });
 });
+
+test.describe("Phase 6 QA: metadata, 404, i18n chrome, a11y", () => {
+  const ROUTES = ["/", "/trails/", "/treks/", "/groups/", "/horses/", "/about/", "/gallery/", "/faq/", "/contact/", "/privacy/"];
+  const LOCS = [
+    { code: "en", prefix: "" },
+    { code: "ar", prefix: "/ar" },
+    { code: "fr", prefix: "/fr" },
+  ] as const;
+  const decode = (s: string) =>
+    s.replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+  const headOf = async (request: import("@playwright/test").APIRequestContext, url: string) => {
+    const html = await (await request.get(url)).text();
+    const meta = (attr: string, name: string) =>
+      [...html.matchAll(new RegExp(`<meta ${attr}="${name}" content="([^"]*)"`, "g"))].map((m) => decode(m[1]!));
+    return {
+      title: decode(/<title>([^<]*)<\/title>/.exec(html)?.[1] ?? ""),
+      desc: meta("name", "description")[0] ?? "",
+      meta,
+    };
+  };
+
+  test("every page has its own title and description, translated, EN titles ≤ 60 chars", async ({ request }) => {
+    const seenDesc = new Map<string, string>();
+    for (const route of ROUTES) {
+      const en = await headOf(request, route);
+      for (const { code, prefix } of LOCS) {
+        const url = `${prefix}${route}`;
+        const { title, desc } = code === "en" ? en : await headOf(request, url);
+        expect(title, url).not.toBe("");
+        expect(desc.length, `${url} description length`).toBeGreaterThan(50);
+        expect(seenDesc.get(desc), `${url} repeats the description of ${seenDesc.get(desc)}`).toBeUndefined();
+        seenDesc.set(desc, url);
+        if (code === "en") expect(title.length, `${url} title "${title}"`).toBeLessThanOrEqual(60);
+        if (code === "ar") {
+          expect(desc, url).toMatch(/[؀-ۿ]/);
+          expect(title, url).toMatch(/[؀-ۿ]/);
+        }
+        if (code === "fr") {
+          expect(desc, url).not.toBe(en.desc);
+          expect(title, url).not.toBe(en.title);
+        }
+      }
+    }
+  });
+
+  test("Open Graph: locale + alternates, site name, image size and alt", async ({ request }) => {
+    for (const [url, locale, alternates] of [
+      ["/", "en_US", ["ar_AR", "fr_FR"]],
+      ["/ar/trails/", "ar_AR", ["en_US", "fr_FR"]],
+      ["/fr/faq/", "fr_FR", ["en_US", "ar_AR"]],
+    ] as const) {
+      const { meta, title } = await headOf(request, url);
+      expect(meta("property", "og:locale"), url).toEqual([locale]);
+      expect(meta("property", "og:locale:alternate").sort(), url).toEqual([...alternates].sort());
+      expect(meta("property", "og:site_name")[0], url).toBeTruthy();
+      expect(meta("property", "og:title"), url).toEqual([title]);
+      expect(meta("property", "og:image")[0], url).toMatch(/\/og-image\.jpg$/);
+      expect(meta("property", "og:image:width"), url).toEqual(["1200"]);
+      expect(meta("property", "og:image:height"), url).toEqual(["630"]);
+      expect((meta("property", "og:image:alt")[0] ?? "").length, url).toBeGreaterThan(20);
+    }
+    // The declared size is the real one.
+    const jpg = readFileSync(fileURLToPath(new URL("../public/og-image.jpg", import.meta.url)));
+    let i = 2;
+    while (i < jpg.length && !(jpg[i] === 0xff && jpg[i + 1]! >= 0xc0 && jpg[i + 1]! <= 0xc2)) i += 2 + jpg.readUInt16BE(i + 2);
+    expect([jpg.readUInt16BE(i + 7), jpg.readUInt16BE(i + 5)]).toEqual([1200, 630]);
+  });
+
+  test("missing pages get a noindex 404 in the visitor's language", async ({ page, request }) => {
+    const res = await request.get("/no-such-page/");
+    expect(res.status()).toBe(404);
+    const html = await res.text();
+    expect(html).toContain('<meta name="robots" content="noindex, nofollow">');
+    expect(html).not.toContain('rel="canonical"');
+
+    await page.goto("/no-such-page/");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("This trail doesn't lead anywhere");
+    await expect(page.locator("main").getByRole("link", { name: /Trails/ }).first()).toBeVisible();
+
+    for (const [prefix, heading, dir] of [
+      ["/ar", "هذا الدرب لا يؤدي إلى أي مكان", "rtl"],
+      ["/fr", "Ce sentier ne mène nulle part", "ltr"],
+    ] as const) {
+      await page.goto(`${prefix}/trails/nope/`);
+      await expect(page).toHaveURL(new RegExp(`${prefix}/404/$`));
+      await expect(page.locator("html")).toHaveAttribute("dir", dir);
+      await expect(page.getByRole("heading", { level: 1 })).toContainText(heading);
+      // The switcher can't point at another 404, so it goes to each locale's home.
+      await expect(page.locator('#site-header a[hreflang="en"]').first()).toHaveAttribute("href", "/");
+    }
+    const sitemap = await (await request.get("/sitemap-0.xml")).text();
+    expect(sitemap).toContain("/trails/");
+    expect(sitemap).not.toContain("404");
+  });
+
+  test("AR and FR chrome carries no hard-coded English", async ({ page }) => {
+    for (const [url, nav, group, location] of [
+      ["/ar/", "القائمة الرئيسية", "اللغة", "سمقانية، بيت الدين، لبنان"],
+      ["/fr/", "Menu principal", "Langue", "Samqaniyeh, Beiteddine, Liban"],
+    ] as const) {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(url);
+      const footer = page.locator("footer");
+      await expect(footer).not.toContainText("Samqaniyeh, Beiteddine, Lebanon");
+      await expect(footer).not.toContainText("The first eco-equestrian tourism experience in Lebanon");
+      await expect(footer).toContainText(location);
+      await expect(page.getByRole("navigation", { name: nav, exact: true })).toBeVisible();
+      await expect(page.getByRole("group", { name: group, exact: true }).first()).toBeVisible();
+    }
+  });
+
+  test("language links' accessible names contain their visible text (WCAG 2.5.3)", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/ar/trails/");
+    const links = page.getByRole("group", { name: "اللغة", exact: true }).first().getByRole("link");
+    await expect(links).toHaveCount(3);
+    const expected = [
+      ["EN", "English"],
+      ["ع", "العربية"],
+      ["FR", "Français"],
+    ];
+    for (const [i, [code, name]] of expected.entries()) {
+      const link = links.nth(i);
+      await expect(link).not.toHaveAttribute("aria-label");
+      const visible = await link.evaluate((el) =>
+        [...el.childNodes]
+          .filter((n) => !(n instanceof Element && n.classList.contains("sr-only")))
+          .map((n) => n.textContent)
+          .join("")
+          .trim(),
+      );
+      expect(visible).toBe(code);
+      await expect(link).toHaveAccessibleName(`${code} ${name}`);
+    }
+  });
+
+  test("English testimonials are marked lang=en, dir=ltr on /ar/", async ({ page }) => {
+    await page.goto("/ar/");
+    const quotes = page.locator("figure:has(blockquote)").filter({ hasText: "TripAdvisor" });
+    await expect(quotes.first()).toBeAttached();
+    for (const q of await quotes.all()) {
+      await expect(q).toHaveAttribute("lang", "en");
+      await expect(q).toHaveAttribute("dir", "ltr");
+    }
+  });
+
+  test("no letter-spacing on Arabic footer headings or the agency credit", async ({ page }) => {
+    await page.goto("/ar/");
+    const spacing = await page.locator("footer h2, footer summary").evaluateAll((els) =>
+      els.map((el) => getComputedStyle(el).letterSpacing),
+    );
+    expect(spacing.length).toBeGreaterThanOrEqual(5);
+    for (const s of spacing) expect(["normal", "0px"]).toContain(s);
+  });
+
+  test("each 'Ask about this trail' link names its trail", async ({ page }) => {
+    await page.goto("/trails/");
+    const asks = page.locator(".trail-card__ask");
+    const names = await asks.evaluateAll((els) => els.map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim()));
+    expect(names.length).toBeGreaterThan(3);
+    expect(new Set(names).size).toBe(names.length);
+    await expect(asks.first()).toHaveAccessibleName(/^Ask about this trail \(.+\)$/);
+  });
+
+  test("home carousels are tab stops only where they scroll", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    await expect(page.locator(".snap-row[tabindex]")).toHaveCount(0);
+    await page.setViewportSize({ width: 375, height: 667 });
+    await expect(page.locator(".snap-row[data-focus-when-scrollable]")).toHaveAttribute("tabindex", "0");
+  });
+
+  test("top bar and phone action bar sit inside landmarks", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.goto("/");
+    await expect(page.getByRole("complementary", { name: "Quick facts and contact" })).toContainText("Google");
+    await expect(page.getByRole("navigation", { name: "Quick contact" })).toHaveAttribute("id", "sticky-cta");
+  });
+});

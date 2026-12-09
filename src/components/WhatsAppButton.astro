@@ -12,6 +12,9 @@ interface Props {
   iconOnly?: boolean;
   /** "button" (default): gold pill. "link": inline text link with the glyph and an arrow (cards). */
   variant?: "button" | "link";
+  /** Screen-reader-only words after the visible label (e.g. the trail name), so identical visible
+   *  links get distinct names while the name still starts with the visible text (WCAG 2.5.3). */
+  srSuffix?: string;
 }
 
 const {
@@ -21,6 +24,7 @@ const {
   heroCta,
   iconOnly = false,
   variant = "button",
+  srSuffix,
 } = Astro.props;
 const isLink = !iconOnly && variant === "link";
 
@@ -45,7 +49,10 @@ const href = `https://wa.me/${phoneDigits}?text=${encodeURIComponent(message)}`;
     isLink ? (
       <>
         <Icon name="whatsapp" class="size-4 text-cedar-soft" />
-        <span>{label}</span>
+        <span>
+          {label}
+          {srSuffix && <span class="sr-only"> ({srSuffix})</span>}
+        </span>
         <Icon
           name="arrow"
           class="size-4 transition-transform duration-200 group-hover/wa:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover/wa:-translate-x-0.5"

@@ -96,7 +96,10 @@ backend, deployed to Vercel. Full context: `brief/README.md` and `brief/HANDOFF.
   live site is Cloudflare-gated. All 4 brand-family logos live in `public/images/brand/` (served,
   renamed meaningfully); `logo/` at the repo root holds the original as-received files for
   provenance and is otherwise unused by the app.
-- **SEO:** per-page title/meta/OG + JSON-LD via `src/data/jsonld.ts` (LocalBusiness + TouristTrip
+- **SEO:** per-page title/description keyed by route in `src/data/pageMeta.ts` (BaseLayout throws
+  if a route or its locale key is missing; EN titles ≤ 60 chars, "{page} — {meta.brand}"), OG tags
+  incl. `og:locale` + alternates and image size/alt, a noindex 404 in each locale (root
+  `404.html` forwards `/ar/` and `/fr/` misses to `/ar/404/`, `/fr/404/`), JSON-LD via `src/data/jsonld.ts` (LocalBusiness + TouristTrip
   on home/contact, FAQPage on `/faq`, BreadcrumbList sitewide). `BaseLayout.astro` throws a build
   error if "Tennessee" ever appears in page title/description as a guard against the "Cedars of
   Lebanon" collision (`brief/04_seo_and_audit.md`).

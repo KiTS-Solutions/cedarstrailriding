@@ -103,3 +103,24 @@ files as the client approves more translated copy.
     (`privacy.cookies.p2`, rewritten 2026-12-09 when GA4 moved to basic Consent Mode), no stated response deadline for rights requests, "Last updated: 9 December
     2026". AR month is "كانون الأول"; FR uses "Pixel Meta" and "RGPD".
 
+- **Phase 6 QA: per-page metadata, 404, chrome labels (EN/AR/FR, 2026-12-09, redesign only).**
+  **New EN copy needs owner sign-off; all AR/FR are drafts.**
+  - Added: `meta.brand` (title suffix and `og:site_name`; AR uses the Arabic transliteration already
+    used in `contact.mapTitle`), `meta.ogImageAlt` (describes the OG photo; deliberately names no
+    place), `meta.<page>.title` and `meta.<page>.desc` for trails, treks, groups, horses, about,
+    gallery, faq, contact and notFound (wired per route in `src/data/pageMeta.ts`; privacy keeps
+    `privacy.title` / `privacy.meta`), `notFound.eyebrow`, `notFound.heading`, `notFound.body` (404
+    pages), `a11y.language` (language switcher group), `a11y.navPrimary` / `a11y.navPrimaryMobile`
+    (nav landmark names; EN unchanged, AR/FR were English), `a11y.topBar` (top strip landmark),
+    `a11y.quickContact` (phone action bar landmark), `footer.location` (copyright line, was
+    hard-coded English).
+  - Rewritten: `meta.title` (home title, keyword first and ≤ 60 characters in EN: "Horseback Riding
+    in Lebanon — Cedars Trail Riding"; AR/FR follow the same pattern; replaces the 2026-10-01
+    approved AR/FR wording).
+  - Reused, no new string: the footer positioning line now renders `nav.aboutDesc` (approved) instead
+    of the English `brand.positioning` fact.
+  - Descriptions mention no prices (prices only reach copy through `src/data/trails.ts`) and, for
+    the gallery/OG alt, no filming location. Trek copy names Marj Bisri (1 to 3 days, riverside
+    camping) and North to South (Akkar to Tyre) from `05_site_facts.json`.
+  - Testimonials stay in the reviewers' English on AR/FR pages, now marked `lang="en"` `dir="ltr"`;
+    translating them remains an owner decision (`PRELAUNCH_CHECKLIST.md` § i18n).
