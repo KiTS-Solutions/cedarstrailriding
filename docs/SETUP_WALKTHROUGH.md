@@ -45,10 +45,9 @@ Do the steps in this order:
    agree to a paid plan first; it gates everything else.
 2. In parallel: create GA4 (3) and the Meta Pixel (4) and collect the IDs; verify Search Console
    (8); get HostGator access and the zone screenshot (9).
-3. Import the repo and get a preview deploy (2); set the env vars (7); test the form (5).
-   **Sequencing rule: do not put `PUBLIC_GA4_ID` or `PUBLIC_META_PIXEL_ID` into Vercel until the
-   consent-banner work has merged into `redesign/v2`** (see § 3). As of 2026-12-09 the layout on
-   `redesign/v2` still loads both tags as soon as an ID is set, with no banner.
+3. Import the repo and get a preview deploy (2); set the env vars (7), including the GA4 and
+   Pixel IDs as soon as they exist (the consent banner and privacy page are already merged into
+   `redesign/v2`, see § 3); test the form (5).
 4. Collect the content answers (§ 11). They gate sign-off, which gates the merge.
 5. Go-live day (§ 10): sign-off, merge, attach domain, change two DNS records, verify, submit the sitemap.
 
@@ -71,11 +70,11 @@ all code changes.
 |---|---|---|---|---|
 | 1 | Vercel account owned by CTR on the **Pro** plan; KiTS added as member | CTR owner + KiTS | 20 min | Confirmation, team slug (e.g. `ctr`), plan chosen |
 | 2 | Import `KiTS-Solutions/cedarstrailriding` into Vercel, first deploy | KiTS | 20 min | Preview URL (`https://….vercel.app`) |
-| 3 | GA4 property and web data stream (create now; set the ID in Vercel only after the consent work merges) | CTR owner or KiTS (owner as Administrator) | 20 min | Measurement ID `G-XXXXXXXXXX` |
-| 4 | Meta Pixel in Events Manager (same sequencing rule as step 3) | CTR owner or KiTS (owner's business portfolio) | 25 min | Pixel ID (numeric, about 15 to 16 digits) |
+| 3 | GA4 property and web data stream | CTR owner or KiTS (owner as Administrator) | 20 min | Measurement ID `G-XXXXXXXXXX` |
+| 4 | Meta Pixel in Events Manager | CTR owner or KiTS (owner's business portfolio) | 25 min | Pixel ID (numeric, about 15 to 16 digits) |
 | 5 | Web3Forms: verify delivery to `info@cedarstrailriding.com` | KiTS | 15 min | "Delivered, not in spam: yes/no" |
 | 6 | Cloudflare Turnstile widget (optional, usually skip) | KiTS | 15 min | Site key, or the word "skip" |
-| 7 | Set env vars in Vercel (Production + Preview); the analytics IDs wait for the consent merge | KiTS | 10 min | Confirmation; redeploy URL |
+| 7 | Set env vars in Vercel (Production + Preview) | KiTS | 10 min | Confirmation; redeploy URL |
 | 8 | Search Console: Domain property verified (additive DNS `TXT`) | KiTS + HostGator access | 20 min | "Verified: yes", owner Google account email |
 | 9 | HostGator DNS access confirmed, zone screenshot saved | CTR owner + KiTS | 15 min | Who holds the login; screenshot filed |
 | 10 | Google Business Profile: owner and website link | CTR owner (or KiTS as Manager) | 10 min | Who is the verified owner |
@@ -104,23 +103,25 @@ all code changes.
   in the HTML), but still set them in the platform, not in committed files. `.env.example`
   lists them with no values. Any Turnstile or Web3Forms *secret* key stays in that vendor's
   dashboard, never in the repo or Vercel.
-- **Consent gating and sequencing (important).** The consent work is being built in parallel
-  and is **not on `redesign/v2` yet**: `src/layouts/BaseLayout.astro` currently runs
-  `gtag("config", …)` and `fbq("init", …)` as soon as an ID is present. Setting either ID in
-  Vercel before the consent PR merges would ship ungated tracking to real visitors, and Preview
-  deployments would send hits too. So: create the accounts and collect the IDs now, but add
-  `PUBLIC_GA4_ID` and `PUBLIC_META_PIXEL_ID` to Vercel only after the consent PR is merged, and
-  confirm by reading `BaseLayout.astro` (it must reference a consent state before `gtag("config"`
-  and `fbq("init"`) or by seeing the banner on a Preview.
-- **What consent gating will look like (explains the empty reports).** With an ID set, a
-  consent banner appears. GA4 runs under Google Consent Mode v2 with everything denied by
-  default. The Meta Pixel does not load until the visitor clicks Accept. So while testing,
-  **GA4 Realtime and Meta Test events can look empty until you click Accept on the banner**. This
-  is intended, not a bug. With consent denied, Google still receives anonymised, cookieless
-  pings used for modelling, but the standard reports will not show you as a user; do not use
-  "nothing in Realtime" as the pass/fail test before accepting. (Visitors from Europe are a
-  real share of CTR's tourists, and the site has FR content, which is why a banner and Consent
-  Mode v2 are the right default.)
+- **Consent gating (already built and merged into `redesign/v2`).** Analytics is consent-gated
+  ("basic" Google Consent Mode v2, `src/scripts/consent.ts`, `src/components/ConsentBanner.astro`).
+  With no ID set there is no banner and no analytics script. With an ID set:
+  - The head script defines `gtag()` and queues all-denied defaults plus the config, but
+    `gtag.js` is **not requested** until the visitor clicks **Accept** (or a stored
+    `ctr-consent-v1=granted` choice is found, which replays the update first and then loads it).
+  - The Meta Pixel loads only after Accept.
+  - Nothing at all goes to Google or Meta before a choice. So **GA4 Realtime and Meta Test
+    events stay empty until you click Accept on the banner**. This is by design, not a bug.
+  - Declining after an earlier Accept revokes the Pixel and clears the `_ga*`, `_gid`, `_fbp` and
+    `_fbc` cookies. The footer **Cookie settings** button reopens the banner (it is rendered only
+    when an ID is set).
+  - A privacy page exists at `/privacy/`, `/ar/privacy/` and `/fr/privacy/`, linked from the
+    footer and the booking form. It uses the trade name "Cedars Trail Riding (CTR)" and
+    `info@cedarstrailriding.com`. It is drafted and still needs owner or lawyer review and the
+    registered legal name (§ 11, items 5 and 6).
+  - Visitors from Europe are a real share of CTR's tourists, and the site has FR content, which
+    is why a banner and Consent Mode v2 are the right default.
+  Because of this, the GA4 and Pixel IDs can be set in Vercel as soon as they exist.
 
 ---
 
@@ -226,8 +227,8 @@ Type: **Config** (the values are public and appear in the HTML; "Secret" is unne
 | Key | Value | Notes |
 |---|---|---|
 | `PUBLIC_WEB3FORMS_ACCESS_KEY` | the key already created (copy from the GitHub repo variable of the same name) | required for booking |
-| `PUBLIC_GA4_ID` | `G-XXXXXXXXXX` from step 3 | **only after the consent PR has merged (§ 3)**; enables the banner and GA4 |
-| `PUBLIC_META_PIXEL_ID` | numeric ID from step 4 | **only after the consent PR has merged (§ 3)**; enables the Pixel after Accept |
+| `PUBLIC_GA4_ID` | `G-XXXXXXXXXX` from step 3 | enables the consent banner and GA4 (§ 3) |
+| `PUBLIC_META_PIXEL_ID` | numeric ID from step 4 | enables the Pixel after Accept (§ 3) |
 | `PUBLIC_TURNSTILE_SITE_KEY` | only if § 6 says yes | leave **unset** otherwise |
 
 Rules and pitfalls:
@@ -238,7 +239,7 @@ Rules and pitfalls:
   equals `"true"`; the GitHub Pages demo sets it deliberately. Setting it on Production would
   hide the live site from Google. It is a reasonable extra safety to set `PUBLIC_NOINDEX=true`
   on **Preview only**.
-- **Preview traffic shares the same IDs.** Preview deployments will send consented hits to the
+- **Preview traffic shares the same IDs.** Preview deployments will send hits (after Accept) to the
   production GA4 property and Pixel. Either leave `PUBLIC_GA4_ID` and `PUBLIC_META_PIXEL_ID`
   unset on Preview, or filter by hostname in GA4 (the `Hostname` dimension) when reading
   reports. Setting them on Preview is what lets you test the banner before the domain moves.
@@ -250,15 +251,14 @@ Rules and pitfalls:
   The workflow file must stay identical on `main` and `redesign/v2`, so do not edit it for
   this. Test analytics on a Vercel Preview instead.
 
-**Verify:** open the preview URL, open DevTools, **Network** tab, reload, and filter for
-`googletagmanager` and `facebook`. View-source is not a reliable test: the consent-gated tags
-are added by script after load, so they will not appear in the page HTML. Expected on a build
-that includes the consent work: the banner shows; no `facebook.com/tr` request before Accept;
-after Accept a `facebook.com/tr` request fires. For GA4, the `googletagmanager.com/gtag/js`
-request may appear on load (Consent Mode loads the library with everything denied), but
-`collect` hits that carry full identifiers should follow only after Accept. No GA4 or Pixel
-requests at all, even after Accept, means the variable was not set for that environment or the
-deployment predates the variable.
+**Verify:** open the preview URL in a fresh private window, open DevTools, **Network** tab, reload,
+and filter for `googletagmanager` and `facebook`. View-source is not a reliable test: the tags
+are added by script, so they will not appear in the page HTML. Expected: the banner shows;
+**before** a choice there are no requests to `googletagmanager.com` or `facebook.com` at all;
+after **Accept** a `googletagmanager.com/gtag/js` request and a `facebook.com/tr` request fire.
+After **Decline**, none fire. No requests even after Accept means the variable was not set for
+that environment or the deployment predates the variable. The footer **Cookie settings** button
+should be present and reopen the banner.
 
 ---
 
@@ -372,11 +372,11 @@ Official docs:
 
 - Use the web stream's `G-…` ID, not a Universal Analytics `UA-…` ID (retired) and not an
   `AW-…` ID (Ads).
-- Because Consent Mode v2 defaults everything to denied, Realtime can lag or stay empty until
-  consent is granted (see § 3). Test by clicking **Accept**.
+- Nothing is sent to Google before the visitor accepts, so Realtime stays empty until you
+  click **Accept** (see § 3). Test by clicking **Accept**.
 - Cross-domain measurement and Google Signals are not needed for a single-domain site like this one (recommendation, not a Google requirement).
 
-**Verify:** only after the consent work has merged and the variable is set and redeployed (§ 3, § 4.3), open the site in a fresh private
+**Verify:** after the variable is set and redeployed (§ 4.3), open the site in a fresh private
 window, click **Accept**, then GA4 **Reports, Realtime** should show one active user. In the
 stream details, "Data collection" status shows data flowing within 24 to 48 hours.
 
@@ -402,7 +402,7 @@ Official doc: https://www.facebook.com/business/help/952192354843755
 **Pitfalls:**
 
 - Do not paste Meta's base code snippet anywhere: the layout already includes it (loaded only
-  after consent once the consent work has merged, § 3).
+  after consent, § 3).
 - If Meta later asks for **domain verification** when ads start, use the HTML meta-tag method
   (Claude can add the tag) rather than a DNS change, to keep the zone untouched. Menu names
   may differ.
@@ -494,9 +494,9 @@ step.
    the DNS rollback reference.
 3. **Back up the current WordPress site** on HostGator (cPanel, Backup, full backup) if it is
    still serving: until cutover it is the live site, and it is the DNS rollback target.
-4. **Consent gate.** Confirm the consent PR is merged into `redesign/v2` (and therefore into the
-   release) before `PUBLIC_GA4_ID` and `PUBLIC_META_PIXEL_ID` are active on Production (§ 3). If it
-   is not, either delay launch or launch with those two variables unset and add them afterwards.
+4. **Consent and privacy.** The consent banner and privacy page are already in `redesign/v2`
+   (§ 3). Confirm the privacy page text has had owner review and carries the registered legal
+   name (§ 11, items 5 and 6) before launch.
 5. Confirm § 4.3 env vars are set and a `redesign/v2` preview passes: pages render in EN, AR
    (RTL) and FR; the booking form delivers (§ 5); the consent banner appears; WhatsApp links open.
 6. Confirm Search Console Domain verification is done (§ 9.1, step 8) and who the verified
@@ -595,10 +595,8 @@ sign-off.
 **Settled (do not re-ask):**
 
 - The brand spelling is **Cedars Xtreme**.
-- All footage and photos are CTR's own and free to use (owner-confirmed). That closes the
-  "rights unconfirmed" item for the three TripAdvisor photos. It does not by itself record
-  consent from individual riders who are recognisable in the footage; that remains an
-  assumption, flagged as item 17 below.
+- All footage and photos are CTR's own and free to use (owner-confirmed). No further rights
+  check is needed, and the location of the footage does not need to be stated on the site.
 - Prices (the owner's full list, USD per person) are approved for the redesign. `main` (v1)
   stays price-free until the redesign is merged.
 - Trail renames confirmed: Pine Trail to Wild Pines, Beit Eddine Trail to Beiteddine Palace,
@@ -613,7 +611,7 @@ sign-off.
 | 3 | **Minimum rider age** | FAQ still says "to confirm" | `faq.2.a` |
 | 4 | **Lebanon By Saddle yearly schedule link** | Trails and treks pages need a destination | link in trails/treks data |
 | 5 | **Registered legal name** of the business and a **privacy contact** (email) | Privacy policy and consent banner copy | privacy page, footer |
-| 6 | **Review of the privacy policy** text once drafted | Legal sign-off before the banner goes live | privacy page |
+| 6 | **Review of the privacy policy** (drafted at `/privacy/`, needs owner or lawyer review) | Legal sign-off before the banner goes live | privacy page |
 | 7 | **Founder name, story and founding year** | About page currently shows mission copy only | `about.storyPending` |
 | 8 | **Horse names, personalities, portrait photos** | Horses page shows "coming soon" cards | `src/data/horses.ts` |
 | 9 | **Team names and photos** (only guide "Robin" is confirmed) | About page | team data |
@@ -624,7 +622,7 @@ sign-off.
 | 14 | Confirm the **brand-family list** is complete; URLs or handles for Cedars Cycling and Cedars Outdoors | Footer currently shows them unlinked | `siteSettings.brandFamily` |
 | 15 | **Final logo** approval | Header uses the logo received directly | brand assets |
 | 16 | Keep the 150 MB master `horse-lebflag.MOV` somewhere durable | Only source for re-encoding the hero | owner's media drive |
-| 17 | Confirm that riders recognisable in the hero and loop footage are happy to appear (assumption; written confirmation was an open checklist item) | Consent and goodwill; low effort to confirm | none (confirmation only) |
+| 17 | Optional courtesy, not a blocker: a quick word with riders who are clearly recognisable in the hero footage | Goodwill only | none |
 
 Never invent any of these. Where an answer is missing at launch, the site keeps its "coming
 soon" states.
@@ -646,7 +644,6 @@ VERCEL
 - Latest preview URL of redesign/v2: ______________________
 - Env vars set for Production and Preview (yes/no): ______
 - Dormant KiTS Vercel project deleted (yes/no): ______
-- Consent-banner PR merged into redesign/v2 (yes/no, PR number): ______
 
 IDS (paste exactly)
 - PUBLIC_GA4_ID: G-__________
@@ -680,7 +677,7 @@ OWNER CONTENT ANSWERS
 - "Meals & transportation" only on half and full day (yes/no): ______
 - Brand family complete (yes/no); Cedars Cycling URL / handle: ______; Cedars Outdoors URL / handle: ______
 - Final logo approved (yes/no): ______
-- Riders in the footage OK with appearing on the site (yes/no): ______
+- Courtesy check with recognisable riders done (optional, yes/no): ______
 
 GO-LIVE (fill after the day)
 - Merge commit on main: ______________
@@ -717,11 +714,10 @@ PRELAUNCH_CHECKLIST.md, and open the PRs.
    HostGator portal.
 4. **Where the `info@` forwarding lives.** DNS shows Titan Email `MX` records while the
    checklist describes a cPanel forwarder. Not reconciled.
-5. **GA4 Realtime behaviour under denied consent.** Google's page says cookieless pings are
-   sent; whether they appear in Realtime was not stated. Test after Accept.
-6. **Who owns the Google Business Profile**, and whether CTR already has a Meta business
+5. **Who owns the Google Business Profile**, and whether CTR already has a Meta business
    portfolio or a Google account suitable to own GA4. Unknown.
-7. **Privacy page.** No privacy page exists on `redesign/v2` at the time of writing; the consent
-   work running in parallel may add one. Confirm the final route before the owner reviews it.
-8. **The Vercel apex `A` IP address** is deliberately not written here: use the value Vercel
+6. **Privacy page review.** The page is built and drafted (EN master; AR and FR are drafts per
+   `src/i18n/REVIEW_NOTES.md`), but it has not been reviewed by the owner or a lawyer, and the
+   registered legal name is still missing.
+7. **The Vercel apex `A` IP address** is deliberately not written here: use the value Vercel
    shows for the project on the day.
