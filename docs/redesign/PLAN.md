@@ -25,7 +25,7 @@ into `main`. Claude pushes, opens PRs and (since 2026-12-09) merges them itself 
 | 6 | QA fixes: per-page metadata, OG, 404, i18n chrome, a11y | Merged 2026-12-09 | PR #26 |
 | 7 | Owner sign-off pack (go-live runbook = `docs/SETUP_WALKTHROUGH.md` § 10) | Merged 2026-12-09; awaiting owner reply | PR #27, `docs/OWNER_SIGNOFF.md` |
 | 8 | Performance and hardening: hero LCP, lighter phone clip, Arabic font trim, CSP, gzip test server | Merged 2026-12-09 | PR #29 |
-| 9 | Smoother scrolling (no per-frame compositor work over footage) + fill image placeholders from footage | Merged 2026-12-10 | PR #35, #36 |
+| 9 | Smoother scrolling (no per-frame compositor work over footage) + fill image placeholders from footage | Merged 2026-12-10 | PR #35, #36, #37 |
 
 ## Phase 4 — footage and photos
 
@@ -83,6 +83,23 @@ doable from here: real-device pass and Google's Rich Results Test on the product
   still from CTR's footage (`scripts/encode-card-stills.sh`); the gallery's "coming soon" tile is a
   muted footage loop. Horses stay placeholders by decision (KiTS, 2026-12-10). The stills are not
   claims about where each trail goes — the owner should replace them with per-trail photos.
+
+## Where we stopped (2026-12-10)
+
+Redesign preview is complete and green (check 0 errors, 153 e2e passed / 4 skipped; mobile
+Lighthouse on the preview: home 99–100, trails 100). Nothing is in progress. Open items:
+
+- **Owner:** reply to the sign-off pack (`docs/OWNER_SIGNOFF.md` items 4.1–4.20 to approve,
+  5.1–5.11 to send — 5.11 is new: OK the representative trail-card stills or send a photo per trail).
+- **KiTS:**
+  - real-device pass (iPhone Safari incl. low-power mode, mid-range Android on mobile data);
+  - keep `horse-hero-v2/horse-lebflag.MOV` (150 MB, git-ignored) somewhere durable;
+  - delete the stale remote branch `redesign/p4-footage`;
+  - decide whether the three text-only cards get photos too ("Lebanon By Saddle" on /trails/,
+    "The 8-Day Trek" on /treks/, the About body) — left as styled text cards on purpose.
+- **Launch:** follow `PRELAUNCH_CHECKLIST.md` § Hosting and `docs/SETUP_WALKTHROUGH.md` § 10 (client-owned
+  Vercel, env keys, apex `A` + `www` `CNAME` only at HostGator, merge `redesign/v2` into `main`), then
+  the post-launch checks (consent banner with real IDs, Rich Results Test, Lighthouse with real photos).
 
 ## Still owed by the owner
 
