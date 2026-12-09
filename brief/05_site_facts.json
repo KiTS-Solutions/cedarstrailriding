@@ -29,11 +29,11 @@
     "wa_link": "https://wa.me/96170211041",
     "email": "info@cedarstrailriding.com",
     "address": "Samqaniyeh, Beiteddine, Shouf District, Lebanon",
-    "plus_code": "MHPXVG5V+FV (canonical)",
-    "plus_code_area_short": "MHPR+H3 Samqaniyeh (Google listing short code)",
-    "coordinates": { "lat": 33.6864028, "lng": 35.5902012 },
-    "coordinates_source": "Google Maps place URL",
-    "maps_url": "https://maps.app.goo.gl/8TBFZgxcnUNDyY746",
+    "plus_code": "8G5QMHQQ+FQ9",
+    "plus_code_area_short": "MHQQ+FQ9 Samqaniyeh (Google listing label)",
+    "coordinates": { "lat": 33.6886625, "lng": 35.5894906 },
+    "coordinates_source": "Centre of plus code MHQQ+FQ9, the Google place (id 0x151f21f5a6ae1b67:0x12de4a7be3da420f) the owner confirmed as the guest meeting point on 2026-12-04. Replaces 33.6864028, 35.5902012 (cell MHPR+H3, ~250 m south).",
+    "maps_url": "https://maps.app.goo.gl/s4afnMpM9hAcvGaR7",
     "google_place": "Cedars Trail Riding - Horse Riding Trek (Samqaniyeh)",
     "google_rating": 4.9,
     "hours": "Year-round, daily operation; seasonal trails & weather-dependent rescheduling",
@@ -60,51 +60,125 @@
     }
   },
   "offerings": {
+    "trail_rides_note": "Owner's price list (WhatsApp, 2026-12-04) is authoritative. Per the owner: his list is correct; trails he renamed replace the old ones (Pine Trail -> Wild Pines, Beit Eddine Trail -> Beiteddine Palace, Custom Trails -> Private Tours); old trails with no counterpart (Marj Bisri, Barouk Cedars) stay. group: shouf | historical | multiday | special | private. duration_minutes/price_usd are null when unknown or on request; prices are USD per person.",
     "trail_rides": [
       {
-        "name": "Marj Bisri Trail",
-        "duration": "1 to 3 days",
+        "name": "Mini Trail",
+        "group": "shouf",
+        "duration": null,
+        "duration_minutes": 40,
+        "price_usd": 30,
         "difficulty": null,
-        "features": "riverside camping and activities"
+        "features": null
       },
       {
-        "name": "Barouk Cedars Trail",
+        "name": "Wild Pines",
+        "group": "shouf",
         "duration": null,
-        "difficulty": null,
-        "features": "longest canter trail to the Barouk Cedars Reserve"
-      },
-      {
-        "name": "Pine Trail",
-        "duration": null,
+        "duration_minutes": 60,
+        "price_usd": 40,
         "difficulty": "Beginner-Friendly",
         "features": null
       },
       {
-        "name": "Beit Eddine Trail",
+        "name": "Pines-Wild Pines",
+        "group": "shouf",
         "duration": null,
-        "difficulty": "Beginner-Friendly",
-        "features": null
-      },
-      {
-        "name": "Panoramic Trail",
-        "duration": null,
-        "difficulty": "Scenic Ride",
+        "duration_minutes": 90,
+        "price_usd": 55,
+        "difficulty": null,
         "features": null
       },
       {
         "name": "Rocky Trail",
+        "group": "shouf",
         "duration": null,
+        "duration_minutes": 90,
+        "price_usd": 55,
         "difficulty": "Adventure/Challenging",
         "features": null
       },
       {
-        "name": "Custom Trails",
-        "duration": "flexible (full day or multi-day)",
-        "difficulty": "Adventure/Challenging",
-        "features": "create your own trek"
+        "name": "Green Fields",
+        "group": "shouf",
+        "duration": null,
+        "duration_minutes": 120,
+        "price_usd": 70,
+        "difficulty": null,
+        "features": null
+      },
+      {
+        "name": "Panoramic Trail",
+        "group": "shouf",
+        "duration": null,
+        "duration_minutes": 150,
+        "price_usd": 85,
+        "difficulty": "Scenic Ride",
+        "features": null
+      },
+      {
+        "name": "Mir Amin Palace",
+        "group": "historical",
+        "duration": null,
+        "duration_minutes": 90,
+        "price_usd": 55,
+        "difficulty": null,
+        "features": null
+      },
+      {
+        "name": "Beiteddine Palace",
+        "group": "historical",
+        "duration": null,
+        "duration_minutes": 120,
+        "price_usd": 70,
+        "difficulty": "Beginner-Friendly",
+        "features": null
+      },
+      {
+        "name": "Barouk Cedars Trail",
+        "group": "special",
+        "duration": null,
+        "duration_minutes": null,
+        "price_usd": null,
+        "difficulty": null,
+        "features": "longest canter trail to the Barouk Cedars Reserve"
+      },
+      {
+        "name": "Marj Bisri Trail",
+        "group": "multiday",
+        "duration": "1 to 3 days",
+        "duration_minutes": null,
+        "price_usd": null,
+        "difficulty": null,
+        "features": "riverside camping and activities"
+      },
+      {
+        "name": "North to South",
+        "group": "multiday",
+        "duration": null,
+        "duration_minutes": null,
+        "price_usd": null,
+        "difficulty": null,
+        "features": "Akkar to Tyre"
+      },
+      {
+        "name": "Private Tours",
+        "group": "private",
+        "duration": null,
+        "duration_minutes": null,
+        "price_usd": null,
+        "difficulty": null,
+        "features": "upon request"
       }
     ],
-    "duration_spectrum": "1 hour to 8 days",
+    "daily_program_area": ["Samqaniyeh", "Maasser Beiteddine", "Beiteddine", "Kfarnabrakh", "Ain w Zein"],
+    "lebanon_by_saddle": {
+      "regions": ["Akkar", "North", "Bekaa", "Mount Lebanon", "South"],
+      "schedule": "yearly schedule",
+      "schedule_url": null
+    },
+    "multi_day_treks": "2 to 8 days",
+    "duration_spectrum": "40 minutes to 8 days",
     "special_experiences": [
       { "name": "Hiking with horses", "audience": "large groups or schools" },
       {
@@ -130,7 +204,39 @@
       "air-conditioned vehicle",
       "entrance fee"
     ],
-    "pricing": null
+    "pricing": {
+      "currency": "USD",
+      "basis": "per person",
+      "source": "Owner price lists (WhatsApp, 2026-12-04). Publishing the full list approved by the owner 2026-12-04.",
+      "daily_program": { "first_hour": 40, "per_extra_30_min": 15 },
+      "lebanon_by_saddle": { "first_hour": 50, "per_extra_hour": 35 },
+      "events": {
+        "per_person": [
+          { "id": "30min", "minutes": 30, "price": 30 },
+          { "id": "60min", "minutes": 60, "price": 50 },
+          { "id": "90min", "minutes": 90, "price": 70 },
+          { "id": "120min", "minutes": 120, "price": 85 },
+          { "id": "half-day", "minutes": null, "price": 140 },
+          { "id": "full-day", "minutes": null, "price": 225 }
+        ],
+        "includes_meals_and_transport": ["half-day", "full-day"],
+        "includes_note": "Owner wrote '(Including meals & Transportation)' under the half/full day lines; read as applying to those two only (assumption, confirm).",
+        "camping": "available for extra fees"
+      },
+      "on_request": ["Multi-day treks", "Private Tours", "North to South", "Marj Bisri Trail", "Barouk Cedars Trail"]
+    },
+    "rider_policies": {
+      "source": "Owner's rider rules (WhatsApp, 2026-12-04)",
+      "max_rider_weight_kg": 100,
+      "helmets": "required at all times",
+      "arrive_early_minutes": 15,
+      "waiver": "all riders sign before riding",
+      "animal_welfare": "rides stop if a horse is pushed too far",
+      "deposit": "short tours are confirmed with a deposit",
+      "deposit_terms_raw": "non-refundable within 72h, 3 months credit",
+      "deposit_terms_status": "ambiguous; awaiting owner confirmation. Do not publish the 72h / credit terms yet.",
+      "minimum_age": null
+    }
   },
   "audiences": [
     "tourists",
@@ -213,7 +319,7 @@
     "booking": "booking request form + WhatsApp + click-to-call",
     "booking_form_backend": "Web3Forms → info@cedarstrailriding.com (access key to be created by client/agency)",
     "analytics": ["GA4", "Meta Pixel"],
-    "pricing": "do NOT publish prices; use 'Contact us for pricing' CTAs and WhatsApp inquire",
+    "pricing": "publish the owner's full price list (USD, per person) — decided 2026-12-04 (owner chose the full list), replacing the earlier 'do NOT publish prices' decision. Items without a price stay 'price on request'.",
     "operating_hours": "year-round, daily (per client; seasons still shape trails)",
     "transport": "Beirut pickup available on request (not a standard listed service)",
     "brand_story": "pending from client (founder, year, horse + team names)",
@@ -267,7 +373,7 @@
       "required": true,
       "description": "District-accurate Lebanon map (Mount Lebanon tinted, pin at base coords), label 'We operate all over Lebanon.' Sourced from the client's current live site (cedarstrailriding.com footer), which already renders this exact map on a matching dark-olive background.",
       "asset": "public/images/brand/lebanon-map.webp",
-      "coords": { "lat": 33.6864028, "lng": 35.5902012 }
+      "coords": { "lat": 33.6886625, "lng": 35.5894906 }
     },
     "brand_family_footer": {
       "required": true,

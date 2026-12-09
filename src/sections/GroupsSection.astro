@@ -3,6 +3,7 @@ import { useTranslations, path, type Locale } from "../i18n";
 import ExperienceCard from "../components/ExperienceCard.astro";
 import PageBand from "../components/PageBand.astro";
 import { v2Clips } from "../data/heroMedia";
+import { formatDuration, pricing, usd } from "../data/trails";
 
 interface Props {
   locale: Locale;
@@ -10,6 +11,14 @@ interface Props {
 
 const { locale } = Astro.props;
 const t = useTranslations(locale);
+
+const { events } = pricing;
+const eventRows = events.per_person.map((row) => ({
+  id: row.id,
+  label: row.minutes !== null ? formatDuration(row.minutes, t) : t(`groups.events.${row.id}`),
+  price: usd(row.price),
+  includes: events.includes_meals_and_transport.includes(row.id),
+}));
 ---
 
 <PageBand
@@ -26,6 +35,35 @@ const t = useTranslations(locale);
     <ExperienceCard index={1} name={t("groups.hiking")} audience={t("groups.hikingNote")} />
     <ExperienceCard index={2} name={t("groups.business")} audience={t("groups.businessNote")} />
     <ExperienceCard index={3} name={t("groups.custom")} />
+  </div>
+
+  <div class="card mx-auto mt-12 max-w-2xl p-6 sm:p-8" data-event-prices>
+    <h2 class="font-display text-2xl font-semibold text-cedar-deep">{t("groups.events.heading")}</h2>
+    <span class="gold-rule mt-4"></span>
+    <table class="mt-6 w-full text-start text-sm">
+      <caption class="sr-only">{t("groups.events.heading")}</caption>
+      <thead>
+        <tr class="border-b border-gold/40 text-ink/70">
+          <th scope="col" class="py-2 text-start font-medium">{t("groups.events.duration")}</th>
+          <th scope="col" class="py-2 text-end font-medium">{t("price.perPersonHeading")}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          eventRows.map((row) => (
+            <tr class="border-b border-gold/20 last:border-0" data-event-row={row.id}>
+              <th scope="row" dir="auto" class="py-3 text-start font-semibold text-cedar-deep">
+                {row.label}
+                {row.includes && <span class="block text-xs font-normal text-ink/70">{t("groups.events.includes")}</span>}
+              </th>
+              <td class="py-3 text-end font-display text-lg font-semibold text-cedar-deep"><bdi dir="ltr">{row.price}</bdi></td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+    <p dir="auto" class="mt-4 text-sm text-ink/70">{t("groups.events.camping")}</p>
+    <p dir="auto" class="mt-1 text-sm text-ink/70" data-price-note>{t("price.note")}</p>
   </div>
 
   <div class="mt-10 text-center">

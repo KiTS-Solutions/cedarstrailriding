@@ -28,7 +28,8 @@ BUILD REQUIREMENTS
   - Palette: deep olive/cedar green #0E3B2E, warm cream/sand #F5EFE2, gold accent #C9A227.
   - Typography: serif display headings + clean sans body. RTL-safe. Reduced-motion aware.
   - Feel: premium eco-tourism, Lebanese mountains, calm adventure.
-- Booking: NO PRICING shown anywhere. Contact page only, with
+- Booking: ~~NO PRICING shown anywhere~~ (superseded 2026-12-04 on the redesign: the owner's full
+  price list is published, see 18_client_answers_2026-12-04.md). Contact page only, with
   (a) WhatsApp deep link wa.me/96170211041 (prefilled text),
   (b) tel: links +961 70 211 041 / +961 76 004 686,
   (c) request form per brief/11_booking_form_spec.md (Web3Forms backend → info@cedarstrailriding.com;

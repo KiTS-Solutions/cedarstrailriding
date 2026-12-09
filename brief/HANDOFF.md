@@ -24,7 +24,7 @@ FAQ · Contact/Book.
 | Languages | EN `/` · AR RTL `/ar/` · FR `/fr/` (AR/FR = client-review drafts) |
 | Booking | **Web3Forms** form → `info@cedarstrailriding.com` + **WhatsApp** `wa.me/96170211041` + click-to-call |
 | Phones | +961 70 211 041 · +961 76 004 686 (both WhatsApp, both shown) |
-| Pricing | **No prices published** — "contact us for pricing" CTAs |
+| Pricing | ~~No prices published~~ → **revised 2026-12-04:** owner's full price list, USD per person (redesign only; see `18_client_answers_2026-12-04.md`) |
 | Hours | Year-round, daily · trails seasonal · Beirut pickup on request |
 | Analytics | GA4 + Meta Pixel (env-var driven) |
 | Logo | Temporary: old-site PNG + local fallback wordmark; real logo swaps in later |
@@ -72,7 +72,7 @@ maximum fidelity.)*
 Runnable Astro project · README + deploy notes · `vercel.json` · `sitemap.xml` · `robots.txt` ·
 `.env.example` (Web3Forms key · GA4 id · Meta Pixel id) · pre-launch SEO/QA checklist.
 
-**Non-negotiables:** no prices anywhere · no invented names/dates · Tennessee "Cedars of Lebanon"
+**Non-negotiables:** prices only from the owner's list (2026-12-04) · no invented names/dates · Tennessee "Cedars of Lebanon"
 never referenced · all copy via locale files (EN fallback) · WCAG AA · RTL-ready.
 
 ---

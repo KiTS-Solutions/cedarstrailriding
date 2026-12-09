@@ -57,9 +57,11 @@ test.describe("Home page", () => {
     await expect(page.locator("body")).not.toContainText(/tennessee/i);
   });
 
-  test("never shows a price anywhere on the page", async ({ page }) => {
+  test("home trail cards carry per-person prices", async ({ page }) => {
     await page.goto("/");
-    await expect(page.locator("body")).not.toContainText(/\$\d/);
+    const cards = page.locator("#trails [data-trail-card]");
+    await expect(cards.first()).toContainText(/\$\d+/);
+    await expect(cards.first()).toContainText("per person");
   });
 });
 
@@ -234,9 +236,102 @@ test.describe("Booking form", () => {
     await expect(form.locator('button[type="submit"]')).toBeVisible();
   });
 
-  test("shows no price anywhere near booking", async ({ page }) => {
+  test("the trail picker lists every trail plus Lebanon By Saddle", async ({ page }) => {
     await page.goto("/contact/");
-    await expect(page.locator("body")).not.toContainText(/\$\d/);
+    const options = page.locator('select[name="trail"] option');
+    // "—" placeholder + 12 trails + Lebanon By Saddle
+    await expect(options).toHaveCount(14);
+    await expect(options.filter({ hasText: "Mini Trail" })).toHaveCount(1);
+    await expect(options.filter({ hasText: "Lebanon By Saddle" })).toHaveCount(1);
+  });
+});
+
+test.describe("Prices (owner's list, USD per person)", () => {
+  test("trail cards show the owner's prices and durations", async ({ page }) => {
+    await page.goto("/trails/");
+    const card = (name: string) => page.locator("[data-trail-card]").filter({ has: page.getByRole("heading", { name, exact: true }) });
+    await expect(card("Mini Trail")).toContainText("$30");
+    await expect(card("Mini Trail")).toContainText("40 min");
+    await expect(card("Wild Pines")).toContainText("$40");
+    await expect(card("Wild Pines")).toContainText("1 h");
+    await expect(card("Panoramic Trail")).toContainText("$85");
+    await expect(card("Panoramic Trail")).toContainText("2 h 30 min");
+    await expect(card("Beiteddine Palace")).toContainText("$70");
+    await expect(card("Barouk Cedars Trail")).toContainText("Price on request");
+    await expect(card("Mini Trail")).toContainText("per person");
+    await expect(page.locator("[data-price-rule]").first()).toContainText("First hour $40 · $15 per extra 30 minutes");
+    await expect(page.locator('[data-trail-group="national"]')).toContainText("First hour $50 · $35 per extra hour");
+  });
+
+  test("the treks page shows only multi-day offerings, not short rides", async ({ page }) => {
+    await page.goto("/treks/");
+    const main = page.locator("main");
+    await expect(main.locator("[data-trail-card]").filter({ hasText: "Marj Bisri Trail" })).toHaveCount(1);
+    await expect(main).not.toContainText("Mini Trail");
+    await expect(main).not.toContainText("Wild Pines");
+  });
+
+  test("the groups page lists the per-person event prices", async ({ page }) => {
+    await page.goto("/groups/");
+    const rows = page.locator("[data-event-row]");
+    await expect(rows).toHaveCount(6);
+    await expect(page.locator('[data-event-row="30min"]')).toContainText("$30");
+    await expect(page.locator('[data-event-row="full-day"]')).toContainText("$225");
+    await expect(page.locator('[data-event-row="full-day"]')).toContainText("meals & transportation");
+    await expect(page.locator('[data-event-row="30min"]')).not.toContainText("meals");
+  });
+
+  test("Arabic prices keep Latin digits and read LTR", async ({ page }) => {
+    await page.goto("/ar/trails/");
+    const price = page.locator("[data-trail-card]").first().locator("[data-trail-price] bdi");
+    await expect(price).toHaveText("$30");
+    await expect(price).toHaveAttribute("dir", "ltr");
+    await expect(page.locator("[data-trail-card]").first()).toContainText("للشخص");
+    await expect(page.locator("[data-trail-card]").first()).toContainText("40 دقيقة");
+  });
+
+  test("Arabic sentences render the $ on the left of the digits", async ({ page }) => {
+    for (const [route, selector] of [
+      ["/ar/trails/", "[data-price-rule]"],
+      ["/ar/faq/", "main details:nth-of-type(8)"],
+    ] as const) {
+      await page.goto(route);
+      const wrong = await page.locator(selector).first().evaluate((el) => {
+        const bad: string[] = [];
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        const range = document.createRange();
+        const left = (node: Text, i: number) => {
+          range.setStart(node, i);
+          range.setEnd(node, i + 1);
+          return range.getBoundingClientRect().left;
+        };
+        for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+          const text = node.textContent ?? "";
+          for (let i = text.indexOf("$"); i !== -1; i = text.indexOf("$", i + 1)) {
+            let d = i + 1;
+            while (d < text.length && !/\d/.test(text[d])) d++;
+            if (d < text.length && left(node, i) > left(node, d)) bad.push(text.slice(i, d + 3));
+          }
+        }
+        return bad;
+      });
+      expect(wrong, route).toEqual([]);
+    }
+  });
+
+  test("the FAQ carries the rider rules with real numbers, no unfilled tokens", async ({ page }) => {
+    for (const route of ["/faq/", "/ar/faq/", "/fr/faq/", "/trails/", "/ar/trails/", "/fr/groups/"]) {
+      await page.goto(route);
+      const text = await page.locator("main").innerText();
+      expect(text, route).not.toMatch(/\{[a-zA-Z0-9]+\}/);
+    }
+    await page.goto("/faq/");
+    const main = page.locator("main");
+    await expect(main.locator("details")).toHaveCount(14);
+    await expect(main).toContainText("up to 100 kg");
+    await expect(main).toContainText("15 minutes before your ride");
+    await expect(main).toContainText("Shouf trails start at $30 per person");
+    await expect(main).not.toContainText("refund");
   });
 });
 
@@ -1177,10 +1272,10 @@ test.describe("Page bands and cards", () => {
   test("trail cards: one per trail, each with a prefilled WhatsApp ask link", async ({ page }) => {
     await page.goto("/trails/");
     const cards = page.locator("[data-trail-card]");
-    await expect(cards).toHaveCount(7);
-    const href = await cards.filter({ hasText: "Pine Trail" }).getByRole("link", { name: "Ask about this trail" }).getAttribute("href");
+    await expect(cards).toHaveCount(12);
+    const href = await cards.filter({ hasText: "Wild Pines" }).first().getByRole("link", { name: "Ask about this trail" }).getAttribute("href");
     expect(href).toMatch(/^https:\/\/wa\.me\/96170211041\?text=/);
-    expect(decodeURIComponent(href!.split("text=")[1])).toContain("Pine Trail");
+    expect(decodeURIComponent(href!.split("text=")[1])).toContain("Wild Pines");
   });
 
   test("no client- or developer-facing copy leaks onto pages", async ({ page }) => {

@@ -77,6 +77,7 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
     <select name="trail" class="field">
       <option value="">—</option>
       {trails.map((trail) => <option value={trail.name}>{trail.name}</option>)}
+      <option value="Lebanon By Saddle">{t("trails.saddle.heading")}</option>
     </select>
   </label>
 

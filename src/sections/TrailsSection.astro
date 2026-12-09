@@ -1,8 +1,9 @@
 ---
 import { useTranslations, path, type Locale } from "../i18n";
-import { trails } from "../data/trails";
+import { trailsIn, withPrices } from "../data/trails";
 import TrailCard from "../components/TrailCard.astro";
 import PageBand from "../components/PageBand.astro";
+import WhatsAppButton from "../components/WhatsAppButton.astro";
 import { v2Clips } from "../data/heroMedia";
 
 interface Props {
@@ -11,6 +12,13 @@ interface Props {
 
 const { locale } = Astro.props;
 const t = useTranslations(locale);
+const tp = withPrices(t, locale);
+
+const groups = [
+  { id: "shouf", heading: t("trails.shouf.heading"), lead: t("trails.shouf.area"), trails: trailsIn("shouf") },
+  { id: "historical", heading: t("trails.historical.heading"), lead: t("trails.historical.lead"), trails: trailsIn("historical") },
+];
+const more = trailsIn("special", "multiday", "private");
 ---
 
 <PageBand
@@ -22,13 +30,46 @@ const t = useTranslations(locale);
   transitionName="pathway-trails"
 />
 
-<section class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
-  <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-    {trails.map((trail) => <TrailCard trail={trail} locale={locale} headingLevel={2} />)}
-  </div>
+<section class="mx-auto max-w-6xl space-y-16 px-4 py-12 sm:px-6 sm:py-16">
+  {
+    groups.map((group) => (
+      <section aria-labelledby={`trails-${group.id}`} data-trail-group={group.id}>
+        <h2 id={`trails-${group.id}`} class="font-display text-3xl font-semibold text-cedar-deep">{group.heading}</h2>
+        <span class="gold-rule mt-4"></span>
+        <p dir="auto" class="mt-4 text-ink/80">{group.lead}</p>
+        <p dir="auto" class="mt-1 text-sm font-semibold text-cedar-soft" data-price-rule>{tp("trails.shouf.rule")}</p>
+        <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {group.trails.map((trail) => <TrailCard trail={trail} locale={locale} />)}
+        </div>
+      </section>
+    ))
+  }
 
-  <div class="mt-10 text-center">
-    <p dir="auto" class="text-sm text-ink/70">{t("trails.customNote")}</p>
+  <article
+    class="card topo-bg grid gap-6 overflow-hidden p-8 text-cedar-deep sm:p-10 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
+    aria-labelledby="trails-saddle"
+    data-trail-group="national"
+  >
+    <div>
+      <h2 id="trails-saddle" class="font-display text-h2 font-semibold">{t("trails.saddle.heading")}</h2>
+      <span class="gold-rule mt-5"></span>
+      <p dir="auto" class="mt-5 max-w-xl text-ink/80">{t("trails.saddle.body")}</p>
+      <p dir="auto" class="mt-3 font-semibold text-cedar-soft" data-price-rule>{tp("trails.saddle.rule")}</p>
+    </div>
+    <WhatsAppButton label={t("cta.whatsapp")} message={t("trail.askMessage").replace("{trail}", t("trails.saddle.heading"))} />
+  </article>
+
+  <section aria-labelledby="trails-more" data-trail-group="more">
+    <h2 id="trails-more" class="font-display text-3xl font-semibold text-cedar-deep">{t("trails.more.heading")}</h2>
+    <span class="gold-rule mt-4"></span>
+    <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      {more.map((trail) => <TrailCard trail={trail} locale={locale} />)}
+    </div>
+  </section>
+
+  <div class="text-center">
+    <p dir="auto" class="text-sm text-ink/70" data-price-note>{t("price.note")}</p>
+    <p dir="auto" class="mt-2 text-sm text-ink/70">{t("trails.customNote")}</p>
     <a href={path("/contact/", locale)} class="btn-primary mt-4 inline-flex">{t("cta.plan")}</a>
   </div>
 </section>

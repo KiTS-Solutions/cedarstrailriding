@@ -1,6 +1,6 @@
 ---
 import { useTranslations, path, type Locale } from "../i18n";
-import { trails } from "../data/trails";
+import { trailsIn } from "../data/trails";
 import TrailCard from "../components/TrailCard.astro";
 import PageBand from "../components/PageBand.astro";
 import WhatsAppButton from "../components/WhatsAppButton.astro";
@@ -12,7 +12,9 @@ interface Props {
 
 const { locale } = Astro.props;
 const t = useTranslations(locale);
-const multiDayTrails = trails.filter((trail) => trail.duration);
+// Only real multi-day offerings (plus private tours, which can run over several days). Short
+// trails now carry durations too, so filtering on `duration` would pull 40-minute rides in here.
+const multiDayTrails = trailsIn("multiday", "private");
 ---
 
 <PageBand
@@ -41,6 +43,7 @@ const multiDayTrails = trails.filter((trail) => trail.duration);
   <div class="mt-8 rounded-2xl border border-gold/40 bg-warm-white p-6 text-sm text-ink/80">
     <p class="font-semibold text-cedar-deep">{t("treks.inclusions")}</p>
     <p class="mt-2">{t("treks.inclusionsPending")}</p>
+    <p class="mt-2" data-price-note>{t("treks.priceNote")}</p>
   </div>
 
   <div class="mt-8 text-center">

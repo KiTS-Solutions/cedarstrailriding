@@ -1,6 +1,6 @@
 ---
 import { useTranslations, type Locale } from "../i18n";
-import { faqItems } from "../data/faq";
+import { localizedFaqItems } from "../data/faq";
 import FaqAccordion from "../components/FaqAccordion.astro";
 import PageBand from "../components/PageBand.astro";
 import { v2Clips } from "../data/heroMedia";
@@ -12,13 +12,7 @@ interface Props {
 const { locale } = Astro.props;
 const t = useTranslations(locale);
 
-const items = faqItems.map((_, index) => {
-  const n = index + 1;
-  return {
-    question: t(`faq.${n}.q`),
-    answer: t(`faq.${n}.a`),
-  };
-});
+const items = localizedFaqItems(t, locale);
 ---
 
 <PageBand

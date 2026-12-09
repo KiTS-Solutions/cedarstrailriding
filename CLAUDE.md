@@ -55,13 +55,20 @@ backend, deployed to Vercel. Full context: `brief/README.md` and `brief/HANDOFF.
   components. Missing AR/FR strings fall back to EN automatically (`src/i18n/index.ts`).
 - **Booking:** `src/components/BookingForm.astro` — Web3Forms (`PUBLIC_WEB3FORMS_ACCESS_KEY`) +
   honeypot + optional Cloudflare Turnstile (`PUBLIC_TURNSTILE_SITE_KEY`, renders only when set)
-  + WhatsApp deep link (`wa.me/96170211041`) + `tel:` click-to-call. **No prices anywhere** —
-  always "contact us for pricing" CTAs.
+  + WhatsApp deep link (`wa.me/96170211041`) + `tel:` click-to-call.
+- **Prices (changed 2026-12-04, redesign only):** the owner's full price list is published, in
+  USD and per person. This replaces the old "no prices anywhere" rule; `main`/v1 still has no
+  prices. Prices live only in `brief/05_site_facts.json` (`offerings.trail_rides[].price_usd`,
+  `offerings.pricing`, `offerings.rider_policies`) and reach copy through `src/data/trails.ts`
+  (`usd()`, `formatDuration()`, and `{token}` filling via `withPrices()`). Never type a price into a
+  locale string or component. Anything without a price renders "Price on request". Source:
+  `brief/18_client_answers_2026-12-04.md`. The trail catalogue is grouped by `group`
+  (shouf / historical / special / multiday / private); the treks page shows only multiday + private.
 - **Analytics:** GA4 + Meta Pixel wired in `src/layouts/BaseLayout.astro`, both env-var driven
   (`PUBLIC_GA4_ID`, `PUBLIC_META_PIXEL_ID`); render tags only when the ID is set.
 - **Contact facts** (render exactly, don't paraphrase): phones `+961 70 211 041` /
   `+961 76 004 686` (both WhatsApp-enabled), email `info@cedarstrailriding.com`, location "Samqaniyeh,
-  Beiteddine | Shouf District — We operate all over Lebanon," coords `33.6864028, 35.5902012`.
+  Beiteddine | Shouf District — We operate all over Lebanon," coords `33.6886625, 35.5894906` (owner-confirmed meeting point, MHQQ+FQ9, 2026-12-04; was `33.6864028, 35.5902012`).
 - **Header** (`src/components/Header.astro` + `src/scripts/header-scroll.ts`): logo is the
   mark + wordmark split from the original (`siteSettings.logoMarkSrc` / `logoWordmarkSrc`, CSS
   masks tinted by `currentColor`; `dir="ltr"` so the Latin lockup never mirrors). `TopBar.astro`
@@ -110,7 +117,7 @@ backend, deployed to Vercel. Full context: `brief/README.md` and `brief/HANDOFF.
 
 ## Non-negotiables
 
-- Never invent prices, team member names, horse names, or founding dates — render "coming soon" /
+- Never invent prices (only the owner's list in `05_site_facts.json`), team member names, horse names, or founding dates — render "coming soon" /
   placeholder states instead (see `src/data/horses.ts`, `about.storyPending` key).
 - Never reference or use imagery from the Tennessee "Cedars of Lebanon" state park/stables.
 - Don't hardcode English strings inside components — route everything through
@@ -140,7 +147,7 @@ otherwise keep holding port 4321.
 
 ## Testing conventions
 
-`tests/smoke.spec.ts` covers: home renders, primary nav resolves, no Tennessee/pricing text
-leaks onto the page, `/ar/` is RTL with Arabic nav, `/fr/` renders French nav, the language
+`tests/smoke.spec.ts` covers: home renders, primary nav resolves, no Tennessee text leaks onto
+the page, the owner's prices/durations render correctly per locale, `/ar/` is RTL with Arabic nav, `/fr/` renders French nav, the language
 switcher preserves the current route across locales, and the booking form has its required
 fields + honeypot. Extend this file rather than starting a second suite for new smoke checks.
