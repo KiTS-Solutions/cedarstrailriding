@@ -2362,6 +2362,13 @@ test.describe("Horses, testimonials, FAQ, contact and trail thread", () => {
         }),
       )
       .toBeGreaterThan(0.97);
+    // 4.9 / 5 = 0.98: a window, not a floor, so a wrong rating or a scaled fill both fail.
+    const ratio = await row.evaluate((el) => {
+      const fill = el.querySelector("[data-star-fill]") as HTMLElement;
+      return fill.getBoundingClientRect().width / el.getBoundingClientRect().width;
+    });
+    expect(ratio).toBeGreaterThanOrEqual(0.97);
+    expect(ratio).toBeLessThanOrEqual(0.99);
     // The source line shares a row with the stars.
     const sameLine = await row.evaluate((el) => {
       const p = el.parentElement!;
@@ -2369,6 +2376,59 @@ test.describe("Horses, testimonials, FAQ, contact and trail thread", () => {
     });
     expect(sameLine).toBe(true);
   });
+
+  for (const vp of [
+    { width: 1440, height: 900, name: "1440" },
+    { width: 375, height: 812, name: "375" },
+  ]) {
+    for (const [locale, path] of [
+      ["EN", "/"],
+      ["AR", "/ar/"],
+    ] as const) {
+      test(`star glyphs are never squashed when the row rests low on screen (${vp.name}, ${locale})`, async ({
+        browser,
+      }) => {
+        const context = await browser.newContext({ viewport: vp, reducedMotion: "no-preference" });
+        const page = await context.newPage();
+        await page.goto(path);
+        const row = page.locator("[data-star-row]");
+        // Rest the row with its top at 90% of the viewport height (re-aimed until deferred sections
+        // above it have settled their heights).
+        await expect
+          .poll(async () => {
+            await row.evaluate((el, vh) => {
+              const top = el.getBoundingClientRect().top + window.scrollY;
+              window.scrollTo({ top: top - vh * 0.9, behavior: "instant" });
+            }, vp.height);
+            return row.evaluate((el) => Math.round((el.getBoundingClientRect().top / window.innerHeight) * 100));
+          })
+          .toBe(90);
+        await page.waitForTimeout(250);
+        const m = await row.evaluate((el) => {
+          const rowRect = el.getBoundingClientRect();
+          const fill = el.querySelector("[data-star-fill]") as HTMLElement;
+          const box = fill.getBoundingClientRect();
+          const glyphs = [...fill.querySelectorAll("svg")].map((svg) => ({
+            rendered: svg.getBoundingClientRect().width,
+            natural: parseFloat(getComputedStyle(svg).width),
+          }));
+          const sweep = fill.querySelector("[data-star-sweep]") as HTMLElement;
+          const span = sweep.getBoundingClientRect();
+          // The visible part of the gold stars is the sweep span clipped to the fill box.
+          const visible = Math.max(0, Math.min(box.right, span.right) - Math.max(box.left, span.left));
+          return { glyphs, fraction: visible / rowRect.width, translate: getComputedStyle(sweep).translate };
+        });
+        expect(m.glyphs.length).toBe(5);
+        for (const g of m.glyphs) expect(g.rendered).toBeCloseTo(g.natural, 1);
+        expect(m.fraction).toBeGreaterThan(0);
+        expect(m.fraction).toBeLessThan(1);
+        // Finished by entry 100%: a row that is fully on screen has no partial fill.
+        expect(m.fraction).toBeGreaterThanOrEqual(0.97);
+        expect(["none", "0px", "0px 0px", "0%", "0% 0%"]).toContain(m.translate);
+        await context.close();
+      });
+    }
+  }
 
   test("the testimonial quote mark draws in", async ({ page }) => {
     await page.goto("/");

@@ -131,7 +131,7 @@ files as the client approves more translated copy.
     is now a muted footage loop.
 
 - **2026-12-10 (Phase 10): home stats row and ride steps (EN/AR/FR, redesign only).**
-  **New EN copy needs owner sign-off; all AR/FR are drafts.** Nothing renders these yet (Tasks 6 and 7).
+  **New EN copy needs owner sign-off; all AR/FR are drafts.**
   - Stats labels: `home.stats.google`, `home.stats.trails`, `home.stats.trekDays`,
     `home.stats.shortestRide`. The numbers are never in the strings; they come from
     `src/data/homeStats.ts` (Google rating, count of home trails, longest trek in days, shortest ride

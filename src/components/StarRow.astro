@@ -1,6 +1,9 @@
 ---
 // Five outline stars with a gold-filled copy clipped to rating/5 of the width. The fill grows in
-// from the inline start on view (depth.css: [data-star-fill]). Purely decorative (aria-hidden):
+// from the inline start on view (depth.css: [data-star-sweep]). The fill is a static clip box (never
+// scaled, so the glyphs are never squashed); only the gold stars inside it slide. `overflow-clip`, not
+// `overflow-hidden`: hidden would make the box a scroll container and freeze the view() timeline of the
+// sliding span. Purely decorative (aria-hidden):
 // the caller's text already states the rating. `rating` must come from data.
 interface Props {
   rating: number;
@@ -24,8 +27,8 @@ const slots = [0, 1, 2, 3, 4];
       ))
     }
   </span>
-  <span class="absolute inset-y-0 start-0 overflow-hidden" style={`width:${percent}%`} data-star-fill>
-    <span class="flex w-max">
+  <span class="absolute inset-y-0 start-0 overflow-clip" style={`width:${percent}%`} data-star-fill>
+    <span class="flex w-max" data-star-sweep>
       {
         slots.map(() => (
           <svg viewBox="0 0 24 24" class="size-4 shrink-0" fill="var(--color-gold)" stroke="var(--color-gold)" stroke-width="1.5" stroke-linejoin="round">
