@@ -13,6 +13,7 @@ import {
   type ActName,
 } from "./hero-math";
 import { createFx, type Fx, type FxStyle } from "./hero-fx";
+import { initTilt } from "./tilt";
 
 type AnalyticsWindow = Window & {
   gtag?: (...args: unknown[]) => void;
@@ -91,9 +92,22 @@ function syncHeroTop(root: HTMLElement): void {
   root.style.setProperty("--hero-top", `${Math.round(top)}px`);
 }
 
+// Panel layout only: the plate tilts toward a fine pointer (src/scripts/tilt.ts + depth.css). The
+// full-bleed arrangement (phones in portrait) never tilts, so bind when the panel is showing.
+function wireTilt(root: HTMLElement): void {
+  if (root.dataset.layout !== "panel") return;
+  const panelShown = matchMedia("(min-aspect-ratio: 4/5)");
+  const bind = (): void => {
+    if (panelShown.matches) initTilt(root);
+  };
+  bind();
+  panelShown.addEventListener("change", bind);
+}
+
 export function initScrollHero(root: HTMLElement): void {
   try {
     wireSkip(root);
+    wireTilt(root);
     syncHeroTop(root);
     window.addEventListener("resize", () => syncHeroTop(root));
 

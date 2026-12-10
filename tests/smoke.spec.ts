@@ -1276,6 +1276,87 @@ test.describe("Hero panel layout (v2 vertical footage)", () => {
     const box = await plateBox(page, "/");
     expect(box.width).toBeGreaterThanOrEqual(374);
   });
+
+  // Phase 10: pointer tilt on the portrait panel (the panel layout only; this whole describe is
+  // skipped while another hero variant is live).
+  test.describe("panel tilt", () => {
+    test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+
+    test("hero panel tilts toward the pointer", async ({ page }) => {
+      await page.goto("/");
+      const plate = page.locator(".ctr-hero__plate");
+      await expect(plate).toHaveAttribute("data-tilt", "plain");
+      const box = (await plate.boundingBox())!;
+      await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+      const before = await plate.evaluate((el) => getComputedStyle(el).transform);
+      await page.mouse.move(box.x + box.width * 0.97, box.y + box.height * 0.5, { steps: 4 });
+      // perspective() alone is already a non-identity matrix: assert a real Y rotation.
+      await expect
+        .poll(() =>
+          plate.evaluate((el) => {
+            const t = getComputedStyle(el).transform;
+            return t === "none" ? 0 : Math.abs(new DOMMatrix(t).m13);
+          }),
+        )
+        .toBeGreaterThan(1e-4);
+      expect(await plate.evaluate((el) => getComputedStyle(el).transform)).not.toBe(before);
+      // Over playing video: no filter, blend or highlight gradient on the plate or its layers.
+      const fx = await plate.evaluate((el) =>
+        [el, ...el.querySelectorAll<HTMLElement>("picture, img, video")].map((l) => {
+          const cs = getComputedStyle(l);
+          return [cs.filter, cs.backdropFilter, cs.mixBlendMode];
+        }),
+      );
+      for (const [filter, backdrop, blend] of fx) {
+        expect(filter).toBe("none");
+        expect(backdrop).toBe("none");
+        expect(blend).toBe("normal");
+      }
+      expect(await plate.evaluate((el) => getComputedStyle(el, "::after").content)).toBe("none");
+    });
+  });
+});
+
+// Phase 10 hero additions that apply to every layout: scroll cue and the eased exit.
+test.describe("Hero motion additions", () => {
+  test.describe("with motion", () => {
+    test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+
+    test("hero shows a decorative scroll cue", async ({ page }) => {
+      await page.goto("/");
+      const cue = page.locator("[data-hero-cue]");
+      await expect(cue).toBeVisible();
+      await expect(cue).toHaveAttribute("aria-hidden", "true");
+      // WCAG 2.2.2: the travelling dot stops after 3 x 1.6 s.
+      const dot = await cue.evaluate((el) => {
+        const cs = getComputedStyle(el, "::after");
+        return { count: cs.animationIterationCount, duration: cs.animationDuration };
+      });
+      expect(dot).toEqual({ count: "3", duration: "1.6s" });
+    });
+
+    test("hero content eases out as it scrolls away", async ({ page }) => {
+      await page.goto("/");
+      const acts = page.locator(".ctr-hero__acts");
+      await expect(acts).toHaveCSS("opacity", "1");
+      const heroH = await page.locator("[data-hero]").evaluate((el) => el.getBoundingClientRect().height);
+      await page.evaluate((y) => window.scrollTo(0, y), Math.round(heroH * 0.6));
+      await expect
+        .poll(() => acts.evaluate((el) => Number(getComputedStyle(el).opacity)))
+        .toBeLessThan(0.9);
+    });
+  });
+
+  test.describe("reduced motion", () => {
+    test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+
+    test("nothing new moves and the cue is hidden", async ({ page }) => {
+      await page.goto("/");
+      await expect(page.locator(".ctr-hero__acts")).toHaveCSS("animation-name", "none");
+      await expect(page.locator("[data-hero-cue]")).toBeHidden();
+      await expect(page.locator(".ctr-hero__plate")).toHaveCSS("transform", "none");
+    });
+  });
 });
 
 test.describe("Site credit", () => {
