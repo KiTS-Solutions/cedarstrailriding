@@ -26,6 +26,7 @@ into `main`. Claude pushes, opens PRs and (since 2026-12-09) merges them itself 
 | 7 | Owner sign-off pack (go-live runbook = `docs/SETUP_WALKTHROUGH.md` § 10) | Merged 2026-12-09; awaiting owner reply | PR #27, `docs/OWNER_SIGNOFF.md` |
 | 8 | Performance and hardening: hero LCP, lighter phone clip, Arabic font trim, CSP, gzip test server | Merged 2026-12-09 | PR #29 |
 | 9 | Smoother scrolling (no per-frame compositor work over footage) + fill image placeholders from footage | Merged 2026-12-10 | PR #35, #36, #37 |
+| 10 | Home motion, depth and 3D: scroll-driven depth layer, stats row, ride steps, lazy WebGL cedar and ridge scenes | In review 2026-12-10 (`redesign/p10-motion`); desktop DPR 1 frame bar met, retina and phone not verified | Spec `docs/superpowers/specs/2026-12-10-home-motion-depth-design.md`, plan `docs/superpowers/plans/2026-12-10-home-motion-depth.md` |
 
 ## Phase 4 — footage and photos
 
@@ -84,15 +85,114 @@ doable from here: real-device pass and Google's Rich Results Test on the product
   muted footage loop. Horses stay placeholders by decision (KiTS, 2026-12-10). The stills are not
   claims about where each trail goes — the owner should replace them with per-trail photos.
 
+## Phase 10 — home motion, depth and 3D
+
+Goal: give the home page depth and scroll-driven motion without breaking Phase 9's smoothness work.
+Spec and plan are in `docs/superpowers/`; the engine rules are in `CLAUDE.md` § Home motion & 3D.
+
+**What shipped (home page, EN/AR/FR):**
+- Motion and depth primitives: scroll-driven word reveals, count-up numbers, pointer tilt cards (not
+  over video), a trail thread that draws down the page, star-row fill, FAQ/contact polish, a hero
+  scroll cue and exit. Transform, opacity and SVG `stroke-dashoffset` only; reduced motion shows the
+  finished state.
+- New sections: a stats row (`StatsRow`) and "your ride, step by step" (`RideSteps`), plus a
+  multi-day trek scale (`TrekScale`) and a groups bento. Numbers come from `src/data/homeStats.ts`
+  (`brief/05_site_facts.json`), not from locale strings.
+- Two WebGL scenes on the home page only, a cedar (About panel) and a trail ridge (Trails band), built
+  with OGL in a lazy chunk: one canvas reparented between `Scene3D` mounts, a loader gate (nothing
+  before hero play or 4 s after load, none under reduced motion / Save-Data / low memory / no WebGL),
+  two quality tiers with a frame-time governor, SVG fallbacks that fade out under `data-ready`, and
+  `ctr-3d-off` for the session when 3D bails. The lazy chunk is 19,579 B gz against a 51,200 B budget
+  (`npm run check:3d-budget`).
+- Arabic line-height and spacing for headings and copy were adjusted site-wide (Task 10), checked on the
+  inner `/ar/` pages before and after.
+
+**Rulings made on the way** (recorded so they are not re-opened by accident):
+- **Scene progress is measured on the mount box**, not the closest section as the plan said: section
+  progress left ridge lines at most ~77% drawn and the cedar ~60% assembled at phone centre; the spec's
+  "cedar assembled when centred, lines draw as it scrolls" is met only by mount-box progress. The SVG
+  fallback fades out under `data-ready` for the same reason.
+- **Governor drop test uses 28 ms frames, not 30 ms:** the plan's own 30 ms test input sat inside the
+  governor's capped band and contradicted its algorithm; the algorithm (spec-derived) is unchanged.
+- **Hero panel tilt stays dormant:** the live `HERO_VARIANT` is "v3" (bleed, landscape drone loop), not the
+  v2 portrait panel the spec assumed. The tilt exists for v2 and is skipped under v3; the scroll cue and
+  exit are live on all layouts. (User decision, 2026-12-10.)
+- **`overflow-hidden` -> `overflow-clip`** on #trails, #treks, #about, #horses and testimonials:
+  `overflow-hidden` makes a scroll container and froze `view()` timelines at a static mid-state.
+- **Cedar outline reshaped** into wider drooping cloud-like tiers after the first visual review
+  (user-approved).
+- **Trek days 1 / 3 / 8** (`offerings.trek_days`) stays; the owner must confirm the minimum
+  (`OWNER_SIGNOFF.md` 4.22).
+- **Tier-0 without a flag fixed:** a failed engine chunk fetch now sets `ctr-3d-off` (shared
+  `session-off.ts`), so it disables 3D for the rest of the tab session. That is a deliberate judgement
+  call: a deploy swapping hashed files should not retry per scroll.
+- **Idle-sliced scene builds (Task 12a, user option A):** scene geometry and programs are built in idle
+  slices ahead of need and warmed off screen. Output is byte-identical (frozen sha1 hashes in
+  `tests/unit/three-d.test.ts`). No dpr or visual change.
+
+**Measurement** (`scripts/measure-frames.mjs`, PR #35 method: scroll at 1,200 px/s, one `scrollTo` per
+frame, rAF interval > 25 ms = dropped, > 50 ms counted; headless Chromium on **software WebGL
+(SwiftShader)**; local static server with the real CSP and gzip; **DPR 1 unless stated**). The host is
+shared and was loaded in every batch (1-minute load average 4 to 20), so these numbers are pessimistic for
+software GL and noisy; before/after rows were interleaved in the same batch. "Before" = `redesign/v2`
+(no 3D) and `8fd887e` (before Task 12a); "after" = Task 12a (`0bae85d`, same code as HEAD apart from tests).
+Median [min-max] of 6 runs per row.
+
+| Viewport | Build | Dropped frames | Runs > 8% | Frames > 50 ms | Runs > 2 |
+|---|---|---|---|---|---|
+| 1440x900, DPR 1 | redesign/v2 (no 3D) | 4.73% [4.72-5.31] | 0 | 0 [0-1] | 0 |
+| 1440x900, DPR 1 | before 12a, governor on | 6.46% [5.89-6.67] | 0 | 2 [2-3] | 2 |
+| 1440x900, DPR 1 | **after 12a, governor on** | **6.09% [5.90-6.10]** | 0 | **2 [1-2]** | **0** |
+| 1440x900, DPR 1 | after 12a, governor off | 6.36% [5.87-7.26] | 0 | 0 [0-1] | 0 |
+| 375x812, 4x CPU | redesign/v2 (no 3D) | 2.10% [1.63-2.34] | 0 | 0 [0-1] | 0 |
+| 375x812, 4x CPU | before 12a, governor on | 3.53% [2.57-7.77] | 0 | 3.5 [1-4] | 4 |
+| 375x812, 4x CPU | **after 12a, governor on** | **2.96% [2.21-13.88]** | 1 | 1.5 [0-11] | 1 |
+| 1440x900, **DPR 2** | before / after 12a | 6.58% [5.74-7.10] / 5.67% [5.45-7.14] | 0 | 5.5 [4-8] / 6 [2-13] | not recorded |
+
+The one 13.88% phone run coincided with an external load spike. Before Task 12a the desktop > 50 ms bar
+FAILED (pooled over 18 runs: dropped median 6.99%, 2 of 18 runs over 8%, frames > 50 ms median 3, 10 of
+18 runs over 2). Task 12a (user option A) spread scene start-up across idle slices; the first-ready long
+frame fell from 83-117 ms to 50-67 ms.
+
+**Verdicts, honest about load and software GL:**
+- **Desktop, DPR 1: bar met after 12a** (dropped <= 8% on every run; frames > 50 ms median 2, no run over 2).
+  The remaining 50-67 ms frame is the ridge's first full-size draw: a ~54 ms GPU-process task behind a
+  synchronous `ReadPixels` in headless software GL (Chrome trace). On a real GPU that readback does not
+  exist, but there is no real-GPU number.
+- **Retina (DPR 2): NOT met.** About 6 frames > 50 ms per run (canvas fill is 2.25x), measured at host load
+  9-20, so it needs a quiet host and ideally a real GPU. Tier 2 caps dpr at 1.5. No dpr change was approved.
+- **Phone: UNVERIFIED.** 375x812 at 4x CPU throttle on software GL is not evidence for phone GPUs. The
+  dropped-frame median passes (2.96%); the single 13.88% run was under a load spike. A real mid-range
+  Android and an iPhone (including low-power mode) pass is still owed by KiTS.
+- **Lighthouse (mobile, local server, median of 3, `0bae85d`):** `/` performance 100, `/ar/` 99, `/fr/` 99-100;
+  LCP 1.73-1.88 s on `/` and `/fr/`, 2.03 s on `/ar/`; CLS 0; TBT 0-3 ms; accessibility 97 on all three,
+  identical on `redesign/v2`. Lighthouse does not scroll, so the 3D chunk is not loaded in these runs; they
+  measure the page, not the 3D cost. The accessibility 97 is a pre-existing contrast failure
+  (`<figcaption>` gold `#d6ac29` on cream `#fbf7ee`, 2.0:1), not fixed here.
+- **Known gaps:** retina > 50 ms (above); a failed chunk fetch disables 3D for the tab; `warmUp` and the
+  one-frame settle are untested on a real GPU, Safari (no `requestIdleCallback`) and iOS; the tier 2 -> 1
+  change frame (67-83 ms) is untouched.
+
+**Open after this phase:** owner approval of the new copy (`OWNER_SIGNOFF.md` 4.21) and the trek-day minimum
+(4.22); the sign-off pack PDF must be re-sent (the old one, 2026-12-09, no longer matches the home page or
+the Arabic spacing); KiTS' real-phone smoothness check.
+
 ## Where we stopped (2026-12-10)
 
-Redesign preview is complete and green (check 0 errors, 153 e2e passed / 4 skipped; mobile
-Lighthouse on the preview: home 99–100, trails 100). Nothing is in progress. Open items:
+Redesign preview is complete and green on `redesign/p10-motion` (Phase 10, awaiting merge): `npm run check`
+0 errors, `npm run test:unit` 65 passed, `npm run check:3d-budget` 19,579 B gz of 51,200, Playwright 235 passed /
+5 skipped (chromium 224 + 5 skipped, consent 11). The first full run had one failure ("dust motes drift over the
+hero": the hero stayed `static` under host load 14-23); it passed alone and the full rerun was green. Mobile
+Lighthouse (local build): `/` 100, `/ar/` 99, `/fr/` 99-100. The preview at `/v2/` still shows Phase 9 until
+Phase 10 merges. Open items:
 
-- **Owner:** reply to the sign-off pack (`docs/OWNER_SIGNOFF.md` items 4.1–4.20 to approve,
-  5.1–5.11 to send — 5.11 is new: OK the representative trail-card stills or send a photo per trail).
+- **Owner:** reply to the sign-off pack (`docs/OWNER_SIGNOFF.md` items 4.1–4.22 to approve,
+  5.1–5.11 to send — 4.21 and 4.22 are new with Phase 10: the home stats and ride-step copy, and the
+  trek-day range 1 to 8). **KiTS must re-send the PDF**: `docs/signoff/CTR-website-signoff-pack-2026-12-10.pdf`
+  replaces the 2026-12-09 copy the owner has.
 - **KiTS:**
-  - real-device pass (iPhone Safari incl. low-power mode, mid-range Android on mobile data);
+  - real-device pass (iPhone Safari incl. low-power mode, mid-range Android on mobile data), including the
+    scroll-smoothness check of the Phase 10 3D scenes on a real phone (software-GL numbers are not evidence);
   - keep `horse-hero-v2/horse-lebflag.MOV` (150 MB, git-ignored) somewhere durable;
   - delete the stale remote branch `redesign/p4-footage`;
   - decide whether the three text-only cards get photos too ("Lebanon By Saddle" on /trails/,

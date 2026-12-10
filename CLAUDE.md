@@ -130,7 +130,49 @@ backend, deployed to Vercel. Full context: `brief/README.md` and `brief/HANDOFF.
   place (no town, landmark or mountain vista; a distant ridge behind riders is fine). A trail not in `cardStills`
   falls back to a ridge silhouette drawn from its id. Groups experience cards use the same stills
   (`exp-*`). Horses keep their placeholders until the owner sends horse photos.
-- **Hero:** src/components/ScrollHero.astro + src/scripts/{scroll-hero,hero-fx,hero-math}.ts — one-screen autoplaying video loop (acts cross-fade with the footage, pause button, rail jumps) with static fallback; the names predate the switch from scroll-scrubbing. Footage variant is `HERO_VARIANT` in `src/data/heroMedia.ts`: **v2** (live) = CTR's own vertical footage, portrait-panel layout on wide screens; **v1** = the old AI-generated landscape clip, kept as a fallback (git tag `hero-v1`). The v2 master (`horse-hero-v2/*.MOV`, git-ignored, ~150 MB) also feeds the `AmbientVideo.astro` / `AmbientBackdrop.astro` loops (the first-visit WelcomeLoader was removed in the redesign) — regenerate everything with `scripts/encode-hero-v2.sh`. See README.md § Hero.
+- **Hero:** src/components/ScrollHero.astro + src/scripts/{scroll-hero,hero-fx,hero-math}.ts — one-screen autoplaying video loop (acts cross-fade with the footage, pause button, rail jumps) with static fallback; the names predate the switch from scroll-scrubbing. Footage variant is `HERO_VARIANT` in `src/data/heroMedia.ts` (live: **v3**, since phase 4): **v3** = CTR's landscape drone footage as a full-bleed 13 s loop on wide screens (`layout: "bleed"`), with phones in portrait reusing the vertical v2 loop (`/images/hero/v2/play-mobile.mp4`) on the same act timing; **v2** = CTR's vertical footage in a portrait panel on wide screens (`layout: "panel"`, the layout the hero panel tilt/depth code was written for — dormant under v3); **v1** = the old AI-generated landscape clip, kept as a fallback (git tag `hero-v1`). The v2 master (`horse-hero-v2/*.MOV`, git-ignored, ~150 MB) also feeds the `AmbientVideo.astro` / `AmbientBackdrop.astro` loops (the first-visit WelcomeLoader was removed in the redesign) — regenerate everything with `scripts/encode-hero-v2.sh` (v3 clips: `scripts/encode-footage.sh`). See README.md § Hero.
+- **Home motion & 3D (Phase 10, `redesign/p10-motion`):** scroll-driven CSS depth/motion
+  primitives (`src/scripts/{motion-math,tilt,count-up,ride-steps}.ts`, `TrailThread`, `StarRow`,
+  tilt cards, word reveals, count-up stats) plus two decorative WebGL scenes (a cedar and a trail
+  ridge) on the home page only. Rules:
+  - **Engine:** OGL, lazy chunk `scene3d-engine` (`src/scripts/three-d/`). One `<canvas>` for the
+    whole page, reparented between `Scene3D.astro` mounts (`[data-scene3d]`); never one context per
+    mount. `Scene3D` server-renders a finished inline SVG (seeded from the same `terrain.ts` /
+    `cedar.ts` data the engine uses) — that is the fallback and the no-JS state; it fades out under
+    `[data-ready]` once the canvas has drawn, and returns if the engine drops.
+  - **Loader gate (`loader.ts`):** nothing 3D is fetched before the hero reaches `data-mode="play"`
+    (or 4 s after `load`), and only once a mount's section is within half a viewport. No 3D at all
+    for reduced motion, Save-Data, `deviceMemory <= 2`, no WebGL (probed after hero play, not at
+    script start), or the session flag below.
+  - **Tiers + governor (`quality.ts`):** tier 2 desktop (dpr 1.5, 96x48 terrain, 4,000 cedar points),
+    tier 1 coarse pointer or narrow (dpr 1.0, 48x24, 1,500), tier 0 = fallbacks. A frame-time governor
+    drops 2 -> 1 -> 0 on sustained slow frames. Every path that ends at tier 0 after a tier was
+    assigned (governor bail, context loss, Renderer failure, engine chunk failing to load) sets
+    `sessionStorage["ctr-3d-off"]` through `src/scripts/three-d/session-off.ts`, so 3D stays off for
+    the rest of the tab session (a chunk-fetch failure included: a deliberate judgement call).
+  - **Scene progress is measured on the mount box**, not the closest section (a deliberate deviation
+    from the original plan: section progress left the ridge lines at most ~77% drawn and the cedar ~60%
+    assembled when centred on a phone).
+  - **Idle-sliced builds:** from `start()` the engine builds both scenes in `requestIdleCallback`
+    slices (6 ms; `setTimeout` where rIC is missing), nearest mount first, then warms each with a
+    1-pixel scissored draw off screen. A mount draws and gets `data-ready` only once its scene is
+    complete. Builders are `Steps<T>` generators (`steps.ts`); their output is frozen by sha1 hashes in
+    `tests/unit/three-d.test.ts`, so changing seeded geometry means updating those on purpose.
+  - **Placement rule:** a canvas is never transparent over a playing `<video>`. It lives only in an
+    opaque panel (the cedar panel in About, `bg-cedar-deep`) or in the ridge band (Trails), which has
+    no video behind it; no `filter`, `backdrop-filter`, `mix-blend-mode` or pointer-driven gradients
+    over video.
+  - **Never `overflow-hidden` around `animation-timeline: view()` elements** — it makes a scroll
+    container and freezes the timeline at a static mid-state. Use `overflow-clip` (see #treks, #about,
+    #horses, testimonials in `HomeSection.astro`).
+  - **Animate only** `transform` / `translate` / `scale` / `rotate` / `opacity` (and SVG
+    `stroke-dashoffset`); reduced motion shows the finished state and requests no 3D chunk.
+  - **Gates:** `npm run check:3d-budget` (after `npm run build`; the lazy chunk must be <= 51,200 B gz,
+    currently ~19.6 KB) and `npm run measure:frames` (`scripts/measure-frames.mjs`: scroll smoothness
+    at 1440x900 / 375x812 under 4x CPU; fails if no 3D mount ever drew). Measured numbers and the
+    open retina/phone caveats are in `docs/redesign/PLAN.md` § Phase 10.
+  - **Numbers on screen** (stats row, ride steps) come from `src/data/homeStats.ts`, never from
+    locale strings.
 
 ## Non-negotiables
 
@@ -168,3 +210,10 @@ otherwise keep holding port 4321.
 the page, the owner's prices/durations render correctly per locale, `/ar/` is RTL with Arabic nav, `/fr/` renders French nav, the language
 switcher preserves the current route across locales, and the booking form has its required
 fields + honeypot. Extend this file rather than starting a second suite for new smoke checks.
+Since Phase 10 it also covers the motion/depth layer and the 3D engine: reveals, count-up, tilt cards,
+the trail thread, ride steps, the loader gate (no 3D chunk request before hero play or under
+reduced motion / Save-Data / `ctr-3d-off`), tier and governor behaviour, fallback fade under
+`data-ready`, build-ahead of scenes, plus RTL/overflow checks across the `/ar/` pages. 3D tests run
+against software WebGL; under heavy host load a few non-3D reveal/FAQ tests can flake, so rerun the
+failing tests alone before treating one as real. `npm run test:unit` also holds the `motion-math`,
+terrain/cedar/governor and frozen-geometry-hash tests (`tests/unit/`).
