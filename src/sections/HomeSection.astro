@@ -15,6 +15,9 @@ import TrailRibbon from "../components/TrailRibbon.astro";
 import ScrollHero from "../components/ScrollHero.astro";
 import AmbientVideo from "../components/AmbientVideo.astro";
 import AmbientBackdrop from "../components/AmbientBackdrop.astro";
+import WordReveal from "../components/WordReveal.astro";
+import Scene3D from "../components/Scene3D.astro";
+import StatsRow from "../components/home/StatsRow.astro";
 import Icon from "../components/Icon.astro";
 import { footageClips, v2Clips } from "../data/heroMedia";
 
@@ -45,21 +48,22 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
 <ScrollHero locale={locale} />
 
 <section data-pathways class="defer-render mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
-  <ul class="focus-cards grid gap-4 md:grid-cols-3 md:gap-6">
+  <ul class="focus-cards grid gap-4 md:grid-cols-3 md:gap-6" data-stagger>
     {
-      pathways.map((pathway) => (
-        <li>
-          <article data-pathway class="group card relative flex h-full overflow-hidden has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-cedar-deep md:flex-col">
+      pathways.map((pathway, i) => (
+        <li style={`--i:${i}`}>
+          <article data-pathway data-tilt class="group card relative flex h-full overflow-hidden has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-cedar-deep md:flex-col">
             <div class="relative w-28 shrink-0 overflow-hidden bg-cedar-deep sm:w-44 md:aspect-[4/3] md:w-auto">
               <img
                 src={withBase(pathway.image)}
                 data-vt-name={pathway.vt}
+                data-tilt-depth
                 alt=""
                 width="540"
                 height="960"
                 loading="lazy"
                 decoding="async"
-                class="absolute inset-0 size-full object-cover object-[50%_62%] transition-transform duration-500 ease-out motion-safe:group-hover:scale-105"
+                class="absolute inset-0 size-full object-cover object-[50%_62%]"
               />
             </div>
             <div class="flex flex-1 flex-col p-4 sm:p-5 md:p-6">
@@ -99,14 +103,29 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
   class="defer-render relative isolate overflow-hidden bg-cedar-deep px-4 py-12 text-warm-white sm:px-6 sm:py-16"
 >
   <AmbientBackdrop video={v2Clips.gallop.video} poster={v2Clips.gallop.poster} scrim="even" />
-  <div class="mx-auto max-w-3xl text-center">
-    <h2 class="font-display text-3xl font-semibold" data-reveal>{t("home.aboutHeading")}</h2>
-    <p class="mt-4">{t("home.aboutBody")}</p>
-    <blockquote class="mt-6 font-display text-xl italic">“{t("home.aboutQuote")}”</blockquote>
-    <a href={path("/about/", locale)} class="mt-4 inline-flex min-h-11 items-center font-semibold text-warm-white underline">
-      {t("cta.readStory")}
-    </a>
+  <div class="mx-auto grid max-w-6xl items-center gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:gap-12">
+    {/* Opaque panel: the canvas never sits transparently over the gallop footage. Static gold glow
+        (a CSS gradient, no filter) lifts the cedar off the panel. */}
+    <div
+      data-cedar-panel
+      class="mx-auto w-full max-w-sm rounded-2xl bg-cedar-deep p-6 ring-1 ring-gold/25 [background-image:radial-gradient(circle_at_50%_45%,color-mix(in_srgb,var(--color-gold)_26%,transparent),transparent_68%)] md:max-w-none md:p-10"
+    >
+      <Scene3D scene="cedar" />
+    </div>
+    <div class="text-start">
+      <h2 class="font-display text-3xl font-semibold" data-reveal>{t("home.aboutHeading")}</h2>
+      <p class="mt-4">{t("home.aboutBody")}</p>
+      <WordReveal
+        as="blockquote"
+        text={`“${t("home.aboutQuote")}”`}
+        class="mt-6 block font-display text-2xl italic leading-snug md:text-3xl"
+      />
+      <a href={path("/about/", locale)} class="mt-4 inline-flex min-h-11 items-center font-semibold text-warm-white underline">
+        {t("cta.readStory")}
+      </a>
+    </div>
   </div>
+  <StatsRow locale={locale} class="mx-auto mt-12 max-w-6xl md:mt-16" />
 </section>
 
 <section id="trails" class="defer-render mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
@@ -239,7 +258,12 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
   // other card flies across the screen.
   document.querySelectorAll<HTMLElement>("[data-pathway]").forEach((card) => {
     card.addEventListener("click", () => {
+      // Capture an untilted card: drop the pointer-driven tilt/depth vars and any running transition
+      // first, so the old-state snapshot isn't a half-rotated card easing back to flat.
+      for (const prop of ["--rx", "--ry", "--nx", "--ny", "--mx", "--my"]) card.style.removeProperty(prop);
       const img = card.querySelector<HTMLElement>("[data-vt-name]");
+      card.style.transition = "none";
+      if (img) img.style.transition = "none";
       if (img?.dataset.vtName) img.style.viewTransitionName = img.dataset.vtName;
     });
   });
@@ -259,6 +283,10 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
   });
   // Restored from the back/forward cache: clear the name so it can't leak into the next navigation.
   addEventListener("pageshow", () => {
-    document.querySelectorAll<HTMLElement>("[data-vt-name]").forEach((img) => (img.style.viewTransitionName = ""));
+    document.querySelectorAll<HTMLElement>("[data-pathway]").forEach((card) => (card.style.transition = ""));
+    document.querySelectorAll<HTMLElement>("[data-vt-name]").forEach((img) => {
+      img.style.viewTransitionName = "";
+      img.style.transition = "";
+    });
   });
 </script>

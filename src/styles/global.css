@@ -359,13 +359,11 @@ animation-name: ctr-drift;
   .focus-cards > li > .card {
     transition:
       opacity var(--dur-2) var(--ease-out-soft),
-      filter var(--dur-2) var(--ease-out-soft),
       box-shadow var(--dur-2) var(--ease-out-soft);
   }
   @media (hover: hover) and (pointer: fine) {
     .focus-cards:has(> li:hover) > li:not(:hover) > .card {
       opacity: 0.55;
-      filter: blur(2px) saturate(0.8);
     }
   }
 

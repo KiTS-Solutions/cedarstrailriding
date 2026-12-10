@@ -37,7 +37,7 @@
     }
 
     /* Cards already declare their own transition (.card: box-shadow; .focus-cards pathways:
-       opacity, filter, box-shadow). A tilt card must keep those AND add transform, so restate the
+       opacity, box-shadow). A tilt card must keep those AND add transform, so restate the
        lists here with enough specificity to beat them. */
     .card[data-tilt] {
       transition:
@@ -48,7 +48,6 @@
       transition:
         transform var(--dur-2) var(--ease-out-soft),
         opacity var(--dur-2) var(--ease-out-soft),
-        filter var(--dur-2) var(--ease-out-soft),
         box-shadow var(--dur-2) var(--ease-out-soft);
     }
 

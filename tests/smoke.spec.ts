@@ -1095,6 +1095,10 @@ test.describe("Ambient clips", () => {
     }
     const group = page.locator("#groups [data-ambient-video]");
     await group.scrollIntoViewIfNeeded();
+    // The sections above are `content-visibility: auto`: they take their real height only once
+    // rendered, so the first jump can land short. A second one lands on the settled layout.
+    await page.waitForTimeout(300);
+    await group.scrollIntoViewIfNeeded();
     await expect(group).toHaveAttribute("src", /ambient-group\.mp4$/);
     await expect
       .poll(() => group.evaluate((v: HTMLVideoElement) => !v.paused))
@@ -2408,6 +2412,17 @@ test.describe("Scene3D", () => {
         new RegExp(`data-scene3d="${scene}"[^>]*>\\s*<svg[^>]*data-scene3d-fallback`),
       );
     }
+  });
+
+  test("the cedar sits in an opaque panel", async ({ page }) => {
+    await page.goto("/");
+    const cedar = page.locator('[data-scene3d="cedar"]');
+    expect(await cedar.count(), "cedar mount exists").toBe(1);
+    // The WebGL canvas must never be transparent over the gallop footage behind the About band.
+    const bg = await cedar.evaluate((el) => getComputedStyle(el.parentElement!).backgroundColor);
+    const alpha = /^rgba\(.*,\s*([\d.]+)\)$/.exec(bg)?.[1];
+    expect(bg, "panel has a background colour").not.toBe("rgba(0, 0, 0, 0)");
+    expect(alpha === undefined ? 1 : Number(alpha), `alpha of ${bg}`).toBe(1);
   });
 
   for (const viewport of [

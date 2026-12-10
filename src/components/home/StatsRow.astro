@@ -1,0 +1,39 @@
+---
+// Four headline numbers under the About band, all from data (src/data/homeStats.ts <- brief/05_site_facts.json).
+// Each value counts up once on scroll (CountUp); the server HTML already holds the final numbers.
+import { useTranslations, type Locale } from "../../i18n";
+import { homeStats } from "../../data/homeStats";
+import CountUp from "../CountUp.astro";
+
+interface Props {
+  locale: Locale;
+  class?: string;
+}
+
+const { locale, class: className } = Astro.props;
+const t = useTranslations(locale);
+
+const stats = [
+  { value: homeStats.googleRating, decimals: 1, label: t("home.stats.google") },
+  { value: homeStats.trailCount, decimals: 0, label: t("home.stats.trails") },
+  { value: homeStats.trekDays.max, decimals: 0, label: t("home.stats.trekDays") },
+  { value: homeStats.shortestRideMinutes, decimals: 0, label: t("home.stats.shortestRide") },
+];
+---
+
+<dl class:list={["grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4", className]} data-stagger>
+  {
+    stats.map((stat, i) => (
+      <div style={`--i:${i}`} class="border-s border-gold/40 ps-4">
+        <CountUp
+          value={stat.value}
+          decimals={stat.decimals}
+          label={stat.label}
+          class="flex flex-col"
+          valueClass="font-display text-4xl font-semibold tabular-nums text-gold md:text-5xl"
+          labelClass="mt-1 text-sm text-warm-white/85"
+        />
+      </div>
+    ))
+  }
+</dl>
