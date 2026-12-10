@@ -6,6 +6,8 @@
 // y for SVG. Particles for the WebGL centrepiece are rejection-sampled inside it.
 // Pure geometry: the scallops come from a fixed formula, no RNG.
 import { mulberry32 } from "./rng.ts";
+import { drain } from "./steps.ts";
+import type { Steps } from "./steps.ts";
 
 type Pt = [number, number];
 
@@ -117,10 +119,17 @@ export function pointInPolygon(p: [number, number], poly: Array<[number, number]
   return inside;
 }
 
-export function sampleCedar(
-  count: number,
-  seed: number,
-): { target: Float32Array; start: Float32Array; delay: Float32Array } {
+/** Points per slice of sampleCedarSteps (about 1.5 ms on a desktop). */
+const POINTS_PER_STEP = 128;
+
+export type CedarSample = { target: Float32Array; start: Float32Array; delay: Float32Array };
+
+export function sampleCedar(count: number, seed: number): CedarSample {
+  return drain(sampleCedarSteps(count, seed));
+}
+
+/** sampleCedar in slices: yields every POINTS_PER_STEP points. Same random stream, same output. */
+export function* sampleCedarSteps(count: number, seed: number): Steps<CedarSample> {
   const rand = mulberry32(seed);
   const poly = cedarOutline();
   const target = new Float32Array(count * 3);
@@ -148,6 +157,7 @@ export function sampleCedar(
     start[i * 3 + 2] = r * cosT;
 
     delay[i] = rand() * 0.4;
+    if ((i + 1) % POINTS_PER_STEP === 0 && i + 1 < count) yield;
   }
   return { target, start, delay };
 }

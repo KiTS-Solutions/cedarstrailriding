@@ -4,9 +4,11 @@
 import { Camera, Geometry, Mesh, Program, Transform } from "ogl";
 import type { OGLRenderingContext } from "ogl";
 import { clamp01 } from "../motion-math.ts";
-import { sampleCedar } from "./cedar.ts";
+import { sampleCedarSteps } from "./cedar.ts";
 import { TIERS } from "./quality.ts";
 import type { SceneImpl } from "./scene-types.ts";
+import { withCleanup } from "./steps.ts";
+import type { Steps } from "./steps.ts";
 
 const SEED = 7;
 const FOV = 28;
@@ -57,50 +59,62 @@ void main() {
   gl_FragColor = vec4(uGold * vShade * a, a);
 }`;
 
-export function createCedarScene(
-  gl: OGLRenderingContext,
-  o: { tier: 1 | 2; rtl: boolean },
-): SceneImpl {
-  const { target, start, delay } = sampleCedar(TIERS[o.tier].cedarPoints, SEED);
-  const geometry = new Geometry(gl, {
-    position: { size: 3, data: target },
-    start: { size: 3, data: start },
-    delay: { size: 1, data: delay },
-  });
-  const program = new Program(gl, {
-    vertex: VERT,
-    fragment: FRAG,
-    transparent: true, // premultiplied output (the renderer is created premultipliedAlpha)
-    depthTest: false,
-    depthWrite: false,
-    uniforms: {
-      uProgress: { value: 0 },
-      uSpread: { value: SPREAD },
-      uDpr: { value: gl.renderer.dpr },
-      uGold: { value: [0xc9 / 255, 0xa2 / 255, 0x27 / 255] },
-    },
-  });
-  const rig = new Transform();
-  new Mesh(gl, { mode: gl.POINTS, geometry, program, frustumCulled: false }).setParent(rig);
+/**
+ * Builds the scene in slices (yielding between each): the point sampling is the big CPU piece, then
+ * the buffer upload and the program compile/link each get their own slice so none of them lands in
+ * a frame together. Abandoning the job (generator.return()) frees whatever it had already created.
+ */
+export function buildCedarScene(gl: OGLRenderingContext, o: { tier: 1 | 2; rtl: boolean }): Steps<SceneImpl> {
+  return withCleanup(function* (own) {
+    const { target, start, delay } = yield* sampleCedarSteps(TIERS[o.tier].cedarPoints, SEED);
+    yield;
+    const geometry = own(
+      new Geometry(gl, {
+        position: { size: 3, data: target },
+        start: { size: 3, data: start },
+        delay: { size: 1, data: delay },
+      }),
+    );
+    yield;
+    const program = own(
+      new Program(gl, {
+        vertex: VERT,
+        fragment: FRAG,
+        transparent: true, // premultiplied output (the renderer is created premultipliedAlpha)
+        depthTest: false,
+        depthWrite: false,
+        uniforms: {
+          uProgress: { value: 0 },
+          uSpread: { value: SPREAD },
+          uDpr: { value: gl.renderer.dpr },
+          uGold: { value: [0xc9 / 255, 0xa2 / 255, 0x27 / 255] },
+        },
+      }),
+    );
+    yield;
+    const rig = new Transform();
+    new Mesh(gl, { mode: gl.POINTS, geometry, program, frustumCulled: false }).setParent(rig);
 
-  const camera = new Camera(gl, { fov: FOV, near: 0.5, far: 20 });
-  camera.position.set(0, 0, CAM_Z);
-  camera.lookAt([0, 0, 0]);
+    const camera = new Camera(gl, { fov: FOV, near: 0.5, far: 20 });
+    camera.position.set(0, 0, CAM_Z);
+    camera.lookAt([0, 0, 0]);
 
-  return {
-    draw(progress, pointer) {
-      program.uniforms.uProgress.value = clamp01(progress / ASSEMBLE_AT);
-      program.uniforms.uDpr.value = gl.renderer.dpr;
-      rig.rotation.y = pointer[0] * PARALLAX;
-      rig.rotation.x = -pointer[1] * PARALLAX * 0.5;
-      gl.renderer.render({ scene: rig, camera, sort: false, frustumCull: false });
-    },
-    resize(w, h) {
-      camera.perspective({ aspect: w / Math.max(1, h) });
-    },
-    dispose() {
-      geometry.remove();
-      program.remove();
-    },
-  };
+    const scene: SceneImpl = {
+      draw(progress, pointer) {
+        program.uniforms.uProgress.value = clamp01(progress / ASSEMBLE_AT);
+        program.uniforms.uDpr.value = gl.renderer.dpr;
+        rig.rotation.y = pointer[0] * PARALLAX;
+        rig.rotation.x = -pointer[1] * PARALLAX * 0.5;
+        gl.renderer.render({ scene: rig, camera, sort: false, frustumCull: false });
+      },
+      resize(w, h) {
+        camera.perspective({ aspect: w / Math.max(1, h) });
+      },
+      dispose() {
+        geometry.remove();
+        program.remove();
+      },
+    };
+    return scene;
+  });
 }

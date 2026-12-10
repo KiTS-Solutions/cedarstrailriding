@@ -2937,6 +2937,50 @@ test.describe("3D engine", () => {
     await expect(page.locator(`${CEDAR}[data-ready]`)).toHaveCount(0);
   });
 
+  test("scenes are built ahead of need and a mount draws only once its scene is complete", async ({ page }) => {
+    test.setTimeout(60_000);
+    await governorOff(page);
+    // Count shader programs as they are created: building a scene creates them (ridge: 2, cedar: 1).
+    await page.addInitScript(() => {
+      const w = window as unknown as { __programs: number };
+      w.__programs = 0;
+      for (const proto of [WebGL2RenderingContext.prototype, WebGLRenderingContext.prototype]) {
+        const create = proto.createProgram;
+        proto.createProgram = function (this: WebGLRenderingContext) {
+          w.__programs++;
+          return create.call(this);
+        };
+      }
+    });
+    await page.goto("/", { waitUntil: "load" });
+    await tiersSet(page);
+
+    // Park the viewport just above #about: its section is inside the loader's half-screen margin
+    // (so the engine starts) but no mount is on screen yet.
+    await page.evaluate(() => {
+      const about = document.querySelector("#about")!;
+      window.scrollTo({ top: about.getBoundingClientRect().top + window.scrollY - window.innerHeight - 100, behavior: "instant" });
+    });
+    const onScreen = () =>
+      page.evaluate(() =>
+        Array.from(document.querySelectorAll("[data-scene3d]")).filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.bottom > 0 && r.top < window.innerHeight;
+        }).length,
+      );
+    expect(await onScreen()).toBe(0);
+
+    // Both scenes finish building (3 programs) with nothing visible, so nothing was drawn or marked ready.
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __programs: number }).__programs), { timeout: 15_000 }).toBe(3);
+    await expect(page.locator("[data-scene3d][data-ready]")).toHaveCount(0);
+    await expect(page.locator(CANVAS)).toHaveCount(0);
+
+    // Scrolling the cedar in then only has to draw.
+    await centre(page, CEDAR);
+    await expect(page.locator(`${CEDAR}[data-ready] ${CANVAS}`)).toBeVisible({ timeout: 10_000 });
+    expect(await page.evaluate(() => (window as unknown as { __programs: number }).__programs)).toBe(3);
+  });
+
   test.describe("phone", () => {
     test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 

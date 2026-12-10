@@ -1,8 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mulberry32 } from "../../src/scripts/three-d/rng.ts";
-import { buildTerrain, buildTrailRibbons, facetSurface, ridgeSilhouettes } from "../../src/scripts/three-d/terrain.ts";
-import { cedarOutline, pointInPolygon, sampleCedar } from "../../src/scripts/three-d/cedar.ts";
+import {
+  buildTerrain,
+  buildTerrainSteps,
+  buildTrailRibbons,
+  buildTrailRibbonsSteps,
+  facetSurface,
+  ridgeSilhouettes,
+} from "../../src/scripts/three-d/terrain.ts";
+import { cedarOutline, pointInPolygon, sampleCedar, sampleCedarSteps } from "../../src/scripts/three-d/cedar.ts";
+import { drain, withCleanup } from "../../src/scripts/three-d/steps.ts";
+import type { Steps } from "../../src/scripts/three-d/steps.ts";
 import {
   can3D,
   createGovernor,
@@ -356,4 +365,65 @@ test("facetSurface reproduces the rendered triangle heights (positions array)", 
     const cy = (t.positions[i + 1] + t.positions[i + 4] + t.positions[i + 7]) / 3;
     assert.ok(Math.abs(f.heightAt(cx, cz) - cy) < 1e-5, `triangle at ${i / 9}`);
   }
+});
+
+/** Steps a job to completion one slice at a time, counting the slices. */
+function stepped<T>(job: Steps<T>): { value: T; slices: number } {
+  let slices = 0;
+  for (;;) {
+    const r = job.next();
+    if (r.done) return { value: r.value, slices };
+    slices++;
+  }
+}
+
+test("start-up builders run in several slices and give exactly the synchronous result", () => {
+  const topts = { seed: 11, cols: 96, rows: 48, width: 34, depth: 10, height: 4 };
+  const t = stepped(buildTerrainSteps(topts));
+  assert.ok(t.slices >= 8, `terrain slices ${t.slices}`);
+  const sync = buildTerrain(topts);
+  assert.ok(bytes(t.value.positions).equals(bytes(sync.positions)));
+  assert.ok(bytes(t.value.normals).equals(bytes(sync.normals)));
+
+  const ropts = { count: 9, seed: 5, segments: 192, halfWidth: 0.06, lift: 0.05 };
+  const r = stepped(buildTrailRibbonsSteps(facetSurface(sync), ropts));
+  assert.ok(r.slices >= 8, `ribbon slices ${r.slices}`);
+  const rSync = buildTrailRibbons(facetSurface(sync), ropts);
+  assert.ok(bytes(r.value.positions).equals(bytes(rSync.positions)));
+  assert.ok(bytes(r.value.along).equals(bytes(rSync.along)));
+  assert.ok(bytes(r.value.line).equals(bytes(rSync.line)));
+
+  const c = stepped(sampleCedarSteps(4000, 7));
+  assert.ok(c.slices >= 8, `cedar slices ${c.slices}`);
+  const cSync = sampleCedar(4000, 7);
+  assert.ok(bytes(c.value.target).equals(bytes(cSync.target)));
+  assert.ok(bytes(c.value.start).equals(bytes(cSync.start)));
+  assert.ok(bytes(c.value.delay).equals(bytes(cSync.delay)));
+});
+
+test("withCleanup frees what an abandoned or failed build had created, and nothing once it finished", () => {
+  const freed: string[] = [];
+  const thing = (name: string) => ({ remove: () => void freed.push(name) });
+  const job = (failAt: "none" | "throw") =>
+    withCleanup(function* (own) {
+      own(thing("a"));
+      yield;
+      own(thing("b"));
+      if (failAt === "throw") throw new Error("boom");
+      yield;
+      return "done";
+    });
+
+  const abandoned = job("none");
+  abandoned.next(); // a created, paused at the first yield
+  abandoned.return("x");
+  assert.deepEqual(freed, ["a"]);
+
+  freed.length = 0;
+  assert.throws(() => drain(job("throw")), /boom/);
+  assert.deepEqual(freed, ["a", "b"]);
+
+  freed.length = 0;
+  assert.equal(drain(job("none")), "done");
+  assert.deepEqual(freed, []);
 });

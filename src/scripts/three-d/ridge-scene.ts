@@ -5,9 +5,12 @@
 import { Camera, Geometry, Mesh, Program, Transform } from "ogl";
 import type { OGLRenderingContext } from "ogl";
 import { clamp01 } from "../motion-math.ts";
-import { buildTerrain, buildTrailRibbons, facetSurface } from "./terrain.ts";
+import { buildTerrainSteps, buildTrailRibbonsSteps, facetSurface } from "./terrain.ts";
+import type { TrailRibbons } from "./terrain.ts";
 import { TIERS } from "./quality.ts";
 import type { SceneImpl } from "./scene-types.ts";
+import { withCleanup } from "./steps.ts";
+import type { Steps } from "./steps.ts";
 
 const SEED = 11; // the same seed the build-time SVG fallback uses
 const WIDTH = { 1: 22, 2: 34 } as const; // phones see ~10 units of it, desktops ~18
@@ -108,103 +111,124 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`;
 
-export function createRidgeScene(
+/** Builds the scene in slices (see buildCedarScene): terrain, then ribbons, then each Geometry and Program on its own. */
+export function buildRidgeScene(
   gl: OGLRenderingContext,
   o: { tier: 1 | 2; lines: number; rtl: boolean },
-): SceneImpl {
-  const { cols, rows } = TIERS[o.tier];
-  const width = WIDTH[o.tier];
-  const terrain = buildTerrain({ seed: SEED, cols, rows, width, depth: DEPTH, height: HEIGHT });
+): Steps<SceneImpl> {
+  return withCleanup(function* (own) {
+    const { cols, rows } = TIERS[o.tier];
+    const width = WIDTH[o.tier];
+    const terrain = yield* buildTerrainSteps({ seed: SEED, cols, rows, width, depth: DEPTH, height: HEIGHT });
+    yield;
 
-  const fogRange: [number, number] = [8, 19];
-  const terrainProgram = new Program(gl, {
-    vertex: TERRAIN_VERT,
-    fragment: TERRAIN_FRAG,
-    cullFace: false, // the mirrored RTL root flips winding; OGL's documented "no culling" value
-    uniforms: {
-      uLight: { value: [-0.45, 0.78, 0.43] },
-      uHeight: { value: HEIGHT },
-      uLow: { value: CEDAR_DEEP },
-      uMid: { value: CEDAR_SOFT },
-      uHigh: { value: SAND },
-      uFog: { value: WARM_WHITE },
-      uFogRange: { value: fogRange },
-    },
+    const lineCount = Math.max(0, Math.floor(o.lines));
+    let ribbons: TrailRibbons | null = null;
+    if (lineCount > 0) {
+      // Ribbon heights come from the drawn facets, not the continuous noise, so on the coarse
+      // phone mesh they lie on the surface; two segments per grid column put a vertex on every
+      // column boundary.
+      ribbons = yield* buildTrailRibbonsSteps(facetSurface(terrain), {
+        count: lineCount,
+        seed: RIBBON_SEED,
+        segments: cols * 2,
+        halfWidth: o.tier === 1 ? 0.09 : 0.06,
+        lift: RIBBON_LIFT,
+      });
+      yield;
+    }
+
+    const fogRange: [number, number] = [8, 19];
+    const terrainGeometry = own(
+      new Geometry(gl, {
+        position: { size: 3, data: terrain.positions },
+        normal: { size: 3, data: terrain.normals },
+      }),
+    );
+    yield;
+    const terrainProgram = own(
+      new Program(gl, {
+        vertex: TERRAIN_VERT,
+        fragment: TERRAIN_FRAG,
+        cullFace: false, // the mirrored RTL root flips winding; OGL's documented "no culling" value
+        uniforms: {
+          uLight: { value: [-0.45, 0.78, 0.43] },
+          uHeight: { value: HEIGHT },
+          uLow: { value: CEDAR_DEEP },
+          uMid: { value: CEDAR_SOFT },
+          uHigh: { value: SAND },
+          uFog: { value: WARM_WHITE },
+          uFogRange: { value: fogRange },
+        },
+      }),
+    );
+    yield;
+    const ribbonProgram = own(
+      new Program(gl, {
+        vertex: RIBBON_VERT,
+        fragment: RIBBON_FRAG,
+        cullFace: false,
+        uniforms: {
+          uProgress: { value: 0 },
+          uGold: { value: GOLD },
+          uFog: { value: WARM_WHITE },
+          uFogRange: { value: fogRange },
+        },
+      }),
+    );
+    yield;
+    let ribbonGeometry: Geometry | null = null;
+    if (ribbons) {
+      ribbonGeometry = own(
+        new Geometry(gl, {
+          position: { size: 3, data: ribbons.positions },
+          along: { size: 1, data: ribbons.along },
+          line: { size: 1, data: ribbons.line },
+        }),
+      );
+      yield;
+    }
+
+    // rig (pointer parallax) > root (RTL mirror) > meshes. The camera stays outside the mirror.
+    const rig = new Transform();
+    const root = new Transform();
+    root.setParent(rig);
+    root.scale.x = o.rtl ? -1 : 1;
+    const terrainMesh = new Mesh(gl, { geometry: terrainGeometry, program: terrainProgram, frustumCulled: false });
+    terrainMesh.setParent(root);
+    if (ribbonGeometry) {
+      new Mesh(gl, { geometry: ribbonGeometry, program: ribbonProgram, frustumCulled: false }).setParent(root);
+    }
+
+    const camera = new Camera(gl, { fov: FOV, near: 1, far: 60 });
+    const projection = (aspect: number): void => {
+      camera.perspective({ aspect });
+      camera.projectionMatrix[9] = LENS_SHIFT;
+    };
+    projection(21 / 9);
+
+    const scene: SceneImpl = {
+      draw(progress, pointer) {
+        const p = clamp01(progress);
+        const dir = o.rtl ? -1 : 1;
+        const camX = (p - 0.5) * DOLLY * width * dir;
+        camera.position.set(camX, CAM_Y, CAM_Z);
+        camera.lookAt([camX, LOOK_Y, LOOK_Z]);
+        rig.rotation.y = pointer[0] * PARALLAX;
+        rig.rotation.x = pointer[1] * PARALLAX * 0.5;
+        ribbonProgram.uniforms.uProgress.value = p;
+        gl.renderer.render({ scene: rig, camera, sort: false, frustumCull: false });
+      },
+      resize(w, h) {
+        projection(w / Math.max(1, h));
+      },
+      dispose() {
+        terrainGeometry.remove();
+        ribbonGeometry?.remove();
+        terrainProgram.remove();
+        ribbonProgram.remove();
+      },
+    };
+    return scene;
   });
-  const terrainGeometry = new Geometry(gl, {
-    position: { size: 3, data: terrain.positions },
-    normal: { size: 3, data: terrain.normals },
-  });
-
-  const ribbonProgram = new Program(gl, {
-    vertex: RIBBON_VERT,
-    fragment: RIBBON_FRAG,
-    cullFace: false,
-    uniforms: {
-      uProgress: { value: 0 },
-      uGold: { value: GOLD },
-      uFog: { value: WARM_WHITE },
-      uFogRange: { value: fogRange },
-    },
-  });
-  const lineCount = Math.max(0, Math.floor(o.lines));
-  let ribbonGeometry: Geometry | null = null;
-  if (lineCount > 0) {
-    // Ribbon heights come from the drawn facets, not the continuous noise, so on the coarse
-    // phone mesh they lie on the surface; two segments per grid column put a vertex on every
-    // column boundary.
-    const ribbons = buildTrailRibbons(facetSurface(terrain), {
-      count: lineCount,
-      seed: RIBBON_SEED,
-      segments: cols * 2,
-      halfWidth: o.tier === 1 ? 0.09 : 0.06,
-      lift: RIBBON_LIFT,
-    });
-    ribbonGeometry = new Geometry(gl, {
-      position: { size: 3, data: ribbons.positions },
-      along: { size: 1, data: ribbons.along },
-      line: { size: 1, data: ribbons.line },
-    });
-  }
-
-  // rig (pointer parallax) > root (RTL mirror) > meshes. The camera stays outside the mirror.
-  const rig = new Transform();
-  const root = new Transform();
-  root.setParent(rig);
-  root.scale.x = o.rtl ? -1 : 1;
-  const terrainMesh = new Mesh(gl, { geometry: terrainGeometry, program: terrainProgram, frustumCulled: false });
-  terrainMesh.setParent(root);
-  if (ribbonGeometry) {
-    new Mesh(gl, { geometry: ribbonGeometry, program: ribbonProgram, frustumCulled: false }).setParent(root);
-  }
-
-  const camera = new Camera(gl, { fov: FOV, near: 1, far: 60 });
-  const projection = (aspect: number): void => {
-    camera.perspective({ aspect });
-    camera.projectionMatrix[9] = LENS_SHIFT;
-  };
-  projection(21 / 9);
-
-  return {
-    draw(progress, pointer) {
-      const p = clamp01(progress);
-      const dir = o.rtl ? -1 : 1;
-      const camX = (p - 0.5) * DOLLY * width * dir;
-      camera.position.set(camX, CAM_Y, CAM_Z);
-      camera.lookAt([camX, LOOK_Y, LOOK_Z]);
-      rig.rotation.y = pointer[0] * PARALLAX;
-      rig.rotation.x = pointer[1] * PARALLAX * 0.5;
-      ribbonProgram.uniforms.uProgress.value = p;
-      gl.renderer.render({ scene: rig, camera, sort: false, frustumCull: false });
-    },
-    resize(w, h) {
-      projection(w / Math.max(1, h));
-    },
-    dispose() {
-      terrainGeometry.remove();
-      ribbonGeometry?.remove();
-      terrainProgram.remove();
-      ribbonProgram.remove();
-    },
-  };
 }

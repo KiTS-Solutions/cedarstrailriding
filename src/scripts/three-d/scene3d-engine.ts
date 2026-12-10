@@ -4,19 +4,34 @@
 // mount is on screen, and a frame-time governor steps the quality tier down, then bails out to the
 // build-time SVG fallbacks for the rest of the session. Purely decorative: everything here fails
 // soft into the illustrations the server already rendered.
+//
+// Start-up work is spread out, not paid in one frame: from start() each scene is built in slices
+// (CPU geometry, then each buffer upload and shader compile/link on their own) a few milliseconds
+// per idle callback, nearest mount first. A mount only gets its canvas (and data-ready) once its
+// scene is fully built; until then its fallback stays, and the frame loop adds a small slice per
+// frame, so a scene that was not ready in time still builds without a long frame.
 import { Renderer } from "ogl";
 import { clamp01, sectionProgress } from "../motion-math.ts";
 import { rememberSessionOff } from "./session-off.ts";
 import { createGovernor, resumeGovernor, stepGovernor, TIERS } from "./quality.ts";
 import type { Governor, Tier } from "./quality.ts";
-import { createCedarScene } from "./cedar-scene.ts";
-import { createRidgeScene } from "./ridge-scene.ts";
+import { buildCedarScene } from "./cedar-scene.ts";
+import { buildRidgeScene } from "./ridge-scene.ts";
 import type { SceneImpl } from "./scene-types.ts";
+import { drain } from "./steps.ts";
+import type { Steps } from "./steps.ts";
 
 /** A frame interval longer than this is a pause (hidden tab, bfcache, scroll-away), not slowness. */
 const GAP_MS = 250;
 const POINTER_EASE = 0.1;
 const DRAW_EPSILON = 0.0002;
+/** Build time spent per idle callback / per frame while a scene is still being prepared. */
+const IDLE_SLICE_MS = 6;
+const FRAME_SLICE_MS = 5;
+/** An idle callback that never finds idle time still runs after this long (with a small slice). */
+const IDLE_TIMEOUT_MS = 400;
+/** Where requestIdleCallback is missing (Safari). */
+const IDLE_FALLBACK_MS = 50;
 
 type Kind = "ridge" | "cedar";
 
@@ -85,6 +100,12 @@ export function start(mounts: HTMLElement[], tier: Tier): void {
     drawn: 0,
   }));
   const scenes = new Map<Kind, SceneImpl>();
+  /** Scenes still being built, in the order they will be advanced. */
+  const builds = new Map<Kind, Steps<SceneImpl>>();
+  /** Built scenes that have not yet had a warm-up draw (see warmUp). */
+  const unwarmed = new Set<Kind>();
+  let idleHandle = 0;
+  let idleIsCallback = false;
 
   let active: MountState | null = null;
   let off = false;
@@ -92,22 +113,126 @@ export function start(mounts: HTMLElement[], tier: Tier): void {
   let raf = 0;
   let lastT = 0;
   let dirty = true;
+  /** Frames to skip drawing after a reparent + resize (see attach). */
+  let settle = 0;
   let governor: Governor = createGovernor(currentTier);
   let lastProgress = -1;
   const pointerTarget: [number, number] = [0, 0];
   const pointer: [number, number] = [0, 0];
   let lastPointer: [number, number] = [NaN, NaN];
 
-  const sceneFor = (m: MountState): SceneImpl => {
-    let s = scenes.get(m.kind);
-    if (!s) {
-      s =
-        m.kind === "ridge"
-          ? createRidgeScene(gl, { tier: currentTier, lines: Number(m.el.dataset.lines) || 0, rtl })
-          : createCedarScene(gl, { tier: currentTier, rtl });
-      scenes.set(m.kind, s);
+  const beginBuild = (m: MountState): void => {
+    if (scenes.has(m.kind) || builds.has(m.kind)) return;
+    builds.set(
+      m.kind,
+      m.kind === "ridge"
+        ? buildRidgeScene(gl, { tier: currentTier, lines: Number(m.el.dataset.lines) || 0, rtl })
+        : buildCedarScene(gl, { tier: currentTier, rtl }),
+    );
+  };
+
+  const finishBuild = (kind: Kind, scene: SceneImpl): void => {
+    builds.delete(kind);
+    scenes.set(kind, scene);
+    unwarmed.add(kind);
+    // The canvas may already be sized for this kind's mount; a scene built later learns its size here.
+    if (active && active.kind === kind && active.w > 0 && active.h > 0) scene.resize(active.w, active.h);
+    dirty = true;
+  };
+
+  /** Advance the pending builds for about `budgetMs` (at least one slice), `first` before the rest. */
+  const pump = (budgetMs: number, first?: Kind): void => {
+    const t0 = performance.now();
+    const order = [...builds.keys()].sort((a, b) => Number(b === first) - Number(a === first));
+    try {
+      for (const kind of order) {
+        const job = builds.get(kind);
+        if (!job) continue;
+        for (;;) {
+          const r = job.next();
+          if (r.done) {
+            finishBuild(kind, r.value);
+            break;
+          }
+          if (performance.now() - t0 >= budgetMs) return;
+        }
+      }
+    } catch (err) {
+      // A build that throws (a context that died mid-build): static fallbacks for the rest of the visit.
+      shutdown(true);
+      console.warn(err instanceof Error ? err.message : err);
     }
-    return s;
+  };
+
+  /** A warm-up overwrites the canvas, so it needs the canvas off screen and not parked on a mount
+   *  whose last frame is still the one a scroll-back would show. */
+  const canWarm = (): boolean => !off && !anyVisible() && !active?.el.hasAttribute("data-ready");
+
+  /**
+   * The first draw of a scene is where the GPU driver finishes compiling and linking its shaders and
+   * takes its first buffer upload, which can stall a frame. So draw each built scene once while no
+   * mount is on screen: the canvas is hidden, scissored to one pixel so the fill is free, and marked
+   * dirty so the next visible frame redraws it properly. Returns whether it drew.
+   */
+  const warmUp = (): boolean => {
+    if (!canWarm()) return false;
+    for (const kind of unwarmed) {
+      const scene = scenes.get(kind);
+      unwarmed.delete(kind);
+      if (!scene) continue;
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(0, 0, 1, 1);
+      try {
+        scene.draw(0, [0, 0]);
+      } finally {
+        gl.disable(gl.SCISSOR_TEST);
+      }
+      dirty = true;
+      lastProgress = -1;
+      return true;
+    }
+    return false;
+  };
+
+  /** Build `m`'s scene right now, in this call (a tier change redraws at once, as it always did). */
+  const buildNow = (m: MountState): void => {
+    beginBuild(m);
+    const job = builds.get(m.kind);
+    if (!job) return;
+    builds.delete(m.kind);
+    scenes.set(m.kind, drain(job));
+  };
+
+  /** Drop every pending build; return() runs each job's cleanup, freeing what a half-built scene created. */
+  const abandonBuilds = (): void => {
+    for (const job of builds.values()) job.return(undefined as unknown as SceneImpl);
+    builds.clear();
+  };
+
+  const cancelIdle = (): void => {
+    if (idleHandle === 0) return;
+    if (idleIsCallback) cancelIdleCallback(idleHandle);
+    else window.clearTimeout(idleHandle);
+    idleHandle = 0;
+  };
+
+  /** Keep building while the page is idle, so scenes are ready before their mount scrolls in. */
+  const scheduleIdle = (): void => {
+    if (off || idleHandle !== 0) return;
+    if (builds.size === 0 && (unwarmed.size === 0 || !canWarm())) return; // a warm-up waits for the canvas to be off screen
+    const run = (deadline?: IdleDeadline): void => {
+      idleHandle = 0;
+      if (off) return;
+      let slice = IDLE_SLICE_MS;
+      if (deadline) slice = Math.min(slice, deadline.didTimeout ? Math.max(deadline.timeRemaining(), 2) : deadline.timeRemaining());
+      if (builds.size > 0) pump(slice, active?.kind);
+      else warmUp(); // one warm-up per callback, never in the same task as a build slice
+      scheduleIdle();
+    };
+    idleIsCallback = typeof requestIdleCallback === "function";
+    idleHandle = idleIsCallback
+      ? requestIdleCallback(run, { timeout: IDLE_TIMEOUT_MS })
+      : window.setTimeout(run, IDLE_FALLBACK_MS);
   };
 
   /** setSize writes inline px that would beat the stylesheet's 100%; hand sizing back to CSS. */
@@ -115,7 +240,7 @@ export function start(mounts: HTMLElement[], tier: Tier): void {
     renderer.setSize(m.w, m.h);
     canvas.style.width = "100%";
     canvas.style.height = "100%";
-    sceneFor(m).resize(m.w, m.h);
+    scenes.get(m.kind)?.resize(m.w, m.h);
     dirty = true;
   };
 
@@ -129,6 +254,12 @@ export function start(mounts: HTMLElement[], tier: Tier): void {
     m.drawn = 0;
     m.el.appendChild(canvas);
     sizeCanvas(m);
+    // Reparenting and resizing makes the browser reallocate the drawing buffer at the new mount's
+    // size; drawing in the same frame piles that and the first full-size draw into one long frame.
+    // Flush the resize now and draw on the next frame. The mount is not data-ready yet, so its
+    // fallback is still showing and nothing visible changes.
+    gl.flush();
+    settle = 1;
     lastProgress = -1;
   };
 
@@ -153,6 +284,8 @@ export function start(mounts: HTMLElement[], tier: Tier): void {
     window.removeEventListener("pageshow", onPageShow);
     window.removeEventListener("pointermove", onPointerMove);
     canvas.removeEventListener("webglcontextlost", onContextLost);
+    cancelIdle();
+    abandonBuilds();
     canvas.remove();
     for (const m of states) m.el.removeAttribute("data-ready");
     bail(mounts);
@@ -171,8 +304,13 @@ export function start(mounts: HTMLElement[], tier: Tier): void {
     currentTier = next;
     renderer.dpr = Math.min(window.devicePixelRatio || 1, TIERS[next].dpr);
     for (const s of scenes.values()) s.dispose();
-    scenes.clear(); // rebuilt lazily at the new tier's mesh and point counts
+    scenes.clear(); // rebuilt at the new tier's mesh and point counts
+    unwarmed.clear();
+    abandonBuilds();
     for (const m of states) m.el.dataset.tier = String(next);
+    if (active) buildNow(active);
+    for (const m of states) beginBuild(m);
+    scheduleIdle();
     if (active) sizeCanvas(active);
   };
 
@@ -199,10 +337,22 @@ export function start(mounts: HTMLElement[], tier: Tier): void {
 
     const m = active;
     if (!m) return;
+    if (settle > 0) {
+      settle--;
+      return;
+    }
 
     // data-ready trails the first drawn frame by one frame so the canvas's opacity transition
     // (0 -> 1 over the fallback) always has a computed 0 to start from.
     if (m.drawn > 0 && !m.el.hasAttribute("data-ready")) m.el.setAttribute("data-ready", "");
+
+    // Not built yet (scrolled in faster than the idle slices got there): build a slice, draw nothing,
+    // leave the fallback showing. Nothing is drawn or marked ready before the scene is complete.
+    const scene = scenes.get(m.kind);
+    if (!scene) {
+      pump(FRAME_SLICE_MS, m.kind);
+      return;
+    }
 
     pointer[0] += (pointerTarget[0] - pointer[0]) * POINTER_EASE;
     pointer[1] += (pointerTarget[1] - pointer[1]) * POINTER_EASE;
@@ -217,7 +367,8 @@ export function start(mounts: HTMLElement[], tier: Tier): void {
     dirty = false;
     lastProgress = progress;
     lastPointer = [pointer[0], pointer[1]];
-    sceneFor(m).draw(progress, [pointer[0], pointer[1]]);
+    scene.draw(progress, [pointer[0], pointer[1]]);
+    unwarmed.delete(m.kind); // a real draw has done the warm-up's job
     m.drawn++;
   };
 
@@ -244,7 +395,10 @@ export function start(mounts: HTMLElement[], tier: Tier): void {
     const next = pick();
     if (next) attach(next);
     if (anyVisible()) run();
-    else halt();
+    else {
+      halt();
+      scheduleIdle(); // nothing on screen: the moment to warm up any scene not yet drawn
+    }
   };
 
   const onPageHide = (): void => {
@@ -294,6 +448,15 @@ export function start(mounts: HTMLElement[], tier: Tier): void {
     io.observe(m.el);
     ro.observe(m.el);
   }
+
+  // Start building now, nearest mount first (the loader started us because one is close).
+  const vh = window.innerHeight;
+  const gap = (el: HTMLElement): number => {
+    const r = el.getBoundingClientRect();
+    return r.top > vh ? r.top - vh : r.bottom < 0 ? -r.bottom : 0;
+  };
+  for (const m of [...states].sort((a, b) => gap(a.el) - gap(b.el))) beginBuild(m);
+  scheduleIdle();
 }
 
 /** Static fallback for the rest of the visit: tier 0 on every mount, remembered for the session. */

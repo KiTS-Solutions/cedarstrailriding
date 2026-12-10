@@ -1,6 +1,8 @@
 // Seeded low-poly terrain, trail ribbons and parallax ridge silhouettes. Pure: the WebGL engine
 // uploads the arrays, the SVG/CSS fallbacks read ridgeSilhouettes().
 import { mulberry32 } from "./rng.ts";
+import { drain } from "./steps.ts";
+import type { Steps } from "./steps.ts";
 
 export type TerrainOpts = {
   seed: number;
@@ -59,7 +61,17 @@ function fbm(x: number, z: number, seed: number): number {
   return sum / norm;
 }
 
+/** Grid rows per slice of buildTerrainSteps (about 0.2 ms each on a desktop at the 96x48 tier). */
+const TERRAIN_ROWS_PER_STEP = 2;
+/** Ribbon segments per slice of buildTrailRibbonsSteps. */
+const RIBBON_SEGMENTS_PER_STEP = 24;
+
 export function buildTerrain(o: TerrainOpts): Terrain {
+  return drain(buildTerrainSteps(o));
+}
+
+/** buildTerrain in slices: yields every few grid rows. */
+export function* buildTerrainSteps(o: TerrainOpts): Steps<Terrain> {
   const { seed, cols, rows, width, depth, height } = o;
 
   function heightAt(x: number, z: number): number {
@@ -113,6 +125,7 @@ export function buildTerrain(o: TerrainOpts): Terrain {
       tri(x0, z0, x0, z1, x1, z0);
       tri(x1, z0, x0, z1, x1, z1);
     }
+    if ((r + 1) % TERRAIN_ROWS_PER_STEP === 0 && r + 1 < rows) yield;
   }
 
   return { positions, normals, heightAt, opts: o };
@@ -149,10 +162,15 @@ export function facetSurface(t: Terrain): Pick<Terrain, "heightAt" | "opts"> {
   };
 }
 
-export function buildTrailRibbons(
-  t: Pick<Terrain, "heightAt" | "opts">,
-  o: { count: number; seed: number; segments: number; halfWidth: number; lift: number },
-): { positions: Float32Array; along: Float32Array; line: Float32Array } {
+export type TrailRibbons = { positions: Float32Array; along: Float32Array; line: Float32Array };
+type RibbonOpts = { count: number; seed: number; segments: number; halfWidth: number; lift: number };
+
+export function buildTrailRibbons(t: Pick<Terrain, "heightAt" | "opts">, o: RibbonOpts): TrailRibbons {
+  return drain(buildTrailRibbonsSteps(t, o));
+}
+
+/** buildTrailRibbons in slices: yields every few segments. */
+export function* buildTrailRibbonsSteps(t: Pick<Terrain, "heightAt" | "opts">, o: RibbonOpts): Steps<TrailRibbons> {
   const { count, seed, segments, halfWidth, lift } = o;
   const { width, depth } = t.opts;
   const rand = mulberry32(seed);
@@ -191,6 +209,7 @@ export function buildTrailRibbons(
       const s1 = (k + 1) / segments;
       push(s0, -1); push(s0, 1); push(s1, -1);
       push(s0, 1); push(s1, 1); push(s1, -1);
+      if ((k + 1) % RIBBON_SEGMENTS_PER_STEP === 0 && k + 1 < segments) yield;
     }
   }
 
