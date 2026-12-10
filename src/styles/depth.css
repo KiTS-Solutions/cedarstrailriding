@@ -260,6 +260,17 @@ html[dir="rtl"] .field {
 .scene3d[data-ready] > canvas {
   opacity: 1;
 }
+/* The illustration stays in the DOM underneath (it is what shows again if the canvas goes away:
+   data-ready is dropped on context loss, a bail-out, or when the canvas moves to the other
+   mount), but it fades out once the canvas is up: the canvas is transparent where it draws
+   nothing (the ridge's sky, the space around the cedar), and the silhouettes would otherwise ghost
+   through it. */
+.scene3d__svg {
+  transition: opacity var(--dur-3, 600ms) var(--ease-out-soft, ease-out);
+}
+.scene3d[data-ready] > .scene3d__svg {
+  opacity: 0;
+}
 /* The ridge is a layout-direction effect: it mirrors under RTL (the pointer parallax and the
    canvas are handled by the engine; this keeps the static fallback consistent). */
 [dir="rtl"] .scene3d--ridge .scene3d__svg {

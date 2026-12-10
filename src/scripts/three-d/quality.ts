@@ -90,7 +90,8 @@ export function stepGovernor(g: Governor, frameMs: number): Governor {
   return { ...g, samples, capped, checked };
 }
 
-/** Call whenever rAF restarts so one long gap never poisons the window. */
+/** Call whenever rAF restarts so one long gap never poisons the window. Never shortens a warm-up
+ *  still running (the initial one is longer than a resume's). */
 export function resumeGovernor(g: Governor): Governor {
-  return { ...g, warmup: RESUME_WARMUP };
+  return { ...g, warmup: Math.max(g.warmup, RESUME_WARMUP) };
 }

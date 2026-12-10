@@ -118,8 +118,39 @@ export function buildTerrain(o: TerrainOpts): Terrain {
   return { positions, normals, heightAt, opts: o };
 }
 
+/**
+ * The terrain surface as the renderer actually draws it: piecewise-linear over the same grid and
+ * the same diagonal as buildTerrain (triangles A-B-C and C-B-D per cell, A at x0/z0, B at x0/z1,
+ * C at x1/z0, D at x1/z1). Trail ribbons sample this, not the continuous heightAt, so on a coarse
+ * mesh they lie on the facets instead of sinking into them or floating above them.
+ */
+export function facetSurface(t: Terrain): Pick<Terrain, "heightAt" | "opts"> {
+  const { cols, rows, width, depth } = t.opts;
+  const stepX = width / cols;
+  const stepZ = depth / rows;
+  return {
+    opts: t.opts,
+    heightAt(x: number, z: number): number {
+      const gx = Math.min(cols - 1e-9, Math.max(0, (x + width / 2) / stepX));
+      const gz = Math.min(rows - 1e-9, Math.max(0, (z + depth / 2) / stepZ));
+      const c = Math.floor(gx);
+      const r = Math.floor(gz);
+      const u = gx - c;
+      const v = gz - r;
+      const x0 = -width / 2 + c * stepX;
+      const z0 = -depth / 2 + r * stepZ;
+      const hA = t.heightAt(x0, z0);
+      const hB = t.heightAt(x0, z0 + stepZ);
+      const hC = t.heightAt(x0 + stepX, z0);
+      if (u + v <= 1) return hA + u * (hC - hA) + v * (hB - hA);
+      const hD = t.heightAt(x0 + stepX, z0 + stepZ);
+      return hD + (1 - u) * (hB - hD) + (1 - v) * (hC - hD);
+    },
+  };
+}
+
 export function buildTrailRibbons(
-  t: Terrain,
+  t: Pick<Terrain, "heightAt" | "opts">,
   o: { count: number; seed: number; segments: number; halfWidth: number; lift: number },
 ): { positions: Float32Array; along: Float32Array; line: Float32Array } {
   const { count, seed, segments, halfWidth, lift } = o;

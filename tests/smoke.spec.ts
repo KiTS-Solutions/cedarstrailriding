@@ -2869,6 +2869,259 @@ test.describe("Scene3D", () => {
   });
 });
 
+// The lazy WebGL engine (Phase 10 Task 11): OGL, the ridge and the cedar. Every test but the
+// governor one switches the frame-time governor off (a test hook; production never sets it) so a
+// slow software renderer cannot trip the quality step-down mid-assertion.
+test.describe("3D engine", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  const RIDGE = '[data-scene3d="ridge"]';
+  const CEDAR = '[data-scene3d="cedar"]';
+  const CANVAS = "canvas[data-scene3d-canvas]";
+
+  const governorOff = (page: Page) =>
+    page.addInitScript(() => {
+      const set = () => {
+        document.documentElement.dataset.scene3dGovernor = "off";
+      };
+      if (document.documentElement) set();
+      else document.addEventListener("DOMContentLoaded", set, { once: true });
+    });
+
+  const centre = (page: Page, selector: string) =>
+    page.evaluate((sel) => {
+      document.querySelector(sel)?.scrollIntoView({ block: "center", behavior: "instant" });
+    }, selector);
+
+  const watchErrors = (page: Page): string[] => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => {
+      if (m.type() === "error") errors.push(m.text());
+    });
+    return errors;
+  };
+
+  const tiersSet = (page: Page) =>
+    expect
+      .poll(() => page.locator("[data-scene3d]").evaluateAll((els) => els.every((el) => (el as HTMLElement).dataset.tier !== undefined)), {
+        timeout: 10_000,
+      })
+      .toBe(true);
+
+  test("3D engine loads only when a scene nears the viewport", async ({ page }) => {
+    test.setTimeout(45_000);
+    await governorOff(page);
+    const requested: string[] = [];
+    page.on("request", (r) => requested.push(r.url()));
+    await page.goto("/", { waitUntil: "load" });
+    await tiersSet(page);
+    await page.waitForTimeout(500);
+    expect(requested.filter((u) => /scene3d-engine/.test(u))).toEqual([]);
+    await centre(page, "#about");
+    await expect.poll(() => requested.filter((u) => /scene3d-engine/.test(u)).length, { timeout: 10_000 }).toBeGreaterThan(0);
+    await expect(page.locator(`${CEDAR}[data-ready] canvas`)).toBeVisible({ timeout: 10_000 });
+  });
+
+  test("only one WebGL canvas on the page", async ({ page }) => {
+    test.setTimeout(45_000);
+    await governorOff(page);
+    await page.goto("/", { waitUntil: "load" });
+    await tiersSet(page);
+    await centre(page, "#about");
+    await expect(page.locator(`${CEDAR}[data-ready] ${CANVAS}`)).toBeVisible({ timeout: 10_000 });
+    await centre(page, RIDGE);
+    await expect(page.locator(`${RIDGE}[data-ready] ${CANVAS}`)).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator(CANVAS)).toHaveCount(1);
+    await expect(page.locator(`${CEDAR} ${CANVAS}`)).toHaveCount(0);
+    await expect(page.locator(`${CEDAR}[data-ready]`)).toHaveCount(0);
+  });
+
+  test.describe("phone", () => {
+    test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+
+    test("phones get the 3D scenes at the light tier", async ({ page }) => {
+      test.setTimeout(45_000);
+      await governorOff(page);
+      await page.goto("/", { waitUntil: "load" });
+      await tiersSet(page);
+      await centre(page, RIDGE);
+      await expect(page.locator(`${RIDGE}[data-ready]`)).toHaveAttribute("data-tier", "1", { timeout: 10_000 });
+    });
+  });
+
+  test("canvas tracks its mount on resize", async ({ page }) => {
+    test.setTimeout(45_000);
+    await governorOff(page);
+    await page.goto("/", { waitUntil: "load" });
+    await tiersSet(page);
+    await centre(page, RIDGE);
+    await expect(page.locator(`${RIDGE}[data-ready] ${CANVAS}`)).toBeVisible({ timeout: 10_000 });
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await centre(page, RIDGE);
+    const measure = () =>
+      page.evaluate(
+        ({ ridge, canvas }) => {
+          const mount = document.querySelector(ridge)!.getBoundingClientRect();
+          const el = document.querySelector<HTMLCanvasElement>(canvas)!;
+          const box = el.getBoundingClientRect();
+          return {
+            dw: Math.abs(box.width - mount.width),
+            dh: Math.abs(box.height - mount.height),
+            dx: Math.abs(box.left - mount.left),
+            dy: Math.abs(box.top - mount.top),
+            // The backing store follows the box too (ResizeObserver), not just the CSS.
+            aspect: Math.abs(el.width / el.height - mount.width / mount.height),
+          };
+        },
+        { ridge: RIDGE, canvas: CANVAS },
+      );
+    await expect
+      .poll(async () => {
+        const m = await measure();
+        return Math.max(m.dw, m.dh, m.dx, m.dy) <= 1 && m.aspect < 0.02;
+      })
+      .toBe(true);
+  });
+
+  test("engine resumes after bfcache", async ({ page }) => {
+    test.setTimeout(60_000);
+    await governorOff(page);
+    const errors = watchErrors(page);
+    await page.goto("/", { waitUntil: "load" });
+    await tiersSet(page);
+    await centre(page, RIDGE);
+    await expect(page.locator(`${RIDGE}[data-ready]`)).toHaveCount(1, { timeout: 10_000 });
+    await page.goto("/about/", { waitUntil: "load" });
+    await page.goBack({ waitUntil: "load" });
+    await tiersSet(page);
+    // The browser restores the old scroll position a moment after load; keep re-centring until it settles.
+    await expect(async () => {
+      await centre(page, RIDGE);
+      await expect(page.locator(`${RIDGE}[data-ready] ${CANVAS}`)).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
+    expect(errors).toEqual([]);
+  });
+
+  test("context loss falls back to the illustration", async ({ page }) => {
+    test.setTimeout(45_000);
+    await governorOff(page);
+    await page.goto("/", { waitUntil: "load" });
+    await tiersSet(page);
+    await centre(page, RIDGE);
+    await expect(page.locator(`${RIDGE}[data-ready] ${CANVAS}`)).toBeVisible({ timeout: 10_000 });
+    await page.evaluate((sel) => {
+      const canvas = document.querySelector<HTMLCanvasElement>(sel)!;
+      const gl = (canvas.getContext("webgl2") ?? canvas.getContext("webgl")) as WebGLRenderingContext | null;
+      gl!.getExtension("WEBGL_lose_context")!.loseContext();
+    }, CANVAS);
+    await expect(page.locator(CANVAS)).toHaveCount(0);
+    await expect(page.locator(`${RIDGE} [data-scene3d-fallback]`)).toBeVisible();
+    await expect(page.locator(`${RIDGE}[data-ready]`)).toHaveCount(0);
+    expect(await page.evaluate(() => sessionStorage.getItem("ctr-3d-off"))).toBe("1");
+  });
+
+  test("no WebGL: fallback and no errors", async ({ page }) => {
+    test.setTimeout(45_000);
+    await page.addInitScript(() => {
+      const real = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+        if (/webgl/.test(type)) return null;
+        return (real as (...a: unknown[]) => unknown).call(this, type, ...rest);
+      } as typeof HTMLCanvasElement.prototype.getContext;
+    });
+    const requested: string[] = [];
+    page.on("request", (r) => requested.push(r.url()));
+    const errors = watchErrors(page);
+    await page.goto("/", { waitUntil: "load" });
+    await expect
+      .poll(() => page.locator("[data-scene3d]").evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.tier)), { timeout: 10_000 })
+      .toEqual(["0", "0"]);
+    for (const id of ["#about", RIDGE]) {
+      await centre(page, id);
+      await page.waitForTimeout(700);
+    }
+    expect(requested.filter((u) => /scene3d-engine/.test(u))).toEqual([]);
+    await expect(page.locator(`${CEDAR} [data-scene3d-fallback]`)).toBeVisible();
+    await expect(page.locator(`${RIDGE} [data-scene3d-fallback]`)).toBeVisible();
+    await expect(page.locator(CANVAS)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("a slow device steps down, then falls back", async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.addInitScript(() => {
+      const raf = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (cb: FrameRequestCallback): number =>
+        raf((t) => {
+          window.setTimeout(() => cb(t + 40), 40);
+        });
+    });
+    await page.goto("/", { waitUntil: "load" });
+    await tiersSet(page);
+    await centre(page, RIDGE);
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem("ctr-3d-off")), { timeout: 25_000 }).toBe("1");
+    await expect(page.locator(CANVAS)).toHaveCount(0);
+    await expect(page.locator(`${RIDGE}[data-ready]`)).toHaveCount(0);
+    await expect(page.locator(`${RIDGE} [data-scene3d-fallback]`)).toBeVisible();
+  });
+
+  test.describe("Arabic", () => {
+    test("/ar/ ridge renders without overflow", async ({ page }) => {
+      test.setTimeout(45_000);
+      await governorOff(page);
+      await page.goto("/ar/", { waitUntil: "load" });
+      await tiersSet(page);
+      await centre(page, RIDGE);
+      await expect(page.locator(`${RIDGE}[data-ready] ${CANVAS}`)).toBeVisible({ timeout: 10_000 });
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+  });
+
+  // The h2 sits over the ridge band's sky; with the canvas on, the darkest pixel behind the text
+  // must still give the heading colour (cedar-deep) 4.5:1.
+  for (const route of ["/", "/ar/"]) {
+    test(`the Trails heading keeps 4.5:1 over the live ridge (${route})`, async ({ page }) => {
+      test.setTimeout(45_000);
+      await governorOff(page);
+      await page.goto(route, { waitUntil: "load" });
+      await tiersSet(page);
+      await centre(page, `${RIDGE}`);
+      await expect(page.locator(`${RIDGE}[data-ready] ${CANVAS}`)).toBeVisible({ timeout: 10_000 });
+      await page.waitForTimeout(1200); // canvas fade (--dur-3) and the heading reveal settle
+      await page.addStyleTag({ content: "#trails h2{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}" });
+      const box = await page.locator("#trails h2").boundingBox();
+      expect(box).not.toBeNull();
+      const png = await page.screenshot({ clip: box! });
+      const worst = await page.evaluate(async (b64) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${b64}`;
+        await img.decode();
+        const c = document.createElement("canvas");
+        c.width = img.width;
+        c.height = img.height;
+        const ctx = c.getContext("2d")!;
+        ctx.drawImage(img, 0, 0);
+        const d = ctx.getImageData(0, 0, c.width, c.height).data;
+        const lin = (v: number) => {
+          const s = v / 255;
+          return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        };
+        const lum = (r: number, g: number, b: number) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+        const text = lum(0x3c, 0x47, 0x10);
+        let min = Infinity;
+        for (let i = 0; i < d.length; i += 4) {
+          const l = lum(d[i], d[i + 1], d[i + 2]);
+          min = Math.min(min, (l + 0.05) / (text + 0.05));
+        }
+        return min;
+      }, png.toString("base64"));
+      expect(worst, "darkest pixel behind the h2 vs cedar-deep text").toBeGreaterThanOrEqual(4.5);
+    });
+  }
+});
+
 // Whole-page robustness (Phase 10 Task 10): the home page must be complete without JavaScript and
 // never overflow sideways in RTL.
 test.describe("Home robustness", () => {

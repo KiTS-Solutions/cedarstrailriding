@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mulberry32 } from "../../src/scripts/three-d/rng.ts";
-import { buildTerrain, buildTrailRibbons, ridgeSilhouettes } from "../../src/scripts/three-d/terrain.ts";
+import { buildTerrain, buildTrailRibbons, facetSurface, ridgeSilhouettes } from "../../src/scripts/three-d/terrain.ts";
 import { cedarOutline, pointInPolygon, sampleCedar } from "../../src/scripts/three-d/cedar.ts";
 import {
   can3D,
@@ -311,4 +311,49 @@ test("resumeGovernor sets warm-up to 3 so a single 500 ms gap does not move the 
   assert.equal(g.warmup, 0);
   g = stepGovernor(g, 16);
   assert.equal(meanOf(g.samples), 16);
+});
+
+test("resumeGovernor never shortens a warm-up that is still running", () => {
+  const fresh = createGovernor(2);
+  assert.equal(fresh.warmup, 10);
+  assert.equal(resumeGovernor(fresh).warmup, 10, "initial warm-up of 10 survives an early resume");
+  const nearlyDone = { ...fresh, warmup: 1 };
+  assert.equal(resumeGovernor(nearlyDone).warmup, 3, "a short remainder is lifted to the resume warm-up");
+  assert.equal(resumeGovernor({ ...fresh, warmup: 0 }).warmup, 3);
+});
+
+// --- facetSurface (ribbons sit on the drawn facets) -----------------------------------------
+
+test("facetSurface matches the true height at grid vertices and the facet plane inside a cell", () => {
+  const o = { seed: 3, cols: 6, rows: 4, width: 12, depth: 8, height: 3 };
+  const t = buildTerrain(o);
+  const f = facetSurface(t);
+  const sx = o.width / o.cols;
+  const sz = o.depth / o.rows;
+  for (const [c, r] of [[0, 0], [2, 1], [6, 4], [3, 3]]) {
+    const x = -o.width / 2 + c * sx;
+    const z = -o.depth / 2 + r * sz;
+    assert.ok(Math.abs(f.heightAt(x, z) - t.heightAt(x, z)) < 1e-6, `vertex ${c},${r}`);
+  }
+  // Centroid of the first triangle of cell (1,1): A, B, C = (x0,z0), (x0,z1), (x1,z0).
+  const x0 = -o.width / 2 + sx;
+  const z0 = -o.depth / 2 + sz;
+  const mean = (t.heightAt(x0, z0) + t.heightAt(x0, z0 + sz) + t.heightAt(x0 + sx, z0)) / 3;
+  assert.ok(Math.abs(f.heightAt(x0 + sx / 3, z0 + sz / 3) - mean) < 1e-6);
+  // Centroid of the second triangle: C, B, D.
+  const mean2 = (t.heightAt(x0 + sx, z0) + t.heightAt(x0, z0 + sz) + t.heightAt(x0 + sx, z0 + sz)) / 3;
+  assert.ok(Math.abs(f.heightAt(x0 + (2 * sx) / 3, z0 + (2 * sz) / 3) - mean2) < 1e-6);
+});
+
+test("facetSurface reproduces the rendered triangle heights (positions array)", () => {
+  const o = { seed: 9, cols: 5, rows: 3, width: 10, depth: 6, height: 2.5 };
+  const t = buildTerrain(o);
+  const f = facetSurface(t);
+  // Every emitted triangle's centroid height equals the mean of its vertices' y.
+  for (let i = 0; i < t.positions.length; i += 9) {
+    const cx = (t.positions[i] + t.positions[i + 3] + t.positions[i + 6]) / 3;
+    const cz = (t.positions[i + 2] + t.positions[i + 5] + t.positions[i + 8]) / 3;
+    const cy = (t.positions[i + 1] + t.positions[i + 4] + t.positions[i + 7]) / 3;
+    assert.ok(Math.abs(f.heightAt(cx, cz) - cy) < 1e-5, `triangle at ${i / 9}`);
+  }
 });
