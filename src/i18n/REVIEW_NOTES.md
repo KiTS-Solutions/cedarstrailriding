@@ -146,3 +146,8 @@ files as the client approves more translated copy.
     confirm the 8-day maximum is still current.
   - AR/FR to check: AR step 2 "التقِ بنا في الشوف" and step 4 "انطلق"; FR "En selle" (step 4 title),
     "nous chevauchons partout au Liban", "parcours choisis avec soin" (stats label).
+
+- **2026-12-10 (Phase 10): horses ring, testimonials, FAQ/contact polish, trail thread (redesign only).**
+  No new strings. The star row, the quote mark, the horse ring, the FAQ rule and the field underline
+  are decorative (`aria-hidden`); the rating text is the existing `home.testimonialsSource`, and the
+  number behind the star fill is `homeStats.googleRating`.

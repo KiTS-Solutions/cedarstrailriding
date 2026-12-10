@@ -9,15 +9,18 @@ interface Props {
   class?: string;
   /** h2 when the card sits directly under the page's h1 (/horses/), h3 under a section h2. */
   headingLevel?: 2 | 3;
+  /** Position in a [data-stagger] grid (clamped to 9: depth.css offsets each child by --i). */
+  staggerIndex?: number;
 }
 
-const { horse, comingSoonLabel, class: className = "", headingLevel = 3 } = Astro.props;
+const { horse, comingSoonLabel, class: className = "", headingLevel = 3, staggerIndex } = Astro.props;
+const staggerStyle = staggerIndex === undefined ? undefined : `--i:${Math.min(staggerIndex, 9)}`;
 const Heading = headingLevel === 2 ? "h2" : "h3";
 ---
 
 {
   horse ? (
-    <article class:list={["card flex flex-col overflow-hidden", className]} data-reveal>
+    <article class:list={["card flex flex-col overflow-hidden", className]} data-horse-card data-tilt="plain" data-reveal style={staggerStyle}>
       <div class="aspect-[4/5] bg-cedar-soft/20">
         {horse.image && (
           <img
@@ -41,10 +44,17 @@ const Heading = headingLevel === 2 ? "h2" : "h3";
     // designed slot with the brand's own horse mark instead of an empty grey box.
     <article
       data-reveal
+      data-horse-card
+      data-tilt="plain"
+      style={staggerStyle}
       class:list={["card topo-bg flex flex-col items-center justify-center gap-4 p-6 text-center text-cedar-deep", className]}
     >
       <div class="flex aspect-[16/9] w-full items-center justify-center sm:aspect-[4/5]">
-        <span class="grid size-28 place-items-center rounded-full ring-1 ring-gold/50 sm:size-32">
+        <span class="relative grid size-28 place-items-center rounded-full ring-1 ring-gold/50 sm:size-32">
+          {/* Dashed gold ring that turns with scroll (depth.css [data-horse-ring]); the mark itself never rotates. */}
+          <svg data-horse-ring viewBox="0 0 100 100" class="pointer-events-none absolute -inset-3 text-gold-deep" fill="none" aria-hidden="true" focusable="false">
+            <circle cx="50" cy="50" r="49" stroke="currentColor" stroke-opacity="0.75" stroke-width="1.25" stroke-dasharray="2.5 5.5" stroke-linecap="round"></circle>
+          </svg>
           <span class="horse-mark size-16 text-gold-deep sm:size-20" style={`--src: url(${withBase(logoMarkSrc)})`} aria-hidden="true" />
         </span>
       </div>
@@ -53,6 +63,14 @@ const Heading = headingLevel === 2 ? "h2" : "h3";
     </article>
   )
 }
+
+<script>
+  // Astro emits this once per page however many cards render. Idempotent (binds each [data-tilt]
+  // once, so the home page's own call is harmless); fine pointers only, never under reduced motion.
+  import { initTilt } from "../scripts/tilt";
+
+  initTilt();
+</script>
 
 <style>
   .horse-mark {

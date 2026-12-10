@@ -2322,6 +2322,126 @@ test.describe("Phase 10 content", () => {
   });
 });
 
+test.describe("Horses, testimonials, FAQ, contact and trail thread", () => {
+  const readLocale = (locale: "en" | "ar" | "fr"): Record<string, string> =>
+    JSON.parse(
+      readFileSync(fileURLToPath(new URL(`../src/i18n/locales/${locale}.json`, import.meta.url)), "utf8"),
+    );
+
+  test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+
+  for (const [route, locale] of [["/", "en"], ["/ar/", "ar"], ["/fr/", "fr"]] as const) {
+    test(`horse placeholders invent nothing (${route})`, async ({ page }) => {
+      await page.goto(route);
+      const cards = page.locator("#horses [data-horse-card]");
+      expect(await cards.count(), "horse cards exist").toBeGreaterThan(0);
+      const texts = await cards.evaluateAll((els) =>
+        els.filter((el) => (el as HTMLElement).offsetParent !== null).map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim()),
+      );
+      expect(texts.length).toBeGreaterThan(0);
+      for (const text of texts) expect(text).toBe(readLocale(locale)["horses.comingSoon"]);
+      await expect(page.locator("#horses [data-stagger]")).toHaveCount(1);
+      await expect(page.locator("#horses [data-horse-card][data-tilt='plain']").first()).toBeAttached();
+    });
+  }
+
+  test("testimonial stars sit beside the aggregate rating", async ({ page }) => {
+    await page.goto("/");
+    const row = page.locator("[data-star-row]");
+    expect(await row.count(), "a star row exists").toBe(1);
+    await expect(row).toHaveAttribute("aria-hidden", "true");
+    await row.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await expect
+      .poll(async () =>
+        row.evaluate((el) => {
+          const fill = el.querySelector("[data-star-fill]") as HTMLElement;
+          return fill.getBoundingClientRect().width / el.getBoundingClientRect().width;
+        }),
+      )
+      .toBeGreaterThan(0.97);
+    // The source line shares a row with the stars.
+    const sameLine = await row.evaluate((el) => {
+      const p = el.parentElement!;
+      return p.textContent?.includes("Google") ?? false;
+    });
+    expect(sameLine).toBe(true);
+  });
+
+  test("the testimonial quote mark draws in", async ({ page }) => {
+    await page.goto("/");
+    const mark = page.locator("[data-quote-mark]");
+    expect(await mark.count(), "an oversized quote mark exists").toBe(1);
+    await expect(mark).toHaveAttribute("aria-hidden", "true");
+    expect(await mark.locator("path").first().getAttribute("pathLength")).toBe("1");
+  });
+
+  test("trail thread never crosses a video band", async ({ page }) => {
+    await page.goto("/");
+    expect(await page.locator("[data-trail-thread]").count(), "threads exist").toBeGreaterThanOrEqual(6);
+    for (const id of ["#about", "#treks", "#horses", "#faq"]) {
+      await expect(page.locator(`${id} [data-trail-thread]`), `${id} carries no thread`).toHaveCount(0);
+    }
+    for (const id of ["#trails", "#ride-steps", "#groups", "#contact", "[data-pathways]"]) {
+      expect(await page.locator(`${id} [data-trail-thread]`).count(), `${id} carries a thread`).toBe(1);
+    }
+  });
+
+  for (const width of [1024, 1280, 1440]) {
+    test(`trail thread stays in the gutter at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      for (const route of ["/", "/ar/"]) {
+        await page.goto(route);
+        const clashes = await page.evaluate(() => {
+          const bad: string[] = [];
+          const threads = [...document.querySelectorAll<HTMLElement>("[data-trail-thread]")].filter(
+            (thread) => getComputedStyle(thread).display !== "none",
+          );
+          if (threads.length < 6) bad.push(`only ${threads.length} visible threads`);
+          for (const thread of threads) {
+            const section = thread.closest("section") as HTMLElement;
+            // The thread's drawn extent is its svg box; content is whatever sits in the section's
+            // text, media, cards and fields.
+            const t = thread.getBoundingClientRect();
+            const hits = section.querySelectorAll<HTMLElement>("h1,h2,h3,p,a,li,input,select,textarea,label,article,figure,button,summary");
+            for (const el of hits) {
+              if (thread.contains(el)) continue;
+              const r = el.getBoundingClientRect();
+              if (r.width === 0 || r.height === 0) continue;
+              const overlapX = Math.min(t.right, r.right) - Math.max(t.left, r.left);
+              const overlapY = Math.min(t.bottom, r.bottom) - Math.max(t.top, r.top);
+              if (overlapX > 0 && overlapY > 0) bad.push(`${section.id || section.className}: ${el.tagName}.${String(el.className).slice(0, 30)}`);
+            }
+          }
+          return bad.slice(0, 5);
+        });
+        expect(clashes, `${route} at ${width}`).toEqual([]);
+      }
+    });
+  }
+
+  test("focused fields show the gold underline", async ({ page }) => {
+    await page.goto("/");
+    const field = page.locator("#contact input[name=name]");
+    await field.scrollIntoViewIfNeeded();
+    expect(await field.evaluate((el) => getComputedStyle(el).backgroundSize)).toMatch(/^0(px|%)/);
+    await field.focus();
+    await expect.poll(() => field.evaluate((el) => getComputedStyle(el).backgroundSize)).toMatch(/^100%/);
+  });
+
+  test("an open FAQ item draws a gold rule", async ({ page }) => {
+    await page.goto("/");
+    const item = page.locator("#faq details").first();
+    await item.locator("summary").click();
+    await expect(item).toHaveAttribute("open", "");
+    const rule = await item.locator("summary").evaluate((el) => {
+      const s = getComputedStyle(el, "::after");
+      return { content: s.content, animation: s.animationName };
+    });
+    expect(rule.content).not.toBe("none");
+    expect(rule.animation).toBe("ctr-draw");
+  });
+});
+
 test.describe("Ride steps and ridge band", () => {
   for (const route of ["/", "/ar/", "/fr/"]) {
     test(`ride steps are an ordered list of four (${route})`, async ({ page }) => {

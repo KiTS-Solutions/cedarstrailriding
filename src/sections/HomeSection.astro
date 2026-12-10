@@ -16,6 +16,8 @@ import ScrollHero from "../components/ScrollHero.astro";
 import AmbientVideo from "../components/AmbientVideo.astro";
 import AmbientBackdrop from "../components/AmbientBackdrop.astro";
 import WordReveal from "../components/WordReveal.astro";
+import TrailThread from "../components/TrailThread.astro";
+import StarRow from "../components/StarRow.astro";
 import Scene3D from "../components/Scene3D.astro";
 import StatsRow from "../components/home/StatsRow.astro";
 import RideSteps from "../components/home/RideSteps.astro";
@@ -50,7 +52,9 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
 
 <ScrollHero locale={locale} />
 
-<section data-pathways class="defer-render mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+<section data-pathways class="defer-render relative isolate">
+  <TrailThread />
+  <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
   <ul class="focus-cards grid gap-4 md:grid-cols-3 md:gap-6" data-stagger>
     {
       pathways.map((pathway, i) => (
@@ -99,6 +103,7 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
       ))
     }
   </ul>
+  </div>
 </section>
 
 <section
@@ -144,6 +149,10 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
     </h2>
     <Scene3D scene="ridge" lines={homeStats.trailCount} />
   </div>
+  {/* Full-width wrapper so the thread runs in the viewport gutter; it starts below the ridge band's
+      dark front ridge that the cards overlap. */}
+  <div class="relative isolate">
+  <TrailThread class="top-14!" />
   <div class="mx-auto -mt-6 max-w-6xl px-4 sm:-mt-10 sm:px-6">
     {/* No tabindex: the cards' own links already give keyboard users a way into the phone carousel. */}
     <div class="snap-row sm:grid-cols-2 sm:gap-6 lg:grid-cols-3" role="group" aria-label={t("home.trailsHeading")} data-stagger>
@@ -153,6 +162,7 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
     <div class="mt-4 text-center">
       <a href={path("/contact/", locale)} class="btn-primary">{t("cta.plan")}</a>
     </div>
+  </div>
   </div>
 </section>
 
@@ -187,11 +197,14 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
   </div>
 </section>
 
-<section id="groups" class="defer-render mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+<section id="groups" class="defer-render relative isolate">
+  <TrailThread />
+  <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
   <h2 class="text-center font-display text-3xl font-semibold text-cedar-deep" data-reveal>{t("home.groupsHeading")}</h2>
   <GroupsBento locale={locale} class="mt-8" />
   <div class="mt-6 text-center">
     <a href={path("/contact/", locale)} class="btn-secondary">{t("cta.tellUsYourIdea")}</a>
+  </div>
   </div>
 </section>
 
@@ -203,22 +216,46 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
   <div class="mx-auto max-w-6xl text-center">
     <h2 class="font-display text-3xl font-semibold" data-reveal>{t("home.horsesHeading")}</h2>
     <p class="mx-auto mt-3 max-w-2xl">{t("home.horsesIntro")}</p>
-    <div class="mt-8 grid gap-6 sm:grid-cols-3">
+    <div class="mt-8 grid gap-6 sm:grid-cols-3" data-stagger>
       {horseSlots.map((horse, i) => (
-        <HorseCard horse={horse} comingSoonLabel={t("horses.comingSoon")} class={!horse && i > 0 ? "max-sm:hidden" : ""} />
+        <HorseCard horse={horse} comingSoonLabel={t("horses.comingSoon")} staggerIndex={i} class={!horse && i > 0 ? "max-sm:hidden" : ""} />
       ))}
     </div>
   </div>
 </section>
 
-<section class="defer-render mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+<section id="testimonials" class="defer-render relative isolate">
+  <TrailThread />
+  <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
   <h2 class="text-center font-display text-3xl font-semibold text-cedar-deep" data-reveal>{t("home.testimonialsHeading")}</h2>
+  {/* Oversized gold opening quote that draws in (depth.css [data-quote-mark] path, stroke-dashoffset). */}
+  <svg
+    data-quote-mark
+    aria-hidden="true"
+    focusable="false"
+    viewBox="0 0 72 56"
+    class="mx-auto mt-6 h-12 w-16 text-gold sm:h-14 sm:w-[4.5rem]"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  >
+    <path
+      pathLength="1"
+      d="M30 4C14 8 4 20 4 36c0 9 6 16 14 16s14-6 14-14c0-7-5-12-12-12 0-8 5-14 14-18zM68 4C52 8 42 20 42 36c0 9 6 16 14 16s14-6 14-14c0-7-5-12-12-12 0-8 5-14 14-18z"
+    ></path>
+  </svg>
   {/* Quotes hold nothing focusable, so the phone carousel itself takes focus to be keyboard-scrollable;
       the script below drops that tab stop wherever the row doesn't actually scroll (sm+ grid). */}
-  <div class="snap-row mt-8 sm:grid-cols-3 sm:gap-6" tabindex="0" data-focus-when-scrollable role="group" aria-label={t("home.testimonialsHeading")}>
-    {testimonials.map((testimonial) => <TestimonialCard testimonial={testimonial} />)}
+  <div class="snap-row mt-6 sm:grid-cols-3 sm:gap-6" tabindex="0" data-focus-when-scrollable role="group" aria-label={t("home.testimonialsHeading")} data-stagger>
+    {testimonials.map((testimonial, i) => <TestimonialCard testimonial={testimonial} staggerIndex={i} />)}
   </div>
-  <p class="mt-6 text-center text-sm font-medium text-cedar-soft">{t("home.testimonialsSource")}</p>
+  <p class="mt-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-sm font-medium text-cedar-soft">
+    <StarRow rating={homeStats.googleRating} />
+    <span>{t("home.testimonialsSource")}</span>
+  </p>
+  </div>
 </section>
 
 <section id="faq" class="defer-render bg-sand px-4 py-12 sm:px-6 sm:py-16">
@@ -233,8 +270,10 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
   </div>
 </section>
 
-<section id="contact" class="defer-render mx-auto max-w-4xl px-4 py-12 sm:px-6 sm:py-16">
-  <h2 class="text-center font-display text-3xl font-semibold text-cedar-deep" data-reveal>{t("home.contactHeading")}</h2>
+<section id="contact" class="defer-render relative isolate">
+  <TrailThread />
+  <div class="mx-auto max-w-4xl px-4 py-12 sm:px-6 sm:py-16">
+  <WordReveal as="h2" text={t("home.contactHeading")} class="block text-center font-display text-3xl font-semibold text-cedar-deep" />
   <p class="mx-auto mt-3 max-w-2xl text-center text-ink/80">{t("contact.body")}</p>
   <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:gap-4">
     <WhatsAppButton label={t("cta.whatsapp")} class="min-h-12" />
@@ -242,6 +281,7 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
   </div>
   <div class="mt-10">
     <BookingForm locale={locale} />
+  </div>
   </div>
 </section>
 

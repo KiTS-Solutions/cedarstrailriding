@@ -7,6 +7,7 @@
 import { useTranslations, withBase, type Locale } from "../../i18n";
 import { formatDuration } from "../../data/trails";
 import { homeStats } from "../../data/homeStats";
+import TrailThread from "../TrailThread.astro";
 
 interface Props {
   locale: Locale;
@@ -34,7 +35,8 @@ const steps = STILLS.map((still, i) => {
 });
 ---
 
-<section id="ride-steps" class="ride-steps bg-sand px-4 py-12 sm:px-6 sm:py-16 md:py-24" data-active="0">
+<section id="ride-steps" class="ride-steps relative isolate bg-sand px-4 py-12 sm:px-6 sm:py-16 md:py-24" data-active="0">
+  <TrailThread />
   <div class="mx-auto max-w-6xl">
     <h2 class="text-center font-display text-3xl font-semibold text-cedar-deep" data-reveal>{t("home.steps.heading")}</h2>
     <div class="mt-10 grid gap-8 md:mt-14 md:grid-cols-2 md:gap-16">

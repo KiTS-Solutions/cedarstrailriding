@@ -18,6 +18,14 @@
     stroke-dashoffset: 0;
   }
 }
+@keyframes ctr-ring {
+  from {
+    rotate: -30deg;
+  }
+  to {
+    rotate: 30deg;
+  }
+}
 
 /* ---- Tilt card -------------------------------------------------------------------- */
 /* Markup: [data-tilt] (add ="plain" to drop the highlight); optional [data-tilt-depth]
@@ -125,6 +133,29 @@
       animation-range: cover 10% cover 75%;
     }
 
+    /* Testimonials: the oversized gold quote mark draws itself in (stroke-dashoffset). */
+    [data-quote-mark] path {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
+      animation-name: ctr-thread;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-duration: auto;
+      animation-timeline: view();
+      animation-range: entry 10% cover 45%;
+    }
+
+    /* Horses: the dashed ring around the placeholder medallion turns with scroll; the horse mark
+       inside is a separate element and never rotates. */
+    [data-horse-ring] {
+      animation-name: ctr-ring;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-duration: auto;
+      animation-timeline: view();
+      animation-range: cover 0% cover 100%;
+    }
+
     /* Star row: the gold fill grows in from the inline start (reuses ctr-draw: scale 0 1 -> 1 1). */
     [data-star-row] [data-star-fill] {
       transform-origin: 0 50%;
@@ -138,6 +169,51 @@
     [dir="rtl"] [data-star-row] [data-star-fill] {
       transform-origin: 100% 50%;
     }
+  }
+}
+
+/* ---- FAQ: gold rule under an open question; Contact: gold underline on focus ---------- */
+/* Both are transitions/one-shots (not scroll timelines). Their end states are static, so with
+   reduced motion the rule and the underline simply appear. */
+.faq-item > summary {
+  position: relative;
+}
+.faq-item[open] > summary::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 1.25rem; /* summary's px-5 */
+  bottom: 0;
+  width: 4.5rem;
+  height: 1px;
+  background: linear-gradient(to right, var(--color-gold), color-mix(in oklab, var(--color-gold) 30%, transparent));
+  transform-origin: left;
+  pointer-events: none;
+}
+html[dir="rtl"] .faq-item[open] > summary::after {
+  background: linear-gradient(to left, var(--color-gold), color-mix(in oklab, var(--color-gold) 30%, transparent));
+  transform-origin: right;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .faq-item[open] > summary::after {
+    animation: ctr-draw var(--dur-3) var(--ease-out-soft) both;
+  }
+}
+
+.field {
+  background-image: linear-gradient(var(--color-gold), var(--color-gold));
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  background-size: 0% 2px;
+}
+html[dir="rtl"] .field {
+  background-position: right bottom;
+}
+.field:focus-visible {
+  background-size: 100% 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .field {
+    transition: background-size var(--dur-2) var(--ease-out-soft);
   }
 }
 
