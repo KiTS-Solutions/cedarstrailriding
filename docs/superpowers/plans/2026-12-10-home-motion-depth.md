@@ -17,11 +17,11 @@
 - Every string through `src/i18n/locales/{en,ar,fr}.json` + `useTranslations()`. New keys: EN copy as given in Task 1, AR/FR drafts, all logged in `src/i18n/REVIEW_NOTES.md` under a "2026-12-10 (Phase 10)" heading.
 - Numbers on screen come from `brief/05_site_facts.json` via `src/data/*` — never typed into a component or locale string.
 - Animate only `transform`, `translate`, `scale`, `rotate`, `opacity` (and SVG `stroke-dashoffset`). Never layout properties.
-- Nothing animated over a playing `<video>`: no canvas, `filter`, `backdrop-filter`, `mix-blend-mode`, moving highlight or drawing SVG on top of one. Transforms on the video's own box are fine.
+- Over a playing `<video>` (the rule as Phase 9 / PR #35 actually measured it): no `filter`, `backdrop-filter`, `mix-blend-mode`, large or full-bleed layers that repaint every frame (the old light shafts), and no pointer-driven highlight gradient. A WebGL canvas is allowed only inside an opaque panel, never transparent directly over footage. Allowed: `transform`/`opacity` on cards, text and small SVG draws (the existing h2 reveals already do this), and transforms on the video's own box.
 - All new motion is scroll-driven, pointer-driven, or one-shot ≤ 1.5 s. No autoplaying loops longer than 5 s.
 - `prefers-reduced-motion: reduce` → nothing new moves, no 3D chunk is requested, static fallbacks show.
 - Server HTML shows the finished state; with JS off, every piece of content is visible.
-- RTL: effects mirror under `html[dir="rtl"]`; no horizontal overflow on any `/ar/` page at 375 or 1440.
+- RTL: layout-direction effects (line draws, drifts, thread, ridge camera) mirror under `html[dir="rtl"]`; pointer-follow tilt stays physical; no horizontal overflow on any `/ar/` page at 375 or 1440.
 - Text reveals are per word, never per letter (Arabic joining).
 - Fonts only via `--font-display` / `--font-body`; easing/duration via `--ease-*` / `--dur-*`.
 - 3D chunk (OGL + engine + scenes + shaders) ≤ 50 KB gzipped (51 200 bytes), self-hosted, no new CSP origins.
@@ -114,7 +114,7 @@ git commit -m "feat(p10): data-derived home stats, ride-step and stat strings"
 - `motion-math.ts`:
   - `clamp01(v: number): number`
   - `sectionProgress(top: number, height: number, vh: number): number`: 0 when the box's top is at the viewport bottom, 1 when its bottom is at the viewport top.
-  - `tiltAngles(x: number, y: number, rect: {left:number;top:number;width:number;height:number}, maxDeg: number, rtl: boolean): { rx: number; ry: number }`
+  - `tiltAngles(x: number, y: number, rect: {left:number;top:number;width:number;height:number}, maxDeg: number): { rx: number; ry: number }`: physical, not logical, so the card tilts toward the cursor in both directions and is never flipped in RTL
   - `easeOutCubic(t: number): number`
   - `countValue(target: number, t: number): number`
   - `formatCount(value: number, decimals: number): string`
@@ -139,13 +139,16 @@ git commit -m "feat(p10): data-derived home stats, ride-step and stat strings"
   - `type Governor = { tier: Tier; samples: number[]; warmup: number }`
   - `createGovernor(tier: Tier): Governor`
   - `stepGovernor(g: Governor, frameMs: number): Governor`
+  - `resumeGovernor(g: Governor): Governor`
 
 Values pinned by the spec:
 - `TIERS[1] = { dpr: 1.0, cols: 48, rows: 24, cedarPoints: 1500 }`.
 - `TIERS[2] = { dpr: 1.5, cols: 96, rows: 48, cedarPoints: 4000 }`. The engine uses `min(devicePixelRatio, dpr)`.
 - `can3D` is false when any of these hold: reducedMotion, saveData, `!webgl`, sessionOff, or `deviceMemory !== undefined && deviceMemory <= 2`.
 - `initialTier` returns 1 for `coarse || narrow`, else 2.
-- The governor ignores the first 10 frames. It then keeps a 60-sample window, and when the window mean is above 22 ms it drops one tier and clears the window. Tier 0 is terminal.
+- The governor ignores the first 10 frames. It then keeps a 60-sample window, and when the window mean is above the threshold it drops one tier and clears the window. Tier 0 is terminal.
+- The threshold is 22 ms by default. **30 fps-capped devices** (e.g. iOS low-power mode, which can cap rAF at 30 fps; verify on device) are a deliberate choice to keep 3D: if the first full window's median is in [30, 36] ms with p90 ≤ 40 ms, the governor switches to capped mode with a 40 ms threshold.
+- `resumeGovernor(g: Governor): Governor` resets `warmup` to 3 and must be called whenever rAF restarts (mount re-entry, `pageshow`, tier rebuild), so one long gap never poisons the window.
 
 Algorithms the signatures don't determine:
 - **Heightmap:** seeded value-noise fBm (4 octaves) times a ridge profile that peaks along the depth midline, normalised so `0 ≤ y ≤ height`.
@@ -161,7 +164,7 @@ Algorithms the signatures don't determine:
 
 - [ ] **Step 1: Write the failing tests.** In `tests/unit/motion-math.test.ts`:
   - `sectionProgress(800, 400, 800) === 0`, `sectionProgress(-400, 400, 800) === 1`, and it is monotonic in between;
-  - `tiltAngles` at the rect centre gives `{0,0}`; at the right edge `ry === maxDeg` LTR and `ry === -maxDeg` RTL; at the top edge `rx === maxDeg`;
+  - `tiltAngles` at the rect centre gives `{0,0}`; at the right edge `ry === maxDeg`; at the top edge `rx === maxDeg`;
   - `countValue(4.9, 0) === 0`, `countValue(4.9, 1) === 4.9`, and it is monotonic;
   - `formatCount(4.9, 1) === "4.9"`, `formatCount(8, 0) === "8"`;
   - `activeStep([100, 400, 700, 1000], 450) === 1`.
@@ -173,7 +176,7 @@ Algorithms the signatures don't determine:
   - every `sampleCedar(500, 3)` target satisfies `pointInPolygon` (z ignored);
   - `cedarOutline()` is symmetric: for each point (x, y), (−x, y) is on the outline within 1e-6;
   - `can3D` is false for each disqualifier alone and true for a clean env with `deviceMemory: 4` or `undefined`;
-  - the governor fed 10 frames of 100 ms keeps its tier (warm-up); fed 60 frames of 30 ms after warm-up drops 2→1, then 60 more drops 1→0, which is terminal; fed 16 ms frames it never drops.
+  - the governor fed 10 frames of 100 ms keeps its tier (warm-up); fed 60 frames of 30 ms after warm-up drops 2→1, then 60 more drops 1→0, which is terminal; fed 16 ms frames it never drops; fed a steady 33 ms (±1 ms) it enters capped mode and never drops; a single 500 ms interval right after `resumeGovernor` doesn't move the mean.
 
 - [ ] **Step 2: Run them.** `npm run test:unit`. Expected: FAIL (modules missing).
 - [ ] **Step 3: Implement the five modules** to the interfaces above.
@@ -248,7 +251,7 @@ Loader rules:
   - `sessionOff` = `sessionStorage.getItem("ctr-3d-off") === "1"`;
   - `webgl` = a throwaway `canvas.getContext("webgl2") ?? getContext("webgl")` check, released with `WEBGL_lose_context`.
 - If 3D is allowed, wait for the hero to reach `data-mode="play"` (watch `[data-hero]` with a MutationObserver), or 4 s after `load`, whichever is first.
-- Then attach one IntersectionObserver with `rootMargin: "100% 0px"` to all mounts. The first intersection triggers `import("./scene3d-engine.ts")` and `start(...)`.
+- Then attach one IntersectionObserver with `rootMargin: "50% 0px"` to each mount's closest `section`, **not the mount itself**: `#about` and `#trails` are `.defer-render` (`content-visibility: auto`), which makes observing descendants unreliable until they render. The first intersection triggers `import("./scene3d-engine.ts")` and `start(...)`. Verify at 375×812 and 1440×900 that `#about` is not in range at scroll 0; that's what keeps the chunk out of Lighthouse and the initial load.
 - Fallback drawing (frontmatter, at build time):
   - ridge: `ridgeSilhouettes({seed: 11, layers: 4, samples: 64})` as stacked `<path>`s, back layers lighter (sand → cedar-soft → cedar-deep), plus `lines` gold strokes across the front faces, each a `<path data-trail-line>`;
   - cedar: the outline as a gold `<polygon>` on transparent.
@@ -256,6 +259,7 @@ Loader rules:
 
 - [ ] **Step 1: Write the failing tests.** These mount in Tasks 6–7; expect them red until then.
   - `fallbacks are server-rendered`: the raw HTML of `/` contains `data-scene3d="ridge"` and `data-scene3d="cedar"`, each with an `<svg data-scene3d-fallback`.
+  - `no 3D code at the top of the page`: at 375×812 and 1440×900, wait 6 s after `load` without scrolling; no request matches `/scene3d-engine/`.
   - `reduced motion requests no 3D code`: under reduce, record requests while scrolling to `#trails` and `#about`; none match `/scene3d-engine/`.
 - [ ] **Step 2: Implement** the component, the loader and an engine stub `src/scripts/three-d/scene3d-engine.ts` exporting `start` as a no-op. Import `initScene3D` from the home `<script>`.
 - [ ] **Step 3:** `npm run check` and `npm run build`. Then `ls dist/_astro | grep scene3d-engine`: expect a separate chunk.
@@ -306,14 +310,14 @@ Layout:
   - each `article[data-pathway]` gets `data-tilt` and the image gets `data-tilt-depth`; the `ul` gets `data-stagger`;
   - the click handler that sets `viewTransitionName` must first clear the inline `--rx/--ry` so the morph captures an untilted card.
 - **`#about`:**
-  - remove `AmbientBackdrop` (the cedar canvas must not sit over video); the background becomes solid `bg-cedar-deep` with a static radial gold glow (CSS gradient, no filter);
-  - grid `md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]`: `<Scene3D scene="cedar">` in the first column, text in the second (start-aligned);
+  - keep the gallop `AmbientBackdrop` (per spec §6.3);
+  - grid `md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]`: the first column is an **opaque panel** (`bg-cedar-deep`, rounded, with a static radial gold glow from a CSS gradient, no filter) holding `<Scene3D scene="cedar">`, so the canvas never sits transparently over the footage; text in the second column (start-aligned);
   - the quote becomes `<WordReveal as="blockquote">`;
   - below the grid, `<StatsRow>` shows 4 `CountUp`s: `googleRating` (1 decimal), `trailCount`, `trekDays.max`, `shortestRideMinutes`, with the labels from Task 1.
 
-- [ ] **Step 1:** The Task 3 tests for word reveal, count-up and tilt are the failing tests here. Add one more: `about band carries no video` — `#about video` has count 0.
+- [ ] **Step 1:** The Task 3 tests for word reveal, count-up and tilt are the failing tests here. Add one more: `the cedar sits in an opaque panel` — the computed `background-color` alpha of `[data-scene3d="cedar"]`'s parent panel is 1.
 - [ ] **Step 2: Implement.**
-- [ ] **Step 3: Run** `npx playwright test -g "Depth primitives|Scene3D|Motion system|pathway|Phase 10" --project=chromium`. Expected: the Task 3 tests pass and the existing "home pathway card morphs into the destination band" passes. "Phase 10 content" may still fail on ride steps; that is fixed in Task 7.
+- [ ] **Step 3: Run** `npx playwright test -g "Depth primitives|Scene3D|Motion system|pathway|Phase 10|Ambient clips" --project=chromium`. Expected: the Task 3 tests pass and the existing "home pathway card morphs into the destination band" passes. "Phase 10 content" may still fail on ride steps; that is fixed in Task 7.
 - [ ] **Step 4: Commit.** `git commit -m "feat(p10): tilting pathways; About split with cedar mount, word-reveal quote and stats"`
 
 ### Task 7: Trails ridge band and the ride-steps section (§6.4, §6.5)
@@ -363,7 +367,7 @@ Layout:
 
 What changes:
 - **Treks:**
-  - only the clip panel parallaxes (`translate: 0 6% → 0 -6%` on its own view timeline); the text column stays static, because it sits over the mirrored backdrop;
+  - the text column and the clip panel move at different scroll speeds (spec §6.7): the clip `translate: 0 6% → 0 -6%`, the text `0 -3% → 0 3%`, each on its own view timeline. Transform only, which the placement rule allows;
   - `<TrekScale>` under the lead: an 8-segment gold line drawn with `ctr-draw`, markers at `min`, `riverMax` and `max` with their numbers (`aria-hidden`), and the existing `nav.treksDesc` as the visible caption.
 - **Groups bento:**
   - from `md`: a 2-column grid; the group clip (`AmbientVideo`) spans 2 rows with `data-tilt="plain"`;
@@ -392,7 +396,7 @@ What changes:
 - **Horses:**
   - the grid gets `data-stagger`;
   - add a dashed gold ring around the placeholder medallion that rotates with scroll (`rotate: -30deg → 30deg` on a view timeline); the horse mark itself never rotates;
-  - **no tilt**, because the cards sit over the playing group backdrop;
+  - cards get `data-tilt="plain"` (spec §6.9): a transform-only tilt on opaque cards, with no highlight gradient over the backdrop footage;
   - no names are added.
 - **Testimonials:**
   - an oversized gold “ mark above the grid that draws in (SVG `stroke-dashoffset`);
@@ -511,8 +515,8 @@ The measurement repeats PR #35's method:
 - 3 runs each;
 - flags: `--url`, `--viewport 1440x900|375x812`, `--cpu <rate>` (CDP `Emulation.setCPUThrottlingRate`), `--runs`.
 
-- [ ] **Step 1: Write the script.** Run it on `redesign/v2` (`git stash`/worktree) for the baseline, then on this branch.
-- [ ] **Step 2: Check the thresholds.** At 1440×900 with no throttle, dropped frames must be ≤ 8% and frames over 50 ms ≤ 2. At 375×812 with `--cpu 4`, dropped frames must be ≤ 8%. If either fails, tune in this order:
+- [ ] **Step 1: Write the script.** Per run it also records each mount's final `data-tier`, whether `data-ready` was ever set, and `sessionStorage["ctr-3d-off"]`. It **fails the run** if neither scene actually drew (a vacuous pass from measuring the static illustration). Headless WebGL is likely software-rendered, so the governor may bail: if it does, measure once more with the governor hook off and report both numbers. Run it on `redesign/v2` (worktree) for the baseline, then on this branch.
+- [ ] **Step 2: Check the thresholds.** At 1440×900 with no throttle, dropped frames must be ≤ 8% and frames over 50 ms ≤ 2. At 375×812 with `--cpu 4`, dropped frames must be ≤ 8%. Emulation is not evidence for phone GPUs: the PR must state that the phone bar is **unverified** until the real-device pass (mid-range Android plus an iPhone, including low-power mode) is done. If either fails, tune in this order:
   1. the TIERS values, especially `TIERS[1]`;
   2. the `TrailThread` count;
   3. the stagger ranges.
@@ -527,11 +531,11 @@ The measurement repeats PR #35's method:
 - Modify: `CLAUDE.md` (Locked build decisions: a "Home motion & 3D" bullet covering the engine, the single canvas, the gate and governor, `ctr-3d-off`, the placement rule, the budget script and `measure-frames.mjs`)
 - Modify: `README.md` (scripts list: `check:3d-budget`, `measure-frames`)
 - Modify: `docs/OWNER_SIGNOFF.md` (new item: approve the ride-step and stat copy, EN plus AR/FR)
-- Regenerate: `docs/signoff/full/*-home-*.jpg` and the fold shots via `node scripts/signoff/capture-screenshots.mjs`
+- Regenerate: `docs/signoff/full/*-home-*.jpg` and the fold shots via `node scripts/signoff/capture-screenshots.mjs`, then rebuild the sign-off PDF (`docs/signoff/CTR-website-signoff-pack-*.pdf`) with the existing `scripts/signoff/` pipeline (`build-assets.py` → `render-pdf-html.py` → `html-to-pdf.mjs`)
 
 - [ ] **Step 1: Update the docs** listed above.
 - [ ] **Step 2: Run the final gate.** `npm run check && npm run build && npm run test:unit && npm run test:e2e && npm run check:3d-budget`. Expected: all green, and the totals go into the PR body.
-- [ ] **Step 3: Regenerate the screenshots** and commit them.
+- [ ] **Step 3: Regenerate the screenshots and the sign-off PDF**, and commit them. Tell KiTS the owner's copy is now stale and needs re-sending.
 - [ ] **Step 4: Push** `redesign/p10-motion` and open a PR into `redesign/v2`. The PR body includes:
   - a summary;
   - the frame and Lighthouse numbers before and after;
