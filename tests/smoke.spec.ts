@@ -2981,6 +2981,50 @@ test.describe("3D engine", () => {
     expect(await page.evaluate(() => (window as unknown as { __programs: number }).__programs)).toBe(3);
   });
 
+  test("a mount scrolled in while its scene is still being built keeps its fallback and gets no data-ready until the build completes", async ({ page }) => {
+    test.setTimeout(45_000);
+    await governorOff(page);
+    // Hold the two things that advance a build (idle callbacks and animation frames) behind a gate the
+    // test opens, so "the build is still pending" is a state we control rather than a race with the CPU.
+    await page.addInitScript(() => {
+      const w = window as unknown as { __open: () => void };
+      const held: Array<() => void> = [];
+      let open = false;
+      const idle = window.requestIdleCallback.bind(window);
+      const frame = window.requestAnimationFrame.bind(window);
+      window.requestIdleCallback = ((cb: IdleRequestCallback, opts?: IdleRequestOptions) => {
+        if (open) return idle(cb, opts);
+        held.push(() => idle(cb, opts));
+        return 1;
+      }) as typeof window.requestIdleCallback;
+      window.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+        if (open) return frame(cb);
+        held.push(() => frame(cb));
+        return 1;
+      }) as typeof window.requestAnimationFrame;
+      w.__open = () => {
+        open = true;
+        for (const release of held.splice(0)) release();
+      };
+    });
+    await page.goto("/", { waitUntil: "load" });
+    await tiersSet(page);
+    const fallbackOpacity = () => page.locator(`${CEDAR} [data-scene3d-fallback]`).evaluate((el) => getComputedStyle(el).opacity);
+
+    // Straight to the cedar: the engine loads, the canvas is parented into the mount, but no build slice can run.
+    await centre(page, CEDAR);
+    await expect(page.locator(`${CEDAR} ${CANVAS}`)).toHaveCount(1, { timeout: 10_000 });
+    await page.waitForTimeout(600);
+    await expect(page.locator(`${CEDAR}[data-ready]`)).toHaveCount(0);
+    expect(await fallbackOpacity()).toBe("1");
+    await expect(page.locator(`${CEDAR} [data-scene3d-fallback]`)).toBeVisible();
+
+    // The build now proceeds (in frame slices, the mount being on screen) and only then is the mount marked ready.
+    await page.evaluate(() => (window as unknown as { __open: () => void }).__open());
+    await expect(page.locator(`${CEDAR}[data-ready] ${CANVAS}`)).toBeVisible({ timeout: 10_000 });
+    await expect.poll(fallbackOpacity, { timeout: 5_000 }).toBe("0");
+  });
+
   test.describe("phone", () => {
     test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 

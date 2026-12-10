@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mulberry32 } from "../../src/scripts/three-d/rng.ts";
 import {
   buildTerrain,
@@ -399,6 +400,58 @@ test("start-up builders run in several slices and give exactly the synchronous r
   assert.ok(bytes(c.value.target).equals(bytes(cSync.target)));
   assert.ok(bytes(c.value.start).equals(bytes(cSync.start)));
   assert.ok(bytes(c.value.delay).equals(bytes(cSync.delay)));
+});
+
+// Frozen from commit 8fd887e, the last commit before the builders became generators (they were
+// plain loops then). sha1 of every output array's bytes; the slicing test above only proves the
+// sliced run equals the drained one, this pins the numbers themselves.
+const FROZEN_SHA1: Record<string, string> = {
+  "t2.terrain.positions": "0ce5e01509bc5298df7382141b50c86723affdd6",
+  "t2.terrain.normals": "952de8429bc8f6535611fc23f2b7999a89bb3fab",
+  "t2.ribbons.positions": "f04073b330709c75da7a0efc1356fc4027b65662",
+  "t2.ribbons.along": "e38928ec60e4e78ad39171c817b5d9406018ea65",
+  "t2.ribbons.line": "57e49742ae48e4ce115883fcd8d23573ac165214",
+  "t2.cedar4000.target": "56a03a2800f0fc12ee89d17b312a514836aa1401",
+  "t2.cedar4000.start": "0342254251e6b6c40652f92331cf1180f346a114",
+  "t2.cedar4000.delay": "9edfe02193a4c07dd2350d99231559d9d4d87413",
+  "t1.terrain.positions": "08bf6d12861d26c8e19d2350fb3735bf8ef6c5de",
+  "t1.terrain.normals": "cebcd8a9d014b8d04b39abd8e9290e0c044bab33",
+  "t1.ribbons.positions": "a0e5fb42627899533117e96d1a3515acf092edc2",
+  "t1.ribbons.along": "44ae04e7ba64d8dd41d61bfb02cda6ecfebf9413",
+  "t1.ribbons.line": "f88da72557e62edf5cfa2131c762f4d4e7f3f7cf",
+  "t1.cedar1500.target": "c7df537aeccbb98c1d8806d31612e8b0af5e40ea",
+  "t1.cedar1500.start": "52b56e030ced645bdb52ad7b0449708518f57b42",
+  "t1.cedar1500.delay": "c5b3f1b892871d6d48d0df4945fd5322b6f2d604",
+  "cedar2000.target": "ed3efed7df0e566dfc16ba2122901dd1c2db638b",
+  "cedar2000.start": "90fdeae22596dce36eabe521dbeb73f2eaaff235",
+  "cedar2000.delay": "ac2e6245d1506d9ef1b1c671dca10137bead379a",
+};
+
+const sha1 = (a: Float32Array): string => createHash("sha1").update(bytes(a)).digest("hex");
+
+test("scene builders still produce the arrays the pre-generator code produced (frozen sha1, tiers 2 and 1)", () => {
+  const got: Record<string, string> = {};
+  for (const [tier, cols, rows, width, cedar, halfWidth] of [
+    [2, 96, 48, 34, 4000, 0.06],
+    [1, 48, 24, 22, 1500, 0.09],
+  ] as const) {
+    const t = buildTerrain({ seed: 11, cols, rows, width, depth: 10, height: 4 });
+    got[`t${tier}.terrain.positions`] = sha1(t.positions);
+    got[`t${tier}.terrain.normals`] = sha1(t.normals);
+    const r = buildTrailRibbons(facetSurface(t), { count: 9, seed: 5, segments: cols * 2, halfWidth, lift: 0.05 });
+    got[`t${tier}.ribbons.positions`] = sha1(r.positions);
+    got[`t${tier}.ribbons.along`] = sha1(r.along);
+    got[`t${tier}.ribbons.line`] = sha1(r.line);
+    const c = sampleCedar(cedar, 7);
+    got[`t${tier}.cedar${cedar}.target`] = sha1(c.target);
+    got[`t${tier}.cedar${cedar}.start`] = sha1(c.start);
+    got[`t${tier}.cedar${cedar}.delay`] = sha1(c.delay);
+  }
+  const c2 = sampleCedar(2000, 7);
+  got["cedar2000.target"] = sha1(c2.target);
+  got["cedar2000.start"] = sha1(c2.start);
+  got["cedar2000.delay"] = sha1(c2.delay);
+  assert.deepEqual(got, FROZEN_SHA1);
 });
 
 test("withCleanup frees what an abandoned or failed build had created, and nothing once it finished", () => {
