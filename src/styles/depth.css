@@ -89,7 +89,9 @@
       animation-fill-mode: both;
       animation-duration: auto;
       animation-timeline: view();
-      animation-range: cover calc(var(--i, 0) * 5%) cover calc(28% + var(--i, 0) * 5%);
+      /* `entry` (not `cover`): finished by the time the child is fully inside the viewport, so a
+         child anywhere on screen, even the last of a wrapped row, is never left half-revealed. */
+      animation-range: entry calc(var(--i, 0) * 4%) entry calc(60% + var(--i, 0) * 4%);
     }
     /* Phone carousels scroll sideways: the block-axis timeline is meaningless there. */
     @media (max-width: 639px) {

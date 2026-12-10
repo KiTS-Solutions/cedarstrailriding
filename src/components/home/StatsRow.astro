@@ -21,19 +21,25 @@ const stats = [
 ];
 ---
 
-<dl class:list={["grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4", className]} data-stagger>
+{/* The cedar-deep backing keeps the numbers and labels AA-legible over the gallop footage (an alpha
+    fill, not a filter: nothing here repaints per video frame). */}
+<ul
+  role="list"
+  class:list={["grid grid-cols-2 gap-x-4 gap-y-8 rounded-2xl bg-cedar-deep/90 p-6 md:grid-cols-4 md:p-8", className]}
+  data-stagger
+>
   {
     stats.map((stat, i) => (
-      <div style={`--i:${i}`} class="border-s border-gold/40 ps-4">
+      <li style={`--i:${i}`} class="border-s border-gold/40 ps-4">
         <CountUp
           value={stat.value}
           decimals={stat.decimals}
           label={stat.label}
           class="flex flex-col"
-          valueClass="font-display text-4xl font-semibold tabular-nums text-gold md:text-5xl"
-          labelClass="mt-1 text-sm text-warm-white/85"
+          valueClass="font-display text-4xl font-semibold tabular-nums text-gold-bright md:text-5xl"
+          labelClass="mt-1 text-sm text-warm-white"
         />
-      </div>
+      </li>
     ))
   }
-</dl>
+</ul>

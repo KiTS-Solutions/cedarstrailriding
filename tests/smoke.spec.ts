@@ -2276,6 +2276,49 @@ test.describe("Depth primitives", () => {
     });
   });
 
+  test.describe("stagger reveal", () => {
+    test.use({ reducedMotion: "no-preference" });
+
+    for (const viewport of [
+      { width: 375, height: 812 },
+      { width: 1440, height: 900 },
+    ]) {
+      test(`every revealed stat is fully visible once centred (${viewport.width}x${viewport.height})`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await page.goto("/");
+        const stats = page.locator("[data-stat]");
+        expect(await stats.count()).toBe(4);
+        for (let i = 0; i < 4; i++) {
+          const stat = stats.nth(i);
+          await stat.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+          await page.waitForTimeout(400);
+          const opacity = await stat.evaluate((el) => Number(getComputedStyle(el.closest("[data-stagger] > *")!).opacity));
+          expect(opacity, `stat ${i} opacity when centred`).toBe(1);
+        }
+      });
+    }
+
+    test("pathway cards still stagger in from below the fold", async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto("/");
+      const items = page.locator("[data-pathways] [data-stagger] > li");
+      const opacities = async (): Promise<number[]> =>
+        items.evaluateAll((els) => els.map((el) => Number(getComputedStyle(el).opacity)));
+      // Card tops just inside the bottom edge: the reveal has barely begun.
+      await items.first().evaluate((el) => {
+        window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - innerHeight + 40, behavior: "instant" });
+      });
+      await page.waitForTimeout(300);
+      const early = await opacities();
+      expect(Math.min(...early), `early opacities ${early}`).toBeLessThan(1);
+      // Staggered: later cards trail earlier ones.
+      expect(early[2]).toBeLessThanOrEqual(early[0]);
+      await items.first().evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await page.waitForTimeout(400);
+      expect(await opacities()).toEqual([1, 1, 1]);
+    });
+  });
+
   test.describe("tilt transitions", () => {
     test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
 
