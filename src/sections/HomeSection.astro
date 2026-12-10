@@ -1,7 +1,7 @@
 ---
 import { useTranslations, path, withBase, type Locale } from "../i18n";
 import { trailsIn } from "../data/trails";
-import { HOME_TRAIL_GROUPS } from "../data/homeStats";
+import { HOME_TRAIL_GROUPS, homeStats } from "../data/homeStats";
 import { testimonials } from "../data/testimonials";
 import { faqItems } from "../data/faq";
 import { horses, HORSE_PLACEHOLDER_COUNT } from "../data/horses";
@@ -18,6 +18,7 @@ import AmbientBackdrop from "../components/AmbientBackdrop.astro";
 import WordReveal from "../components/WordReveal.astro";
 import Scene3D from "../components/Scene3D.astro";
 import StatsRow from "../components/home/StatsRow.astro";
+import RideSteps from "../components/home/RideSteps.astro";
 import Icon from "../components/Icon.astro";
 import { footageClips, v2Clips } from "../data/heroMedia";
 
@@ -128,17 +129,32 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
   <StatsRow locale={locale} class="mx-auto mt-12 max-w-6xl md:mt-16" />
 </section>
 
-<section id="trails" class="defer-render mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
-  <h2 class="text-center font-display text-3xl font-semibold text-cedar-deep" data-reveal>{t("home.trailsHeading")}</h2>
-  {/* No tabindex: the cards' own links already give keyboard users a way into the phone carousel. */}
-  <div class="snap-row mt-8 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3" role="group" aria-label={t("home.trailsHeading")}>
-    {trailsIn(...HOME_TRAIL_GROUPS).map((trail) => <TrailCard trail={trail} locale={locale} />)}
+<section id="trails" class="defer-render pb-12 sm:pb-16">
+  {/* Full-bleed ridge band; the heading sits in its sky. The sky is an explicit warm-white -> sand
+      gradient behind the scene (cedar-deep text on it is ~9:1 at its darkest), so the contrast does
+      not depend on what the scene draws. Below lg the heading sits above the scene instead of over it. The cards below overlap the dark front ridge slightly. */}
+  <div class="relative bg-gradient-to-b from-warm-white to-sand">
+    <h2
+      class="relative px-4 pb-4 pt-12 text-center font-display text-3xl font-semibold text-cedar-deep lg:absolute lg:inset-x-0 lg:top-[7%] lg:z-10 lg:p-0 lg:text-4xl"
+      data-reveal
+    >
+      {t("home.trailsHeading")}
+    </h2>
+    <Scene3D scene="ridge" lines={homeStats.trailCount} />
   </div>
-  <p class="mt-6 text-center text-sm text-ink/70">{t("home.customNote")}</p>
-  <div class="mt-4 text-center">
-    <a href={path("/contact/", locale)} class="btn-primary">{t("cta.plan")}</a>
+  <div class="mx-auto -mt-6 max-w-6xl px-4 sm:-mt-10 sm:px-6">
+    {/* No tabindex: the cards' own links already give keyboard users a way into the phone carousel. */}
+    <div class="snap-row sm:grid-cols-2 sm:gap-6 lg:grid-cols-3" role="group" aria-label={t("home.trailsHeading")} data-stagger>
+      {trailsIn(...HOME_TRAIL_GROUPS).map((trail, i) => <TrailCard trail={trail} locale={locale} staggerIndex={i} />)}
+    </div>
+    <p class="mt-6 text-center text-sm text-ink/70">{t("home.customNote")}</p>
+    <div class="mt-4 text-center">
+      <a href={path("/contact/", locale)} class="btn-primary">{t("cta.plan")}</a>
+    </div>
   </div>
 </section>
+
+<RideSteps locale={locale} />
 
 <TrailRibbon />
 

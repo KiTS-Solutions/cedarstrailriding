@@ -2204,6 +2204,93 @@ test.describe("Phase 10 content", () => {
   });
 });
 
+test.describe("Ride steps and ridge band", () => {
+  for (const route of ["/", "/ar/", "/fr/"]) {
+    test(`ride steps are an ordered list of four (${route})`, async ({ page }) => {
+      await page.goto(route);
+      const items = page.locator("#ride-steps ol > li");
+      await expect(items).toHaveCount(4);
+      for (let i = 0; i < 4; i++) await expect(items.nth(i).locator("h3")).not.toHaveText("");
+      await expect(page.locator("#ride-steps")).not.toHaveClass(/defer-render/);
+    });
+  }
+
+  test("ride step 4 names the shortest ride", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("#ride-steps ol > li").nth(3)).toContainText("40 min");
+    await expect(page.locator("#ride-steps")).not.toContainText("{shortest}");
+  });
+
+  test.describe("desktop", () => {
+    test.use({ viewport: { width: 1440, height: 900 } });
+
+    test("the active ride step follows the scroll", async ({ page }) => {
+      await page.goto("/");
+      const section = page.locator("#ride-steps");
+      const items = page.locator("#ride-steps ol > li");
+      const visual = page.locator("#ride-steps [data-ride-visual]");
+      expect(await visual.evaluate((el) => getComputedStyle(el).position)).toBe("sticky");
+      for (let i = 0; i < 4; i++) {
+        await items.nth(i).evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+        await expect(section).toHaveAttribute("data-active", String(i));
+        await expect(items.nth(i)).toHaveAttribute("aria-current", "step");
+        await expect(page.locator("#ride-steps [aria-current='step']")).toHaveCount(1);
+      }
+    });
+  });
+
+  test.describe("phone", () => {
+    test.use({ viewport: { width: 375, height: 812 } });
+
+    test("ride steps don't pin on phones", async ({ page }) => {
+      await page.goto("/");
+      const visual = page.locator("#ride-steps [data-ride-visual]");
+      expect(await visual.evaluate((el) => getComputedStyle(el).position)).not.toBe("sticky");
+      const shown = await page
+        .locator("#ride-steps [data-still]")
+        .evaluateAll((els) => els.filter((el) => getComputedStyle(el).display !== "none").length);
+      expect(shown).toBe(1);
+    });
+  });
+
+  test("the ridge band draws one gold line per home trail", async ({ page }) => {
+    await page.goto("/");
+    const cards = await page.locator("#trails [data-trail-card]").count();
+    expect(cards).toBeGreaterThan(0);
+    await expect(page.locator('#trails [data-scene3d="ridge"] [data-trail-line]')).toHaveCount(cards);
+  });
+
+  test("the trails heading is legible over the ridge sky", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    const ratio = await page.locator("#trails h2").evaluate((h) => {
+      const parse = (c: string): [number, number, number] => {
+        const probe = document.createElement("canvas").getContext("2d")!;
+        probe.fillStyle = c;
+        probe.fillRect(0, 0, 1, 1);
+        const d = probe.getImageData(0, 0, 1, 1).data;
+        return [d[0], d[1], d[2]];
+      };
+      const lum = ([r, g, b]: [number, number, number]): number => {
+        const f = (v: number): number => {
+          const x = v / 255;
+          return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+        };
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+      };
+      // Worst case: the darker end of the sky gradient the heading can sit on.
+      const band = h.parentElement!;
+      const sky = getComputedStyle(band).backgroundImage;
+      const stops = [...sky.matchAll(/rgb\([^)]*\)|oklab\([^)]*\)|oklch\([^)]*\)|color\([^)]*\)/g)].map((m) => m[0]);
+      const text = lum(parse(getComputedStyle(h).color));
+      const worst = Math.min(...stops.map((c) => lum(parse(c))));
+      const [hi, lo] = text > worst ? [text, worst] : [worst, text];
+      return (hi + 0.05) / (lo + 0.05);
+    });
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
 // Phase 10 shared primitives (tilt, stagger, word reveal, count-up, trail thread). The markup is
 // mounted on home sections in later tasks: word reveal / count-up / pathway tilt (Task 6), trail
 // cards (Task 7), trail thread (Task 9). Every test asserts its locators exist first, so it can't
