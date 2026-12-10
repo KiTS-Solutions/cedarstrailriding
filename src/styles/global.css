@@ -275,6 +275,40 @@
     translate: 14% 0;
   }
 }
+/* Reverse twins for the second ribbon row: it starts shifted and settles, so it travels the other way. */
+@keyframes ctr-drift-rev {
+  from {
+    translate: -14% 0;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+@keyframes ctr-drift-rev-rtl {
+  from {
+    translate: 14% 0;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+/* Treks: the clip panel and the text column pass each other at different speeds. */
+@keyframes ctr-treks-clip {
+  from {
+    translate: 0 6%;
+  }
+  to {
+    translate: 0 -6%;
+  }
+}
+@keyframes ctr-treks-text {
+  from {
+    translate: 0 -3%;
+  }
+  to {
+    translate: 0 3%;
+  }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   /* Cross-document page transitions (Chrome/Edge 126+, Safari 18.2+; others navigate as
@@ -347,6 +381,47 @@ animation-name: ctr-drift;
     }
     [dir="rtl"] [data-marquee-track] {
       animation-name: ctr-drift-rtl;
+    }
+    [data-marquee-track-reverse] {
+      animation-name: ctr-drift-rev;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-duration: auto;
+      animation-timeline: view();
+      animation-range: cover 0% cover 100%;
+    }
+    [dir="rtl"] [data-marquee-track-reverse] {
+      animation-name: ctr-drift-rev-rtl;
+    }
+
+    /* Treks parallax (translate only; the clip is a playing video, so nothing else may touch it). */
+    [data-treks-clip],
+    [data-treks-text] {
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-duration: auto;
+      animation-timeline: view();
+      animation-range: cover 0% cover 100%;
+    }
+    [data-treks-clip] {
+      animation-name: ctr-treks-clip;
+    }
+    [data-treks-text] {
+      animation-name: ctr-treks-text;
+    }
+
+    /* Trek day scale: each day's gold segment draws in turn from the inline start. */
+    [data-trek-seg] {
+      transform-origin: left;
+      animation-name: ctr-draw;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-duration: auto;
+      animation-timeline: view();
+      animation-range: entry calc(var(--i, 0) * 4%) entry calc(60% + var(--i, 0) * 4%);
+    }
+    [dir="rtl"] [data-trek-seg] {
+      transform-origin: right;
     }
   }
 }

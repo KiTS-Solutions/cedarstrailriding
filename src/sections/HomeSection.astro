@@ -19,6 +19,8 @@ import WordReveal from "../components/WordReveal.astro";
 import Scene3D from "../components/Scene3D.astro";
 import StatsRow from "../components/home/StatsRow.astro";
 import RideSteps from "../components/home/RideSteps.astro";
+import TrekScale from "../components/home/TrekScale.astro";
+import GroupsBento from "../components/home/GroupsBento.astro";
 import Icon from "../components/Icon.astro";
 import { footageClips, v2Clips } from "../data/heroMedia";
 
@@ -156,52 +158,38 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
 
 <RideSteps locale={locale} />
 
-<TrailRibbon />
+<TrailRibbon locale={locale} />
 
+{/* overflow-clip, not hidden: a scroll container would capture the view() timelines below. */}
 <section
   id="treks"
-  class="defer-render relative isolate overflow-hidden bg-cedar-deep px-4 py-16 text-warm-white sm:px-6"
+  class="defer-render relative isolate overflow-clip bg-cedar-deep px-4 py-16 text-warm-white sm:px-6"
   data-ambient-scope
 >
   <AmbientBackdrop poster={v2Clips.ridge.poster} />
   <div class="mx-auto grid max-w-5xl items-center gap-10 md:grid-cols-[1fr_auto]">
-    <div class="text-center md:text-start">
+    <div class="text-center md:text-start" data-treks-text>
       <h2 class="font-display text-3xl font-semibold" data-reveal>{t("home.treksHeading")}</h2>
       <p class="mt-4">{t("home.treksLead")}</p>
+      <TrekScale locale={locale} class="mx-auto mt-6 max-w-sm md:mx-0" />
       <div class="mt-6">
         <a href={path("/treks/", locale)} class="btn-primary">{t("cta.exploreTreks")}</a>
       </div>
     </div>
-    <AmbientVideo
-      video={v2Clips.ridge.video}
-      poster={v2Clips.ridge.poster}
-      class="mx-auto aspect-[4/5] w-full max-w-sm rounded-2xl shadow-2xl md:aspect-[9/16] md:w-72"
-    />
+    {/* Only translate moves this panel (data-treks-clip): nothing may filter or blend over the clip. */}
+    <div data-treks-clip class="mx-auto w-full max-w-sm md:w-72">
+      <AmbientVideo
+        video={v2Clips.ridge.video}
+        poster={v2Clips.ridge.poster}
+        class="aspect-[4/5] w-full rounded-2xl shadow-2xl md:aspect-[9/16]"
+      />
+    </div>
   </div>
 </section>
 
 <section id="groups" class="defer-render mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
   <h2 class="text-center font-display text-3xl font-semibold text-cedar-deep" data-reveal>{t("home.groupsHeading")}</h2>
-  <div class="mt-8 grid items-center gap-6 md:grid-cols-[18rem_1fr] md:gap-10">
-    <AmbientVideo
-      video={v2Clips.group.video}
-      poster={v2Clips.group.poster}
-      class="mx-auto aspect-[4/5] w-full max-w-sm rounded-2xl md:aspect-[9/16] md:w-72"
-    />
-    <div class="grid gap-6 sm:grid-cols-3 md:grid-cols-1">
-      <article class="card p-6">
-        <h3 class="font-display text-lg font-semibold text-cedar-deep">{t("groups.hiking")}</h3>
-        <p class="mt-2 text-sm text-ink/80">{t("groups.hikingNote")}</p>
-      </article>
-      <article class="card p-6">
-        <h3 class="font-display text-lg font-semibold text-cedar-deep">{t("groups.business")}</h3>
-        <p class="mt-2 text-sm text-ink/80">{t("groups.businessNote")}</p>
-      </article>
-      <article class="card p-6">
-        <h3 class="font-display text-lg font-semibold text-cedar-deep">{t("groups.custom")}</h3>
-      </article>
-    </div>
-  </div>
+  <GroupsBento locale={locale} class="mt-8" />
   <div class="mt-6 text-center">
     <a href={path("/contact/", locale)} class="btn-secondary">{t("cta.tellUsYourIdea")}</a>
   </div>

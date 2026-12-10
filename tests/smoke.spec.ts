@@ -1498,6 +1498,91 @@ test.describe("Motion system", () => {
     expect(overflow).toBe(0);
   });
 
+  test("second ribbon row drifts the other way", async ({ page }) => {
+    await page.goto("/");
+    const lefts = await page.evaluate(async () => {
+      const first = document.querySelector<HTMLElement>("[data-marquee-track]")!;
+      const second = document.querySelector<HTMLElement>("[data-marquee-track-reverse]")!;
+      const out: { first: number; second: number }[] = [];
+      for (const off of [800, 200]) {
+        window.scrollTo({ top: first.getBoundingClientRect().top + window.scrollY - off, behavior: "instant" });
+        await new Promise((r) => setTimeout(r, 120));
+        out.push({ first: first.getBoundingClientRect().left, second: second.getBoundingClientRect().left });
+      }
+      return out;
+    });
+    expect(lefts[1].first).toBeLessThan(lefts[0].first - 50);
+    expect(lefts[1].second).toBeGreaterThan(lefts[0].second + 50);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBe(0);
+  });
+
+  test("second ribbon row repeats the three pathway titles", async ({ page }) => {
+    await page.goto("/");
+    const titles = await page.locator("[data-marquee-track-reverse] > span:not(.text-gold-deep)").allTextContents();
+    expect([...new Set(titles.map((s) => s.trim()))]).toEqual(["Trail Rides", "Multi-day Treks", "Groups & Events"]);
+  });
+
+  test("trek scale marks 1, 3 and 8 days", async ({ page }) => {
+    await page.goto("/");
+    expect(await page.locator("#treks [data-trek-marker]").allTextContents()).toEqual(["1", "3", "8"]);
+    expect(await page.locator("#treks [data-trek-seg]").count()).toBe(8);
+    await expect(page.locator("#treks")).toContainText("1–3 days to the 8-day expedition");
+  });
+
+  test("treks text and clip move at different speeds, translate only", async ({ page }) => {
+    await page.goto("/");
+    const probe = await page.evaluate(async () => {
+      const clip = document.querySelector<HTMLElement>("#treks [data-treks-clip]")!;
+      const text = document.querySelector<HTMLElement>("#treks [data-treks-text]")!;
+      const sec = document.querySelector<HTMLElement>("#treks")!;
+      const ty = (el: HTMLElement) => el.getBoundingClientRect().top;
+      const at = async (off: number) => {
+        window.scrollTo({ top: sec.getBoundingClientRect().top + window.scrollY - off, behavior: "instant" });
+        await new Promise((r) => setTimeout(r, 120));
+        return { clip: ty(clip), text: ty(text), sec: ty(sec) };
+      };
+      const a = await at(innerHeight * 0.6);
+      const b = await at(0);
+      const cs = getComputedStyle(clip.firstElementChild!);
+      return {
+        clipShift: b.clip - b.sec - (a.clip - a.sec),
+        textShift: b.text - b.sec - (a.text - a.sec),
+        filter: cs.filter,
+        blend: cs.mixBlendMode,
+      };
+    });
+    expect(Math.sign(probe.clipShift)).not.toBe(Math.sign(probe.textShift));
+    expect(Math.abs(probe.clipShift)).toBeGreaterThan(Math.abs(probe.textShift));
+    expect(probe.filter).toBe("none");
+    expect(probe.blend).toBe("normal");
+  });
+
+  test("groups bento: clip tile plus three experience tiles", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("#groups video")).toHaveCount(1);
+    await expect(page.locator('#groups [data-tilt]:not([data-tilt="plain"])')).toHaveCount(3);
+    await expect(page.locator('#groups [data-tilt="plain"]')).toHaveCount(1);
+  });
+
+  test("no moving highlight over the groups clip", async ({ page }) => {
+    await page.goto("/");
+    const content = await page.evaluate(() => getComputedStyle(document.querySelector('#groups [data-tilt="plain"]')!, "::after").content);
+    expect(["none", "normal"]).toContain(content);
+  });
+
+  for (const route of ["/", "/ar/"]) {
+    test(`ribbon rows, treks and groups add no horizontal overflow at 375 (${route})`, async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.goto(route);
+      for (const sel of ["[data-marquee-track-reverse]", "#treks", "#groups"]) {
+        await page.locator(sel).first().evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+        await page.waitForTimeout(150);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+      }
+    });
+  }
+
   test("trail ribbon names exactly the trails carded above it", async ({ page }) => {
     await page.goto("/");
     const cards = await page.locator("#trails .card h3, #trails .card h2").allTextContents();

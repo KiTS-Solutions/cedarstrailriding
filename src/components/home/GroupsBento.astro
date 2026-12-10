@@ -1,0 +1,61 @@
+---
+// Groups bento: the group clip as the big tile, three experience tiles beside and under it. From md
+// a 2-column grid (clip spans two rows); stacked below. The clip tile is data-tilt="plain": it tilts
+// as a box (transform only) but never gets the pointer highlight layer, which must not sit over a
+// playing video. The experience tiles tilt with the highlight and their stills counter-shift.
+import { useTranslations, withBase, type Locale } from "../../i18n";
+import { v2Clips } from "../../data/heroMedia";
+import AmbientVideo from "../AmbientVideo.astro";
+
+interface Props {
+  locale: Locale;
+  class?: string;
+}
+
+const { locale, class: className } = Astro.props;
+const t = useTranslations(locale);
+
+const tiles = [
+  { image: "/images/cards/exp-hiking", title: t("groups.hiking"), note: t("groups.hikingNote") },
+  { image: "/images/cards/exp-events", title: t("groups.business"), note: t("groups.businessNote") },
+  { image: "/images/cards/exp-custom", title: t("groups.custom"), note: undefined },
+];
+---
+
+<div class:list={["grid gap-6 md:grid-cols-2", className]} data-stagger>
+  <div data-tilt="plain" data-groups-clip style="--i:0" class="md:row-span-2">
+    <AmbientVideo
+      video={v2Clips.group.video}
+      poster={v2Clips.group.poster}
+      class="mx-auto aspect-[4/5] w-full max-w-sm rounded-2xl shadow-lg md:mx-0 md:size-full md:max-w-none"
+    />
+  </div>
+  {
+    tiles.map((tile, i) => (
+      <article
+        data-tilt
+        style={`--i:${i + 1}`}
+        class:list={["card flex flex-col overflow-hidden", i === 2 && "md:col-span-2 md:flex-row"]}
+      >
+        <div class:list={["relative aspect-[16/9] overflow-hidden bg-cedar-deep", i === 2 && "md:aspect-auto md:w-2/5 md:shrink-0"]}>
+          <img
+            data-tilt-depth
+            src={withBase(`${tile.image}-640.webp`)}
+            srcset={`${withBase(`${tile.image}-640.webp`)} 640w, ${withBase(`${tile.image}-960.webp`)} 960w`}
+            sizes="(min-width: 1152px) 540px, (min-width: 768px) 45vw, 100vw"
+            alt=""
+            width="640"
+            height="400"
+            loading="lazy"
+            decoding="async"
+            class="absolute inset-0 size-full object-cover"
+          />
+        </div>
+        <div class="p-5 md:p-6">
+          <h3 class="font-display text-lg font-semibold text-cedar-deep">{tile.title}</h3>
+          {tile.note && <p class="mt-2 text-sm text-ink/80">{tile.note}</p>}
+        </div>
+      </article>
+    ))
+  }
+</div>
