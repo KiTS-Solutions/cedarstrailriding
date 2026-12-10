@@ -2191,6 +2191,90 @@ test.describe("Depth primitives", () => {
     });
   });
 
+  test.describe("tilt transitions", () => {
+    test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+
+    test("tilt cards keep their own transitions and add transform", async ({ page }) => {
+      await page.goto("/");
+      const card = page.locator("[data-pathway][data-tilt]").first();
+      expect(await card.count(), "a pathway card is a tilt card").toBeGreaterThan(0);
+      const props = await card.evaluate((el) => getComputedStyle(el).transitionProperty.split(",").map((p) => p.trim()));
+      expect(props).toContain("transform");
+      expect(props).toContain("box-shadow");
+      expect(props).toContain("opacity");
+    });
+  });
+
+  test.describe("trail thread draw", () => {
+    test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+
+    // Renders the thread in a section of a given height and measures the drawn share of the path
+    // from pixels: at dashoffset d, a clean draw covers (1 - d) of the height with no dash gaps.
+    for (const height of [600, 1500]) {
+      test(`trail thread draws proportionally at ${height}px`, async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height: height + 100 });
+        await page.goto("/");
+        const result = await page.evaluate(
+          ({ height }) => {
+            const wrap = document.createElement("div");
+            wrap.setAttribute("data-thread-probe", "");
+            wrap.style.cssText = `position:fixed;left:0;top:0;width:60px;height:${height}px;z-index:99999;background:#fff`;
+            wrap.innerHTML = `<div data-trail-thread class="absolute inset-y-0 start-3 hidden w-10 lg:block"><svg viewBox="0 0 40 1000" preserveAspectRatio="none" class="h-full w-full overflow-visible"><path d="M20 0 C36 70 4 140 20 210 S36 350 20 420 S4 560 20 630 S36 770 20 840 S4 940 20 1000" pathLength="1" fill="none" stroke="#000" stroke-width="2"></path></svg></div>`;
+            document.body.appendChild(wrap);
+            const path = wrap.querySelector("path") as SVGPathElement;
+            path.getAnimations().forEach((a) => a.cancel());
+            path.style.animation = "none";
+            path.style.strokeDasharray = "1";
+            return { ok: !!path };
+          },
+          { height },
+        );
+        expect(result.ok).toBe(true);
+        const covered = async (offset: number): Promise<{ frac: number; gaps: number }> => {
+          await page.evaluate((o) => {
+            (document.querySelector("[data-thread-probe] path") as SVGPathElement).style.strokeDashoffset = String(o);
+          }, offset);
+          const buf = await page.screenshot({ clip: { x: 0, y: 0, width: 60, height }, animations: "disabled" });
+          return page.evaluate(
+            async ({ b64, height }) => {
+              const bin = atob(b64);
+              const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+              const img = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+              const c = document.createElement("canvas");
+              c.width = img.width;
+              c.height = img.height;
+              const ctx = c.getContext("2d")!;
+              ctx.drawImage(img, 0, 0);
+              const rows = Math.min(height, img.height);
+              const px = ctx.getImageData(0, 0, c.width, rows).data;
+              const inked: boolean[] = [];
+              for (let y = 0; y < rows; y++) {
+                let dark = false;
+                for (let x = 0; x < c.width; x++) if (px[(y * c.width + x) * 4] < 160) dark = true;
+                inked.push(dark);
+              }
+              const last = inked.lastIndexOf(true);
+              const gaps = inked.slice(0, last + 1).filter((v) => !v).length;
+              return { frac: (last + 1) / rows, gaps };
+            },
+            { b64: buf.toString("base64"), height },
+          );
+        };
+        const full = await covered(0);
+        expect(full.gaps, "no dash gaps when fully drawn").toBe(0);
+        expect(full.frac, "fully drawn at offset 0").toBeGreaterThan(0.97);
+        const tenth = await covered(0.9);
+        expect(tenth.gaps, "no dash gaps at 10% drawn").toBe(0);
+        expect(tenth.frac, "10% drawn at offset 0.9").toBeGreaterThan(0.07);
+        expect(tenth.frac, "10% drawn at offset 0.9").toBeLessThan(0.14);
+        const half = await covered(0.5);
+        expect(half.gaps, "no dash gaps at 50% drawn").toBe(0);
+        expect(half.frac, "half drawn at offset 0.5").toBeGreaterThan(0.44);
+        expect(half.frac, "half drawn at offset 0.5").toBeLessThan(0.56);
+      });
+    }
+  });
+
   test.describe("coarse pointer", () => {
     test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } });
 

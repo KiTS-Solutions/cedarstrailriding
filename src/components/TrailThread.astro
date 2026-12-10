@@ -3,7 +3,9 @@
 // (global depth.css: [data-trail-thread] path). Hidden below lg. The parent section must be
 // `relative`, and must not be a dark video-backdrop band: nothing animated sits over playing
 // footage. Mirrors under dir="rtl". Static (fully drawn) without scroll-timeline support or
-// under reduced motion.
+// under reduced motion. No vector-effect: non-scaling-stroke would make dash units screen-space
+// and distort the pathLength="1" dash draw; the 40-unit viewBox width equals the w-10 box, so the
+// stroke stays ~2px anyway.
 ---
 
 <div
@@ -20,7 +22,6 @@
       stroke-opacity="0.6"
       stroke-width="2"
       stroke-linecap="round"
-      vector-effect="non-scaling-stroke"
     ></path>
   </svg>
 </div>
