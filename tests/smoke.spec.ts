@@ -1453,10 +1453,13 @@ test.describe("Motion system", () => {
     page.evaluate(async () => {
       const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
       const stuck: string[] = [];
-      for (const el of document.querySelectorAll<HTMLElement>("[data-reveal]")) {
+      // Phase 10 adds per-word reveals (.wr) and staggered children, each on its own view timeline.
+      for (const el of document.querySelectorAll<HTMLElement>("[data-reveal], .wr, [data-stagger] > *")) {
+        // A display:none element (e.g. a phone-hidden horse slot) has no box to reveal.
+        if ((el as HTMLElement).offsetParent === null && getComputedStyle(el).position !== "fixed") continue;
         el.scrollIntoView({ block: "center", behavior: "instant" });
         await wait(150);
-        if (parseFloat(getComputedStyle(el).opacity) < 0.99) stuck.push(`${el.tagName}: ${el.textContent?.trim().slice(0, 30)}`);
+        if (parseFloat(getComputedStyle(el).opacity) < 0.99) stuck.push(`${el.tagName}.${String(el.className).slice(0, 20)}: ${el.textContent?.trim().slice(0, 30)}`);
       }
       return stuck;
     });
@@ -2386,35 +2389,49 @@ test.describe("Horses, testimonials, FAQ, contact and trail thread", () => {
     }
   });
 
-  for (const width of [1024, 1280, 1440]) {
+  for (const width of [1024, 1279, 1280, 1440, 1920]) {
     test(`trail thread stays in the gutter at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       for (const route of ["/", "/ar/"]) {
         await page.goto(route);
-        const clashes = await page.evaluate(() => {
-          const bad: string[] = [];
-          const threads = [...document.querySelectorAll<HTMLElement>("[data-trail-thread]")].filter(
-            (thread) => getComputedStyle(thread).display !== "none",
-          );
-          if (threads.length < 6) bad.push(`only ${threads.length} visible threads`);
-          for (const thread of threads) {
-            const section = thread.closest("section") as HTMLElement;
+        // `.defer-render` sections skip layout (0x0 rects) until they near the viewport, so bring
+        // each light section on screen and let it render before measuring it.
+        const threadSections = await page.locator("section:has([data-trail-thread])").evaluateAll((els) => els.map((el, i) => el.id || `n${i}`));
+        expect(threadSections.length, `${route} sections with a thread`).toBeGreaterThanOrEqual(6);
+        const clashes: string[] = [];
+        for (const key of threadSections) {
+          const section = key.startsWith("n") ? page.locator("section:has([data-trail-thread])").nth(Number(key.slice(1))) : page.locator(`section#${key}`);
+          await section.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+          await page.waitForTimeout(200);
+          const result = await section.evaluate((section) => {
+            const bad: string[] = [];
+            let checked = 0;
+            const threads = [...section.querySelectorAll<HTMLElement>("[data-trail-thread]")].filter(
+              (thread) => getComputedStyle(thread).display !== "none",
+            );
             // The thread's drawn extent is its svg box; content is whatever sits in the section's
             // text, media, cards and fields.
-            const t = thread.getBoundingClientRect();
-            const hits = section.querySelectorAll<HTMLElement>("h1,h2,h3,p,a,li,input,select,textarea,label,article,figure,button,summary");
-            for (const el of hits) {
-              if (thread.contains(el)) continue;
-              const r = el.getBoundingClientRect();
-              if (r.width === 0 || r.height === 0) continue;
-              const overlapX = Math.min(t.right, r.right) - Math.max(t.left, r.left);
-              const overlapY = Math.min(t.bottom, r.bottom) - Math.max(t.top, r.top);
-              if (overlapX > 0 && overlapY > 0) bad.push(`${section.id || section.className}: ${el.tagName}.${String(el.className).slice(0, 30)}`);
+            for (const thread of threads) {
+              const t = thread.getBoundingClientRect();
+              if (t.width === 0 || t.height === 0) bad.push("thread has no box (section not rendered)");
+              const hits = section.querySelectorAll<HTMLElement>("h1,h2,h3,p,a,li,input,select,textarea,label,article,figure,button,summary");
+              for (const el of hits) {
+                if (thread.contains(el)) continue;
+                const r = el.getBoundingClientRect();
+                if (r.width === 0 || r.height === 0) continue;
+                checked++;
+                const overlapX = Math.min(t.right, r.right) - Math.max(t.left, r.left);
+                const overlapY = Math.min(t.bottom, r.bottom) - Math.max(t.top, r.top);
+                if (overlapX > 0 && overlapY > 0) bad.push(`${section.id || section.className}: ${el.tagName}.${String(el.className).slice(0, 30)}`);
+              }
             }
-          }
-          return bad.slice(0, 5);
-        });
-        expect(clashes, `${route} at ${width}`).toEqual([]);
+            return { bad, checked, visibleThreads: threads.length };
+          });
+          if (result.visibleThreads === 0) clashes.push(`#${key}: no visible thread`);
+          if (result.checked === 0) clashes.push(`#${key}: no content elements measured`);
+          clashes.push(...result.bad);
+        }
+        expect(clashes.slice(0, 8), `${route} at ${width}`).toEqual([]);
       }
     });
   }
@@ -2849,5 +2866,95 @@ test.describe("Scene3D", () => {
       expect(tiers).toEqual(["0", "0"]);
       expect(requested.filter((u) => /scene3d-engine/.test(u))).toEqual([]);
     });
+  });
+});
+
+// Whole-page robustness (Phase 10 Task 10): the home page must be complete without JavaScript and
+// never overflow sideways in RTL.
+test.describe("Home robustness", () => {
+  test.describe("no JavaScript", () => {
+    test.use({ javaScriptEnabled: false, viewport: { width: 1440, height: 900 } });
+
+    // Brings a locator on screen (`.defer-render` sections have no layout off-screen), then asserts it
+    // is visible and fully opaque (the CSS view() reveals need no script).
+    const shows = async (page: Page, selector: string, count: number, label: string) => {
+      const loc = page.locator(selector);
+      await expect(loc, `${label}: count`).toHaveCount(count);
+      for (let i = 0; i < count; i++) {
+        const item = loc.nth(i);
+        await item.scrollIntoViewIfNeeded();
+        await expect(item, `${label} #${i} visible`).toBeVisible();
+        await page.waitForTimeout(150);
+        const opacity = await item.evaluate((el) => {
+          let o = 1;
+          for (let n: Element | null = el; n; n = n.parentElement) o *= Number(getComputedStyle(n).opacity);
+          return o;
+        });
+        expect(opacity, `${label} #${i} opacity`).toBeGreaterThan(0.99);
+      }
+    };
+
+    test("shows every section's content", async ({ page }) => {
+      await page.goto("/");
+      // Positive control: scripting really is off (the 3D loader would stamp a data-tier on mounts).
+      await page.waitForTimeout(500);
+      expect(await page.locator("[data-scene3d][data-tier]").count()).toBe(0);
+
+      // Stats: the final values are in the server HTML.
+      const stats = page.locator("[data-stat]");
+      await expect(stats).toHaveCount(4);
+      // Expected values come from the brief (the JSON can't be imported by Playwright's loader) and
+      // the DOM (trail cards); 40 min is the shortest ride, as in the ride-steps test above.
+      const facts = JSON.parse(readFileSync(fileURLToPath(new URL("../brief/05_site_facts.json", import.meta.url)), "utf8"));
+      const trailCards = await page.locator("#trails [data-trail-card]").count();
+      expect(trailCards, "trail cards exist").toBeGreaterThan(0);
+      const finals = [facts.reviews_evidence.google_rating.toFixed(1), String(trailCards), String(facts.offerings.trek_days.max), "40"];
+      await stats.first().scrollIntoViewIfNeeded();
+      for (let i = 0; i < 4; i++) {
+        await stats.nth(i).scrollIntoViewIfNeeded();
+        await expect(stats.nth(i).locator("[data-count-value]"), `stat ${i} value`).toHaveText(finals[i]);
+        await expect(stats.nth(i).locator("[data-count-value]"), `stat ${i} visible`).toBeVisible();
+      }
+      await shows(page, "#about [data-stagger] > li", 4, "stat tile");
+
+      await shows(page, "#ride-steps ol > li", 4, "ride step");
+      await shows(page, "[data-scene3d-fallback]", 2, "scene3d fallback");
+      await shows(page, "#groups [data-groups-clip]", 1, "groups clip tile");
+      await shows(page, "#groups article", 3, "groups experience tile");
+      await shows(page, "#treks [data-trek-marker]", 3, "trek scale marker");
+      await shows(page, "#treks [data-trek-seg]", facts.offerings.trek_days.max, "trek scale segment");
+    });
+  });
+
+  test.describe("Arabic overflow", () => {
+    test.use({ reducedMotion: "no-preference" });
+
+    for (const viewport of [
+      { width: 375, height: 812 },
+      { width: 1440, height: 900 },
+    ]) {
+      test(`/ar/ home has no horizontal overflow at ${viewport.width}px`, async ({ page }) => {
+        test.setTimeout(60_000);
+        await page.setViewportSize(viewport);
+        await page.goto("/ar/");
+        await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+        const result = await page.evaluate(async () => {
+          const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+          const worst: { y: number; over: number }[] = [];
+          let steps = 0;
+          for (let y = 0; ; y += 600) {
+            window.scrollTo({ top: y, behavior: "instant" });
+            await wait(120);
+            steps++;
+            const over = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+            if (over !== 0) worst.push({ y, over });
+            if (y >= document.documentElement.scrollHeight - innerHeight) break;
+          }
+          return { steps, worst };
+        });
+        expect(result.steps, "walked the page").toBeGreaterThan(5);
+        expect(result.worst).toEqual([]);
+      });
+    }
   });
 });
