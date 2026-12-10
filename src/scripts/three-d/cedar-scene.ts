@@ -11,14 +11,15 @@ import type { SceneImpl } from "./scene-types.ts";
 const SEED = 7;
 const FOV = 28;
 /** Camera distance that frames the cedar (y in [-1, 1]) with a little air on a square panel. */
-const CAM_Z = 4.05;
+const CAM_Z = 4.6;
 const PARALLAX = (3 * Math.PI) / 180;
 /** The brief's mix window per point is [delay, delay + 0.6] with delay <= 0.4, so progress 1
  *  finishes everything; the engine's section progress 0.5 (section centred) maps to 1 here. */
 const ASSEMBLE_AT = 0.5;
-/** Scales the sampled start cloud (radius 3) so the scatter fills the frame instead of mostly
- *  sitting outside it. */
-const SPREAD = 0.72;
+/** Scales the sampled start cloud (radius 3) down so the scatter sits inside the frustum (half-height
+ *  about 1.0 at CAM_Z) instead of being cut by the canvas edge. The shader also fades scattered
+ *  points out towards the canvas edge, so nothing ever ends in a straight clip line. */
+const SPREAD = 0.4;
 
 const VERT = /* glsl */ `
 precision highp float;
@@ -31,10 +32,15 @@ uniform float uProgress;
 uniform float uSpread;
 uniform float uDpr;
 varying float vShade;
+varying float vEdge;
 void main() {
   float t = smoothstep(delay, delay + 0.6, uProgress);
   vec3 p = mix(start * uSpread, position, t);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+  // Soft fade towards the canvas edge for every point, so none is ever cut by it in a straight
+  // line. The tree itself (CAM_Z) reaches about 0.83 in clip space, inside the fade.
+  vec2 ndc = gl_Position.xy / gl_Position.w;
+  vEdge = 1.0 - smoothstep(0.88, 1.0, max(abs(ndc.x), abs(ndc.y)));
   gl_PointSize = (2.0 + delay * 2.5) * uDpr;
   vShade = 0.82 + 0.3 * fract(delay * 37.0);
 }`;
@@ -43,9 +49,10 @@ const FRAG = /* glsl */ `
 precision highp float;
 uniform vec3 uGold;
 varying float vShade;
+varying float vEdge;
 void main() {
   float d = length(gl_PointCoord - 0.5);
-  float a = 1.0 - smoothstep(0.32, 0.5, d);
+  float a = (1.0 - smoothstep(0.32, 0.5, d)) * vEdge;
   if (a <= 0.0) discard;
   gl_FragColor = vec4(uGold * vShade * a, a);
 }`;

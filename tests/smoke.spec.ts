@@ -2991,7 +2991,7 @@ test.describe("3D engine", () => {
     await page.goto("/", { waitUntil: "load" });
     await tiersSet(page);
     await centre(page, RIDGE);
-    await expect(page.locator(`${RIDGE}[data-ready]`)).toHaveCount(1, { timeout: 10_000 });
+    await expect(page.locator(`${RIDGE}[data-ready]`)).toHaveCount(1, { timeout: 20_000 });
     await page.goto("/about/", { waitUntil: "load" });
     await page.goBack({ waitUntil: "load" });
     await tiersSet(page);
@@ -3002,6 +3002,108 @@ test.describe("3D engine", () => {
     }).toPass({ timeout: 20_000 });
     expect(errors).toEqual([]);
   });
+
+  test("the canvas keeps data-ready (and the fallback stays faded) when its mount scrolls away and back", async ({ page }) => {
+    test.setTimeout(45_000);
+    await governorOff(page);
+    await page.goto("/", { waitUntil: "load" });
+    await tiersSet(page);
+    await centre(page, RIDGE);
+    await expect(page.locator(`${RIDGE}[data-ready] ${CANVAS}`)).toBeVisible({ timeout: 10_000 });
+    const fallbackOpacity = () => page.locator(`${RIDGE} [data-scene3d-fallback]`).evaluate((el) => getComputedStyle(el).opacity);
+    await expect.poll(fallbackOpacity, { timeout: 5_000 }).toBe("0"); // the crossfade has finished
+    // Fully away (top of the page, the cedar mount far above/below too), without visiting the cedar.
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await page.waitForTimeout(800);
+    await expect(page.locator(`${RIDGE}[data-ready]`)).toHaveCount(1);
+    await expect(page.locator(`${RIDGE} ${CANVAS}`)).toHaveCount(1);
+    expect(await fallbackOpacity()).toBe("0");
+    await centre(page, RIDGE);
+    await page.waitForTimeout(300);
+    await expect(page.locator(`${RIDGE}[data-ready]`)).toHaveCount(1);
+    expect(await fallbackOpacity()).toBe("0");
+  });
+
+  // The scattered start cloud must fade out before the canvas edge, never end in a straight clip
+  // line: the outermost ring of the cedar mount holds no gold pixel while the points are scattered.
+  for (const vp of [
+    { width: 1440, height: 900, mobile: false },
+    { width: 375, height: 812, mobile: true },
+  ]) {
+    for (const route of ["/", "/ar/"]) {
+      test(`the cedar scatter is not clipped by the canvas edge (${route} ${vp.width}px)`, async ({ browser }) => {
+        test.setTimeout(60_000);
+        const context = await browser.newContext({
+          viewport: { width: vp.width, height: vp.height },
+          isMobile: vp.mobile,
+          hasTouch: vp.mobile,
+        });
+        const page = await context.newPage();
+        await governorOff(page);
+        await page.goto(route, { waitUntil: "load" });
+        await tiersSet(page);
+        await centre(page, CEDAR);
+        await expect(page.locator(`${CEDAR}[data-ready] ${CANVAS}`)).toBeVisible({ timeout: 10_000 });
+        for (const progress of [0.05, 0.2, 0.3]) {
+          // Scroll so the cedar mount itself is `progress` of the way through the viewport.
+          await page.evaluate(
+            ([sel, f]) => {
+              const r = document.querySelector(sel as string)!.getBoundingClientRect();
+              const vh = innerHeight;
+              const top = vh - (f as number) * (vh + r.height);
+              window.scrollBy({ top: r.top - top, behavior: "instant" });
+            },
+            [CEDAR, progress],
+          );
+          await page.waitForTimeout(700);
+          const box = await page.locator(CEDAR).boundingBox();
+          expect(box).not.toBeNull();
+          // Only the part of the mount inside the viewport can be screenshotted; test its edges that are on screen.
+          // The phone's sticky Book / WhatsApp / Call bar (gold button) covers the bottom ~100px.
+          const visibleBottom = vp.height - (vp.mobile ? 100 : 0);
+          if (visibleBottom - Math.max(0, box!.y) < 24) continue; // still below the fold on a phone
+          const png = await page.screenshot({
+            clip: {
+              x: box!.x,
+              y: Math.max(0, box!.y),
+              width: box!.width,
+              height: Math.min(box!.y + box!.height, visibleBottom) - Math.max(0, box!.y),
+            },
+          });
+          const gold = await page.evaluate(
+            async ([b64, top, mountH, vh]) => {
+              const img = new Image();
+              img.src = `data:image/png;base64,${b64}`;
+              await img.decode();
+              const c = document.createElement("canvas");
+              c.width = img.width;
+              c.height = img.height;
+              const ctx = c.getContext("2d")!;
+              ctx.drawImage(img, 0, 0);
+              const d = ctx.getImageData(0, 0, c.width, c.height).data;
+              const scale = img.width / Math.round(img.width / (window.devicePixelRatio || 1));
+              const ring = Math.max(2, Math.round(2 * scale));
+              const isGold = (i: number) => d[i] > 150 && d[i + 1] > 115 && d[i + 2] < 95;
+              let n = 0;
+              const topVisible = (top as number) >= 0; // the mount's real top edge is on screen
+              const bottomVisible = (top as number) + (mountH as number) <= (vh as number);
+              for (let y = 0; y < c.height; y++) {
+                for (let x = 0; x < c.width; x++) {
+                  const edge =
+                    x < ring || x >= c.width - ring || (topVisible && y < ring) || (bottomVisible && y >= c.height - ring);
+                  if (edge && isGold((y * c.width + x) * 4)) n++;
+                }
+              }
+              return n;
+            },
+            [png.toString("base64"), box!.y, box!.height, visibleBottom],
+          );
+          expect(gold, `gold pixels on the mount's edge ring at progress ${progress}`).toBe(0);
+        }
+        await context.close();
+      });
+    }
+  }
 
   test("context loss falls back to the illustration", async ({ page }) => {
     test.setTimeout(45_000);

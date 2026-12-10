@@ -119,11 +119,13 @@ export function start(mounts: HTMLElement[], tier: Tier): void {
     dirty = true;
   };
 
-  const attach = (m: MountState | null): void => {
+  /** Move the canvas into `m`. The mount it leaves loses data-ready (its fallback returns); a mount
+   *  that merely scrolls off screen keeps the canvas and its data-ready, so re-entering it does not
+   *  flash the fallback back in. */
+  const attach = (m: MountState): void => {
     if (m === active) return;
     if (active) active.el.removeAttribute("data-ready");
     active = m;
-    if (!m) return;
     m.drawn = 0;
     m.el.appendChild(canvas);
     sizeCanvas(m);
@@ -239,7 +241,8 @@ export function start(mounts: HTMLElement[], tier: Tier): void {
   };
 
   const sync = (): void => {
-    attach(pick());
+    const next = pick();
+    if (next) attach(next);
     if (anyVisible()) run();
     else halt();
   };
