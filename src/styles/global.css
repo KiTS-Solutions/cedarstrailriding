@@ -86,7 +86,14 @@
   }
   html[dir="rtl"] :is(h1, h2, h3, h4) {
     line-height: 1.35;
+    /* Tailwind size utilities (text-3xl, text-sm ...) set line-height from --tw-leading, which beats the
+       plain declaration above; seeding the variable keeps Arabic headings and copy from collapsing to
+       the Latin ratios (1.2 / 1.43). An explicit leading-* utility on the element still wins. */
+    --tw-leading: 1.35;
     letter-spacing: 0;
+  }
+  html[dir="rtl"] :is(p, li, blockquote, dd) {
+    --tw-leading: 1.7;
   }
 
   h1,

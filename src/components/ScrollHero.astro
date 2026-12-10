@@ -533,7 +533,10 @@ const chapters = [
     letter-spacing: 0.12em;
     color: rgb(251 247 238 / 0.7);
   }
-  :global(html[dir="rtl"]) .ctr-hero__coords {
+  /* The play-mode rule above is more specific, so the RTL reset needs the same [data-mode] hook or
+     the Arabic location text keeps its Latin tracking (which breaks the letter joins). */
+  :global(html[dir="rtl"]) .ctr-hero__coords,
+  :global(html[dir="rtl"]) .ctr-hero[data-mode="play"] .ctr-hero__coords {
     letter-spacing: 0;
     text-transform: none;
   }

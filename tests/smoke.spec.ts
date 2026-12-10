@@ -2926,6 +2926,26 @@ test.describe("Home robustness", () => {
     });
   });
 
+  test.describe("Arabic typography", () => {
+    test.use({ reducedMotion: "no-preference", viewport: { width: 1440, height: 900 } });
+
+    test("Arabic copy carries no Latin tracking and keeps Arabic line-height", async ({ page }) => {
+      await page.goto("/ar/");
+      await expect(page.locator('.ctr-hero[data-mode="play"]')).toBeAttached();
+      const coords = page.locator(".ctr-hero__coords");
+      await expect(coords).toBeVisible();
+      expect(await coords.evaluate((el) => getComputedStyle(el).letterSpacing), "hero location tracking").toMatch(/^(normal|0px)$/);
+      const ratios = await page.evaluate(() =>
+        ["#about blockquote", "#about h2", "#trails h2", "[data-pathway] ul"].map((sel) => {
+          const el = document.querySelector<HTMLElement>(sel)!;
+          const cs = getComputedStyle(el);
+          return { sel, ratio: parseFloat(cs.lineHeight) / parseFloat(cs.fontSize) };
+        }),
+      );
+      for (const { sel, ratio } of ratios) expect(ratio, `${sel} line-height ratio`).toBeGreaterThanOrEqual(1.35);
+    });
+  });
+
   test.describe("Arabic overflow", () => {
     test.use({ reducedMotion: "no-preference" });
 

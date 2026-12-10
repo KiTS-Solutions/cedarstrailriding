@@ -75,7 +75,7 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
             </div>
             <div class="flex flex-1 flex-col p-4 sm:p-5 md:p-6">
               <div class="flex items-start justify-between gap-3">
-                <h2 class="font-display text-lg font-semibold leading-snug text-cedar-deep md:text-xl">
+                <h2 class="font-display text-lg font-semibold leading-snug rtl:leading-[1.5] text-cedar-deep md:text-xl">
                   <a href={path(pathway.href, locale)} class="after:absolute after:inset-0 focus-visible:outline-none">
                     {pathway.title}
                   </a>
@@ -87,7 +87,7 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
               <p class="mt-1.5 text-sm text-ink/80 md:text-base">{pathway.tagline}</p>
               {pathway.facts.length > 0 && (
                 <div class="mt-3 md:mt-auto md:pt-5">
-                  <ul class="space-y-1 text-[0.8125rem] font-medium leading-snug text-cedar-soft md:border-t md:border-cedar-deep/10 md:pt-4 md:text-sm">
+                  <ul class="space-y-1 text-[0.8125rem] font-medium leading-snug rtl:leading-relaxed text-cedar-soft md:border-t md:border-cedar-deep/10 md:pt-4 md:text-sm">
                     {pathway.facts.map((fact) => (
                       <li class="flex items-baseline gap-2">
                         <span aria-hidden="true" class="size-1.5 shrink-0 -translate-y-0.5 rounded-full bg-gold" />
@@ -126,7 +126,7 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
       <WordReveal
         as="blockquote"
         text={`“${t("home.aboutQuote")}”`}
-        class="mt-6 block font-display text-2xl italic leading-snug md:text-3xl"
+        class="mt-6 block font-display text-2xl italic leading-snug rtl:leading-[1.6] md:text-3xl"
       />
       <a href={path("/about/", locale)} class="mt-4 inline-flex min-h-11 items-center font-semibold text-warm-white underline">
         {t("cta.readStory")}
