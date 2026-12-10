@@ -2260,6 +2260,24 @@ test.describe("Ride steps and ridge band", () => {
     await expect(page.locator('#trails [data-scene3d="ridge"] [data-trail-line]')).toHaveCount(cards);
   });
 
+  test.describe("trail card tilt on inner pages", () => {
+    test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+
+    for (const route of ["/trails/", "/ar/trails/", "/treks/"]) {
+      test(`trail cards tilt toward a fine pointer (${route})`, async ({ page }) => {
+        await page.goto(route);
+        const card = page.locator("[data-trail-card][data-tilt]").first();
+        expect(await card.count(), "a trail card is a tilt card").toBeGreaterThan(0);
+        await card.scrollIntoViewIfNeeded();
+        const box = await card.boundingBox();
+        expect(box).not.toBeNull();
+        await page.mouse.move(box!.x + box!.width * 0.95, box!.y + box!.height * 0.5, { steps: 4 });
+        await expect.poll(() => card.evaluate((el) => el.style.getPropertyValue("--ry"))).not.toBe("");
+        expect(await card.evaluate((el) => Math.abs(new DOMMatrix(getComputedStyle(el).transform).m13))).toBeGreaterThan(0);
+      });
+    }
+  });
+
   test("the trails heading is legible over the ridge sky", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");

@@ -176,6 +176,14 @@ const nearRidge = ridge(rand, 165, 55);
   </div>
 </article>
 
+<script>
+  // Astro emits this once per page however many cards render. Idempotent (binds each [data-tilt]
+  // once, so the home page's own call is harmless); fine pointers only, never under reduced motion.
+  import { initTilt } from "../scripts/tilt";
+
+  initTilt();
+</script>
+
 <style>
   /* The card's lift and image zoom on hover are now the pointer tilt (src/styles/depth.css:
      [data-tilt] + [data-tilt-depth]); only the shadow still changes here. These unlayered rules beat
