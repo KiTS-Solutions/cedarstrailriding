@@ -1095,6 +1095,10 @@ test.describe("Ambient clips", () => {
     }
     const group = page.locator("#groups [data-ambient-video]");
     await group.scrollIntoViewIfNeeded();
+    // The sections above are `content-visibility: auto`: they take their real height only once
+    // rendered, so the first jump can land short. A second one lands on the settled layout.
+    await page.waitForTimeout(300);
+    await group.scrollIntoViewIfNeeded();
     await expect(group).toHaveAttribute("src", /ambient-group\.mp4$/);
     await expect
       .poll(() => group.evaluate((v: HTMLVideoElement) => !v.paused))
@@ -1276,6 +1280,87 @@ test.describe("Hero panel layout (v2 vertical footage)", () => {
     const box = await plateBox(page, "/");
     expect(box.width).toBeGreaterThanOrEqual(374);
   });
+
+  // Phase 10: pointer tilt on the portrait panel (the panel layout only; this whole describe is
+  // skipped while another hero variant is live).
+  test.describe("panel tilt", () => {
+    test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+
+    test("hero panel tilts toward the pointer", async ({ page }) => {
+      await page.goto("/");
+      const plate = page.locator(".ctr-hero__plate");
+      await expect(plate).toHaveAttribute("data-tilt", "plain");
+      const box = (await plate.boundingBox())!;
+      await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+      const before = await plate.evaluate((el) => getComputedStyle(el).transform);
+      await page.mouse.move(box.x + box.width * 0.97, box.y + box.height * 0.5, { steps: 4 });
+      // perspective() alone is already a non-identity matrix: assert a real Y rotation.
+      await expect
+        .poll(() =>
+          plate.evaluate((el) => {
+            const t = getComputedStyle(el).transform;
+            return t === "none" ? 0 : Math.abs(new DOMMatrix(t).m13);
+          }),
+        )
+        .toBeGreaterThan(1e-4);
+      expect(await plate.evaluate((el) => getComputedStyle(el).transform)).not.toBe(before);
+      // Over playing video: no filter, blend or highlight gradient on the plate or its layers.
+      const fx = await plate.evaluate((el) =>
+        [el, ...el.querySelectorAll<HTMLElement>("picture, img, video")].map((l) => {
+          const cs = getComputedStyle(l);
+          return [cs.filter, cs.backdropFilter, cs.mixBlendMode];
+        }),
+      );
+      for (const [filter, backdrop, blend] of fx) {
+        expect(filter).toBe("none");
+        expect(backdrop).toBe("none");
+        expect(blend).toBe("normal");
+      }
+      expect(await plate.evaluate((el) => getComputedStyle(el, "::after").content)).toBe("none");
+    });
+  });
+});
+
+// Phase 10 hero additions that apply to every layout: scroll cue and the eased exit.
+test.describe("Hero motion additions", () => {
+  test.describe("with motion", () => {
+    test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+
+    test("hero shows a decorative scroll cue", async ({ page }) => {
+      await page.goto("/");
+      const cue = page.locator("[data-hero-cue]");
+      await expect(cue).toBeVisible();
+      await expect(cue).toHaveAttribute("aria-hidden", "true");
+      // WCAG 2.2.2: the travelling dot stops after 3 x 1.6 s.
+      const dot = await cue.evaluate((el) => {
+        const cs = getComputedStyle(el, "::after");
+        return { count: cs.animationIterationCount, duration: cs.animationDuration };
+      });
+      expect(dot).toEqual({ count: "3", duration: "1.6s" });
+    });
+
+    test("hero content eases out as it scrolls away", async ({ page }) => {
+      await page.goto("/");
+      const acts = page.locator(".ctr-hero__acts");
+      await expect(acts).toHaveCSS("opacity", "1");
+      const heroH = await page.locator("[data-hero]").evaluate((el) => el.getBoundingClientRect().height);
+      await page.evaluate((y) => window.scrollTo(0, y), Math.round(heroH * 0.6));
+      await expect
+        .poll(() => acts.evaluate((el) => Number(getComputedStyle(el).opacity)))
+        .toBeLessThan(0.9);
+    });
+  });
+
+  test.describe("reduced motion", () => {
+    test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+
+    test("nothing new moves and the cue is hidden", async ({ page }) => {
+      await page.goto("/");
+      await expect(page.locator(".ctr-hero__acts")).toHaveCSS("animation-name", "none");
+      await expect(page.locator("[data-hero-cue]")).toBeHidden();
+      await expect(page.locator(".ctr-hero__plate")).toHaveCSS("transform", "none");
+    });
+  });
 });
 
 test.describe("Site credit", () => {
@@ -1368,10 +1453,13 @@ test.describe("Motion system", () => {
     page.evaluate(async () => {
       const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
       const stuck: string[] = [];
-      for (const el of document.querySelectorAll<HTMLElement>("[data-reveal]")) {
+      // Phase 10 adds per-word reveals (.wr) and staggered children, each on its own view timeline.
+      for (const el of document.querySelectorAll<HTMLElement>("[data-reveal], .wr, [data-stagger] > *")) {
+        // A display:none element (e.g. a phone-hidden horse slot) has no box to reveal.
+        if ((el as HTMLElement).offsetParent === null && getComputedStyle(el).position !== "fixed") continue;
         el.scrollIntoView({ block: "center", behavior: "instant" });
         await wait(150);
-        if (parseFloat(getComputedStyle(el).opacity) < 0.99) stuck.push(`${el.tagName}: ${el.textContent?.trim().slice(0, 30)}`);
+        if (parseFloat(getComputedStyle(el).opacity) < 0.99) stuck.push(`${el.tagName}.${String(el.className).slice(0, 20)}: ${el.textContent?.trim().slice(0, 30)}`);
       }
       return stuck;
     });
@@ -1412,6 +1500,124 @@ test.describe("Motion system", () => {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBe(0);
   });
+
+  // A view() timeline resolves against the nearest scroll container: a section left at
+  // `overflow-hidden` freezes everything animated inside it at a static mid-state.
+  for (const route of ["/", "/ar/"]) {
+    for (const [name, selector, prop] of [
+      ["about quote word", "#about blockquote .wr", "opacity"],
+      ["about stat", "#about [data-stagger] > li", "opacity"],
+      ["trek scale segment", "#treks [data-trek-seg]", "scale"],
+    ] as const) {
+      test(`scroll-driven ${name} follows page scroll (${route})`, async ({ page }) => {
+        await page.goto(route);
+        // `content-visibility: auto` sections change size as they render, so settle the position
+        // with a second pass before reading the animated value.
+        // "entering" = just below the viewport (layout drifts a few px as sections render).
+        const valueAt = (where: "entering" | "centre") =>
+          page.evaluate(
+            async ({ sel, where, prop }) => {
+              const el = document.querySelector<HTMLElement>(sel)!;
+              for (let pass = 0; pass < 3; pass++) {
+                const want = where === "entering" ? innerHeight + 40 : innerHeight / 2;
+                window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - want, behavior: "instant" });
+                await new Promise((r) => setTimeout(r, 150));
+              }
+              const cs = getComputedStyle(el);
+              return prop === "opacity" ? parseFloat(cs.opacity) : parseFloat(cs.scale.split(" ")[0]);
+            },
+            { sel: selector, where, prop },
+          );
+        expect(await valueAt("entering")).toBeLessThan(0.3);
+        expect(await valueAt("centre")).toBeGreaterThan(0.99);
+      });
+    }
+  }
+
+  test("second ribbon row drifts the other way", async ({ page }) => {
+    await page.goto("/");
+    const lefts = await page.evaluate(async () => {
+      const first = document.querySelector<HTMLElement>("[data-marquee-track]")!;
+      const second = document.querySelector<HTMLElement>("[data-marquee-track-reverse]")!;
+      const out: { first: number; second: number }[] = [];
+      for (const off of [800, 200]) {
+        window.scrollTo({ top: first.getBoundingClientRect().top + window.scrollY - off, behavior: "instant" });
+        await new Promise((r) => setTimeout(r, 120));
+        out.push({ first: first.getBoundingClientRect().left, second: second.getBoundingClientRect().left });
+      }
+      return out;
+    });
+    expect(lefts[1].first).toBeLessThan(lefts[0].first - 50);
+    expect(lefts[1].second).toBeGreaterThan(lefts[0].second + 50);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBe(0);
+  });
+
+  test("second ribbon row repeats the three pathway titles", async ({ page }) => {
+    await page.goto("/");
+    const titles = await page.locator("[data-marquee-track-reverse] > span:not(.text-gold-deep)").allTextContents();
+    expect([...new Set(titles.map((s) => s.trim()))]).toEqual(["Trail Rides", "Multi-day Treks", "Groups & Events"]);
+  });
+
+  test("trek scale marks 1, 3 and 8 days", async ({ page }) => {
+    await page.goto("/");
+    expect(await page.locator("#treks [data-trek-marker]").allTextContents()).toEqual(["1", "3", "8"]);
+    expect(await page.locator("#treks [data-trek-seg]").count()).toBe(8);
+    await expect(page.locator("#treks")).toContainText("1–3 days to the 8-day expedition");
+  });
+
+  test("treks text and clip move at different speeds, translate only", async ({ page }) => {
+    await page.goto("/");
+    const probe = await page.evaluate(async () => {
+      const clip = document.querySelector<HTMLElement>("#treks [data-treks-clip]")!;
+      const text = document.querySelector<HTMLElement>("#treks [data-treks-text]")!;
+      const sec = document.querySelector<HTMLElement>("#treks")!;
+      const ty = (el: HTMLElement) => el.getBoundingClientRect().top;
+      const at = async (off: number) => {
+        window.scrollTo({ top: sec.getBoundingClientRect().top + window.scrollY - off, behavior: "instant" });
+        await new Promise((r) => setTimeout(r, 120));
+        return { clip: ty(clip), text: ty(text), sec: ty(sec) };
+      };
+      const a = await at(innerHeight * 0.6);
+      const b = await at(0);
+      const cs = getComputedStyle(clip.firstElementChild!);
+      return {
+        clipShift: b.clip - b.sec - (a.clip - a.sec),
+        textShift: b.text - b.sec - (a.text - a.sec),
+        filter: cs.filter,
+        blend: cs.mixBlendMode,
+      };
+    });
+    expect(Math.sign(probe.clipShift)).not.toBe(Math.sign(probe.textShift));
+    expect(Math.abs(probe.clipShift)).toBeGreaterThan(Math.abs(probe.textShift));
+    expect(probe.filter).toBe("none");
+    expect(probe.blend).toBe("normal");
+  });
+
+  test("groups bento: clip tile plus three experience tiles", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("#groups video")).toHaveCount(1);
+    await expect(page.locator('#groups [data-tilt]:not([data-tilt="plain"])')).toHaveCount(3);
+    await expect(page.locator('#groups [data-tilt="plain"]')).toHaveCount(1);
+  });
+
+  test("no moving highlight over the groups clip", async ({ page }) => {
+    await page.goto("/");
+    const content = await page.evaluate(() => getComputedStyle(document.querySelector('#groups [data-tilt="plain"]')!, "::after").content);
+    expect(["none", "normal"]).toContain(content);
+  });
+
+  for (const route of ["/", "/ar/"]) {
+    test(`ribbon rows, treks and groups add no horizontal overflow at 375 (${route})`, async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.goto(route);
+      for (const sel of ["[data-marquee-track-reverse]", "#treks", "#groups"]) {
+        await page.locator(sel).first().evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+        await page.waitForTimeout(150);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+      }
+    });
+  }
 
   test("trail ribbon names exactly the trails carded above it", async ({ page }) => {
     await page.goto("/");
@@ -2106,5 +2312,1216 @@ test.describe("Phase 8: performance and CSP", () => {
     const plexWeights = [...html.matchAll(/@font-face\s*\{[^}]*IBM Plex Sans Arabic[^}]*font-weight:\s*(\d+)/g)].map((m) => m[1]);
     expect(plexWeights.length).toBeGreaterThan(0);
     expect(plexWeights).not.toContain("700");
+  });
+});
+
+test.describe("Phase 10 content", () => {
+  test("home strings exist in every locale", async ({ page }) => {
+    for (const route of ["/", "/ar/", "/fr/"]) {
+      await page.goto(route);
+      await expect(page.locator("[data-ride-steps] li")).toHaveCount(4);
+      await expect(page.locator("[data-stat]")).toHaveCount(4);
+    }
+  });
+});
+
+test.describe("Horses, testimonials, FAQ, contact and trail thread", () => {
+  const readLocale = (locale: "en" | "ar" | "fr"): Record<string, string> =>
+    JSON.parse(
+      readFileSync(fileURLToPath(new URL(`../src/i18n/locales/${locale}.json`, import.meta.url)), "utf8"),
+    );
+
+  test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+
+  for (const [route, locale] of [["/", "en"], ["/ar/", "ar"], ["/fr/", "fr"]] as const) {
+    test(`horse placeholders invent nothing (${route})`, async ({ page }) => {
+      await page.goto(route);
+      const cards = page.locator("#horses [data-horse-card]");
+      expect(await cards.count(), "horse cards exist").toBeGreaterThan(0);
+      const texts = await cards.evaluateAll((els) =>
+        els.filter((el) => (el as HTMLElement).offsetParent !== null).map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim()),
+      );
+      expect(texts.length).toBeGreaterThan(0);
+      for (const text of texts) expect(text).toBe(readLocale(locale)["horses.comingSoon"]);
+      await expect(page.locator("#horses [data-stagger]")).toHaveCount(1);
+      await expect(page.locator("#horses [data-horse-card][data-tilt='plain']").first()).toBeAttached();
+    });
+  }
+
+  test("testimonial stars sit beside the aggregate rating", async ({ page }) => {
+    await page.goto("/");
+    const row = page.locator("[data-star-row]");
+    expect(await row.count(), "a star row exists").toBe(1);
+    await expect(row).toHaveAttribute("aria-hidden", "true");
+    await row.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await expect
+      .poll(async () =>
+        row.evaluate((el) => {
+          const fill = el.querySelector("[data-star-fill]") as HTMLElement;
+          return fill.getBoundingClientRect().width / el.getBoundingClientRect().width;
+        }),
+      )
+      .toBeGreaterThan(0.97);
+    // 4.9 / 5 = 0.98: a window, not a floor, so a wrong rating or a scaled fill both fail.
+    const ratio = await row.evaluate((el) => {
+      const fill = el.querySelector("[data-star-fill]") as HTMLElement;
+      return fill.getBoundingClientRect().width / el.getBoundingClientRect().width;
+    });
+    expect(ratio).toBeGreaterThanOrEqual(0.97);
+    expect(ratio).toBeLessThanOrEqual(0.99);
+    // The source line shares a row with the stars.
+    const sameLine = await row.evaluate((el) => {
+      const p = el.parentElement!;
+      return p.textContent?.includes("Google") ?? false;
+    });
+    expect(sameLine).toBe(true);
+  });
+
+  for (const vp of [
+    { width: 1440, height: 900, name: "1440" },
+    { width: 375, height: 812, name: "375" },
+  ]) {
+    for (const [locale, path] of [
+      ["EN", "/"],
+      ["AR", "/ar/"],
+    ] as const) {
+      test(`star glyphs are never squashed when the row rests low on screen (${vp.name}, ${locale})`, async ({
+        browser,
+      }) => {
+        const context = await browser.newContext({ viewport: vp, reducedMotion: "no-preference" });
+        const page = await context.newPage();
+        await page.goto(path);
+        const row = page.locator("[data-star-row]");
+        // Rest the row with its top at 90% of the viewport height (re-aimed until deferred sections
+        // above it have settled their heights).
+        await expect
+          .poll(async () => {
+            await row.evaluate((el, vh) => {
+              const top = el.getBoundingClientRect().top + window.scrollY;
+              window.scrollTo({ top: top - vh * 0.9, behavior: "instant" });
+            }, vp.height);
+            return row.evaluate((el) => Math.round((el.getBoundingClientRect().top / window.innerHeight) * 100));
+          })
+          .toBe(90);
+        await page.waitForTimeout(250);
+        const m = await row.evaluate((el) => {
+          const rowRect = el.getBoundingClientRect();
+          const fill = el.querySelector("[data-star-fill]") as HTMLElement;
+          const box = fill.getBoundingClientRect();
+          const glyphs = [...fill.querySelectorAll("svg")].map((svg) => ({
+            rendered: svg.getBoundingClientRect().width,
+            natural: parseFloat(getComputedStyle(svg).width),
+          }));
+          const sweep = fill.querySelector("[data-star-sweep]") as HTMLElement;
+          const span = sweep.getBoundingClientRect();
+          // The visible part of the gold stars is the sweep span clipped to the fill box.
+          const visible = Math.max(0, Math.min(box.right, span.right) - Math.max(box.left, span.left));
+          return { glyphs, fraction: visible / rowRect.width, translate: getComputedStyle(sweep).translate };
+        });
+        expect(m.glyphs.length).toBe(5);
+        for (const g of m.glyphs) expect(g.rendered).toBeCloseTo(g.natural, 1);
+        expect(m.fraction).toBeGreaterThan(0);
+        expect(m.fraction).toBeLessThan(1);
+        // Finished by entry 100%: a row that is fully on screen has no partial fill.
+        expect(m.fraction).toBeGreaterThanOrEqual(0.97);
+        expect(["none", "0px", "0px 0px", "0%", "0% 0%"]).toContain(m.translate);
+        await context.close();
+      });
+    }
+  }
+
+  test("the testimonial quote mark draws in", async ({ page }) => {
+    await page.goto("/");
+    const mark = page.locator("[data-quote-mark]");
+    expect(await mark.count(), "an oversized quote mark exists").toBe(1);
+    await expect(mark).toHaveAttribute("aria-hidden", "true");
+    expect(await mark.locator("path").first().getAttribute("pathLength")).toBe("1");
+  });
+
+  test("trail thread never crosses a video band", async ({ page }) => {
+    await page.goto("/");
+    expect(await page.locator("[data-trail-thread]").count(), "threads exist").toBeGreaterThanOrEqual(6);
+    for (const id of ["#about", "#treks", "#horses", "#faq"]) {
+      await expect(page.locator(`${id} [data-trail-thread]`), `${id} carries no thread`).toHaveCount(0);
+    }
+    for (const id of ["#trails", "#ride-steps", "#groups", "#contact", "[data-pathways]"]) {
+      expect(await page.locator(`${id} [data-trail-thread]`).count(), `${id} carries a thread`).toBe(1);
+    }
+  });
+
+  for (const width of [1024, 1279, 1280, 1440, 1920]) {
+    test(`trail thread stays in the gutter at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      for (const route of ["/", "/ar/"]) {
+        await page.goto(route);
+        // `.defer-render` sections skip layout (0x0 rects) until they near the viewport, so bring
+        // each light section on screen and let it render before measuring it.
+        const threadSections = await page.locator("section:has([data-trail-thread])").evaluateAll((els) => els.map((el, i) => el.id || `n${i}`));
+        expect(threadSections.length, `${route} sections with a thread`).toBeGreaterThanOrEqual(6);
+        const clashes: string[] = [];
+        for (const key of threadSections) {
+          const section = key.startsWith("n") ? page.locator("section:has([data-trail-thread])").nth(Number(key.slice(1))) : page.locator(`section#${key}`);
+          await section.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+          await page.waitForTimeout(200);
+          const result = await section.evaluate((section) => {
+            const bad: string[] = [];
+            let checked = 0;
+            const threads = [...section.querySelectorAll<HTMLElement>("[data-trail-thread]")].filter(
+              (thread) => getComputedStyle(thread).display !== "none",
+            );
+            // The thread's drawn extent is its svg box; content is whatever sits in the section's
+            // text, media, cards and fields.
+            for (const thread of threads) {
+              const t = thread.getBoundingClientRect();
+              if (t.width === 0 || t.height === 0) bad.push("thread has no box (section not rendered)");
+              const hits = section.querySelectorAll<HTMLElement>("h1,h2,h3,p,a,li,input,select,textarea,label,article,figure,button,summary");
+              for (const el of hits) {
+                if (thread.contains(el)) continue;
+                const r = el.getBoundingClientRect();
+                if (r.width === 0 || r.height === 0) continue;
+                checked++;
+                const overlapX = Math.min(t.right, r.right) - Math.max(t.left, r.left);
+                const overlapY = Math.min(t.bottom, r.bottom) - Math.max(t.top, r.top);
+                if (overlapX > 0 && overlapY > 0) bad.push(`${section.id || section.className}: ${el.tagName}.${String(el.className).slice(0, 30)}`);
+              }
+            }
+            return { bad, checked, visibleThreads: threads.length };
+          });
+          if (result.visibleThreads === 0) clashes.push(`#${key}: no visible thread`);
+          if (result.checked === 0) clashes.push(`#${key}: no content elements measured`);
+          clashes.push(...result.bad);
+        }
+        expect(clashes.slice(0, 8), `${route} at ${width}`).toEqual([]);
+      }
+    });
+  }
+
+  test("focused fields show the gold underline", async ({ page }) => {
+    await page.goto("/");
+    const field = page.locator("#contact input[name=name]");
+    await field.scrollIntoViewIfNeeded();
+    expect(await field.evaluate((el) => getComputedStyle(el).backgroundSize)).toMatch(/^0(px|%)/);
+    await field.focus();
+    await expect.poll(() => field.evaluate((el) => getComputedStyle(el).backgroundSize)).toMatch(/^100%/);
+  });
+
+  test("an open FAQ item draws a gold rule", async ({ page }) => {
+    await page.goto("/");
+    const item = page.locator("#faq details").first();
+    await item.locator("summary").click();
+    await expect(item).toHaveAttribute("open", "");
+    const rule = await item.locator("summary").evaluate((el) => {
+      const s = getComputedStyle(el, "::after");
+      return { content: s.content, animation: s.animationName };
+    });
+    expect(rule.content).not.toBe("none");
+    expect(rule.animation).toBe("ctr-draw");
+  });
+});
+
+test.describe("Ride steps and ridge band", () => {
+  for (const route of ["/", "/ar/", "/fr/"]) {
+    test(`ride steps are an ordered list of four (${route})`, async ({ page }) => {
+      await page.goto(route);
+      const items = page.locator("#ride-steps ol > li");
+      await expect(items).toHaveCount(4);
+      for (let i = 0; i < 4; i++) await expect(items.nth(i).locator("h3")).not.toHaveText("");
+      await expect(page.locator("#ride-steps")).not.toHaveClass(/defer-render/);
+    });
+  }
+
+  test("ride step 4 names the shortest ride", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("#ride-steps ol > li").nth(3)).toContainText("40 min");
+    await expect(page.locator("#ride-steps")).not.toContainText("{shortest}");
+  });
+
+  test.describe("desktop", () => {
+    test.use({ viewport: { width: 1440, height: 900 } });
+
+    test("the active ride step follows the scroll", async ({ page }) => {
+      await page.goto("/");
+      const section = page.locator("#ride-steps");
+      const items = page.locator("#ride-steps ol > li");
+      const visual = page.locator("#ride-steps [data-ride-visual]");
+      expect(await visual.evaluate((el) => getComputedStyle(el).position)).toBe("sticky");
+      for (let i = 0; i < 4; i++) {
+        await items.nth(i).evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+        await expect(section).toHaveAttribute("data-active", String(i));
+        await expect(items.nth(i)).toHaveAttribute("aria-current", "step");
+        await expect(page.locator("#ride-steps [aria-current='step']")).toHaveCount(1);
+      }
+    });
+  });
+
+  test.describe("phone", () => {
+    test.use({ viewport: { width: 375, height: 812 } });
+
+    test("ride steps don't pin on phones", async ({ page }) => {
+      await page.goto("/");
+      const visual = page.locator("#ride-steps [data-ride-visual]");
+      expect(await visual.evaluate((el) => getComputedStyle(el).position)).not.toBe("sticky");
+      const shown = await page
+        .locator("#ride-steps [data-still]")
+        .evaluateAll((els) => els.filter((el) => getComputedStyle(el).display !== "none").length);
+      expect(shown).toBe(1);
+    });
+  });
+
+  test("the ridge band draws one gold line per home trail", async ({ page }) => {
+    await page.goto("/");
+    const cards = await page.locator("#trails [data-trail-card]").count();
+    expect(cards).toBeGreaterThan(0);
+    await expect(page.locator('#trails [data-scene3d="ridge"] [data-trail-line]')).toHaveCount(cards);
+  });
+
+  test.describe("trail card tilt on inner pages", () => {
+    test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+
+    for (const route of ["/trails/", "/ar/trails/", "/treks/"]) {
+      test(`trail cards tilt toward a fine pointer (${route})`, async ({ page }) => {
+        await page.goto(route);
+        const card = page.locator("[data-trail-card][data-tilt]").first();
+        expect(await card.count(), "a trail card is a tilt card").toBeGreaterThan(0);
+        await card.scrollIntoViewIfNeeded();
+        const box = await card.boundingBox();
+        expect(box).not.toBeNull();
+        await page.mouse.move(box!.x + box!.width * 0.95, box!.y + box!.height * 0.5, { steps: 4 });
+        await expect.poll(() => card.evaluate((el) => el.style.getPropertyValue("--ry"))).not.toBe("");
+        expect(await card.evaluate((el) => Math.abs(new DOMMatrix(getComputedStyle(el).transform).m13))).toBeGreaterThan(0);
+      });
+    }
+  });
+
+  test("the trails heading is legible over the ridge sky", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    const ratio = await page.locator("#trails h2").evaluate((h) => {
+      const parse = (c: string): [number, number, number] => {
+        const probe = document.createElement("canvas").getContext("2d")!;
+        probe.fillStyle = c;
+        probe.fillRect(0, 0, 1, 1);
+        const d = probe.getImageData(0, 0, 1, 1).data;
+        return [d[0], d[1], d[2]];
+      };
+      const lum = ([r, g, b]: [number, number, number]): number => {
+        const f = (v: number): number => {
+          const x = v / 255;
+          return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+        };
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+      };
+      // Worst case: the darker end of the sky gradient the heading can sit on.
+      const band = h.parentElement!;
+      const sky = getComputedStyle(band).backgroundImage;
+      const stops = [...sky.matchAll(/rgb\([^)]*\)|oklab\([^)]*\)|oklch\([^)]*\)|color\([^)]*\)/g)].map((m) => m[0]);
+      const text = lum(parse(getComputedStyle(h).color));
+      const worst = Math.min(...stops.map((c) => lum(parse(c))));
+      const [hi, lo] = text > worst ? [text, worst] : [worst, text];
+      return (hi + 0.05) / (lo + 0.05);
+    });
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+// Phase 10 shared primitives (tilt, stagger, word reveal, count-up, trail thread). The markup is
+// mounted on home sections in later tasks: word reveal / count-up / pathway tilt (Task 6), trail
+// cards (Task 7), trail thread (Task 9). Every test asserts its locators exist first, so it can't
+// pass vacuously on a page that has no primitives yet.
+test.describe("Depth primitives", () => {
+  const readLocale = (locale: "en" | "ar" | "fr"): Record<string, string> =>
+    JSON.parse(
+      readFileSync(fileURLToPath(new URL(`../src/i18n/locales/${locale}.json`, import.meta.url)), "utf8"),
+    );
+
+  test("word reveal keeps the text intact", async ({ page }) => {
+    for (const [route, locale] of [["/", "en"], ["/ar/", "ar"], ["/fr/", "fr"]] as const) {
+      const quote = `“${readLocale(locale)["home.aboutQuote"]}”`;
+      await page.goto(route);
+      const reveal = page.locator("[data-word-reveal]").filter({ hasText: readLocale(locale)["home.aboutQuote"] });
+      expect(await reveal.count(), `${route} has a word-reveal quote`).toBeGreaterThan(0);
+      const text = await reveal.first().evaluate((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim());
+      expect(text).toBe(quote);
+      // Per word, never per letter: every .wr holds a whole whitespace-free word.
+      const words = await reveal.first().locator(".wr").allTextContents();
+      expect(words.length).toBeGreaterThan(1);
+      for (const word of words) expect(word).not.toMatch(/\s/);
+    }
+  });
+
+  test("count-up exposes only the final value", async ({ page, request }) => {
+    const html = await (await request.get("/")).text();
+    expect(html).toContain('data-count-to="4.9"');
+
+    await page.goto("/");
+    const stats = page.locator("[data-stat]");
+    expect(await stats.count()).toBeGreaterThan(0);
+    const rows = await stats.evaluateAll((els) =>
+      els.map((el) => ({
+        to: el.getAttribute("data-count-to") ?? "",
+        srText: el.querySelector(".sr-only")?.textContent ?? "",
+        valueHidden: el.querySelector("[data-count-value]")?.getAttribute("aria-hidden"),
+      })),
+    );
+    for (const row of rows) {
+      expect(row.to).not.toBe("");
+      expect(row.srText).toContain(row.to);
+      expect(row.valueHidden).toBe("true");
+    }
+  });
+
+  test.describe("fine pointer", () => {
+    test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+
+    test("tilt follows a fine pointer", async ({ page }) => {
+      await page.goto("/");
+      const card = page.locator("[data-pathway][data-tilt]").first();
+      expect(await card.count(), "a pathway card is a tilt card").toBeGreaterThan(0);
+      await card.scrollIntoViewIfNeeded();
+      const box = await card.boundingBox();
+      expect(box).not.toBeNull();
+      await page.mouse.move(box!.x + box!.width * 0.95, box!.y + box!.height * 0.5, { steps: 4 });
+      // `perspective()` alone is already a non-identity matrix, so assert a real rotation:
+      // rotateY(+) at the right edge moves m11 (cos) and m13 (sin) away from 1 and 0.
+      await expect
+        .poll(() =>
+          card.evaluate((el) => {
+            const t = getComputedStyle(el).transform;
+            if (t === "none") return false;
+            const m = new DOMMatrix(t);
+            return !m.isIdentity && Math.abs(m.m13) > 1e-4;
+          }),
+        )
+        .toBe(true);
+    });
+  });
+
+  test.describe("stagger reveal", () => {
+    test.use({ reducedMotion: "no-preference" });
+
+    for (const viewport of [
+      { width: 375, height: 812 },
+      { width: 1440, height: 900 },
+    ]) {
+      test(`every revealed stat is fully visible once centred (${viewport.width}x${viewport.height})`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await page.goto("/");
+        const stats = page.locator("[data-stat]");
+        expect(await stats.count()).toBe(4);
+        for (let i = 0; i < 4; i++) {
+          const stat = stats.nth(i);
+          await stat.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+          await page.waitForTimeout(400);
+          const opacity = await stat.evaluate((el) => Number(getComputedStyle(el.closest("[data-stagger] > *")!).opacity));
+          expect(opacity, `stat ${i} opacity when centred`).toBe(1);
+        }
+      });
+    }
+
+    test("pathway cards still stagger in from below the fold", async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto("/");
+      const items = page.locator("[data-pathways] [data-stagger] > li");
+      const opacities = async (): Promise<number[]> =>
+        items.evaluateAll((els) => els.map((el) => Number(getComputedStyle(el).opacity)));
+      // Card tops just inside the bottom edge: the reveal has barely begun.
+      await items.first().evaluate((el) => {
+        window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - innerHeight + 40, behavior: "instant" });
+      });
+      await page.waitForTimeout(300);
+      const early = await opacities();
+      expect(Math.min(...early), `early opacities ${early}`).toBeLessThan(1);
+      // Staggered: later cards trail earlier ones.
+      expect(early[2]).toBeLessThanOrEqual(early[0]);
+      await items.first().evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await page.waitForTimeout(400);
+      expect(await opacities()).toEqual([1, 1, 1]);
+    });
+  });
+
+  test.describe("tilt transitions", () => {
+    test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+
+    test("tilt cards keep their own transitions and add transform", async ({ page }) => {
+      await page.goto("/");
+      const card = page.locator("[data-pathway][data-tilt]").first();
+      expect(await card.count(), "a pathway card is a tilt card").toBeGreaterThan(0);
+      const props = await card.evaluate((el) => getComputedStyle(el).transitionProperty.split(",").map((p) => p.trim()));
+      expect(props).toContain("transform");
+      expect(props).toContain("box-shadow");
+      expect(props).toContain("opacity");
+    });
+  });
+
+  test.describe("trail thread draw", () => {
+    test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+
+    // Renders the thread in a section of a given height and measures the drawn share of the path
+    // from pixels: at dashoffset d, a clean draw covers (1 - d) of the height with no dash gaps.
+    for (const height of [600, 1500]) {
+      test(`trail thread draws proportionally at ${height}px`, async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height: height + 100 });
+        await page.goto("/");
+        const result = await page.evaluate(
+          ({ height }) => {
+            const wrap = document.createElement("div");
+            wrap.setAttribute("data-thread-probe", "");
+            wrap.style.cssText = `position:fixed;left:0;top:0;width:60px;height:${height}px;z-index:99999;background:#fff`;
+            wrap.innerHTML = `<div data-trail-thread class="absolute inset-y-0 start-3 hidden w-10 lg:block"><svg viewBox="0 0 40 1000" preserveAspectRatio="none" class="h-full w-full overflow-visible"><path d="M20 0 C36 70 4 140 20 210 S36 350 20 420 S4 560 20 630 S36 770 20 840 S4 940 20 1000" pathLength="1" fill="none" stroke="#000" stroke-width="2"></path></svg></div>`;
+            document.body.appendChild(wrap);
+            const path = wrap.querySelector("path") as SVGPathElement;
+            path.getAnimations().forEach((a) => a.cancel());
+            path.style.animation = "none";
+            path.style.strokeDasharray = "1";
+            return { ok: !!path };
+          },
+          { height },
+        );
+        expect(result.ok).toBe(true);
+        const covered = async (offset: number): Promise<{ frac: number; gaps: number }> => {
+          await page.evaluate((o) => {
+            (document.querySelector("[data-thread-probe] path") as SVGPathElement).style.strokeDashoffset = String(o);
+          }, offset);
+          const buf = await page.screenshot({ clip: { x: 0, y: 0, width: 60, height }, animations: "disabled" });
+          return page.evaluate(
+            async ({ b64, height }) => {
+              const bin = atob(b64);
+              const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+              const img = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+              const c = document.createElement("canvas");
+              c.width = img.width;
+              c.height = img.height;
+              const ctx = c.getContext("2d")!;
+              ctx.drawImage(img, 0, 0);
+              const rows = Math.min(height, img.height);
+              const px = ctx.getImageData(0, 0, c.width, rows).data;
+              const inked: boolean[] = [];
+              for (let y = 0; y < rows; y++) {
+                let dark = false;
+                for (let x = 0; x < c.width; x++) if (px[(y * c.width + x) * 4] < 160) dark = true;
+                inked.push(dark);
+              }
+              const last = inked.lastIndexOf(true);
+              const gaps = inked.slice(0, last + 1).filter((v) => !v).length;
+              return { frac: (last + 1) / rows, gaps };
+            },
+            { b64: buf.toString("base64"), height },
+          );
+        };
+        const full = await covered(0);
+        expect(full.gaps, "no dash gaps when fully drawn").toBe(0);
+        expect(full.frac, "fully drawn at offset 0").toBeGreaterThan(0.97);
+        const tenth = await covered(0.9);
+        expect(tenth.gaps, "no dash gaps at 10% drawn").toBe(0);
+        expect(tenth.frac, "10% drawn at offset 0.9").toBeGreaterThan(0.07);
+        expect(tenth.frac, "10% drawn at offset 0.9").toBeLessThan(0.14);
+        const half = await covered(0.5);
+        expect(half.gaps, "no dash gaps at 50% drawn").toBe(0);
+        expect(half.frac, "half drawn at offset 0.5").toBeGreaterThan(0.44);
+        expect(half.frac, "half drawn at offset 0.5").toBeLessThan(0.56);
+      });
+    }
+  });
+
+  test.describe("coarse pointer", () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } });
+
+    test("coarse pointers get no tilt", async ({ page }) => {
+      await page.goto("/");
+      const card = page.locator("[data-trail-card][data-tilt]").first();
+      expect(await card.count(), "a trail card is a tilt card").toBeGreaterThan(0);
+      await card.scrollIntoViewIfNeeded();
+      expect(await page.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches)).toBe(false);
+      // A real tap would follow the card's link; send the touch pointer events it would produce.
+      await card.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const init = { pointerType: "touch", clientX: r.right - 4, clientY: r.top + r.height / 2, bubbles: true };
+        el.dispatchEvent(new PointerEvent("pointerenter", init));
+        el.dispatchEvent(new PointerEvent("pointermove", init));
+      });
+      await page.waitForTimeout(450);
+      const result = await card.evaluate((el) => {
+        const t = getComputedStyle(el).transform;
+        return { transform: t, identity: t === "none" || new DOMMatrix(t).isIdentity, ry: el.style.getPropertyValue("--ry") };
+      });
+      expect(result.identity, `transform was ${result.transform}`).toBe(true);
+      expect(result.ry).toBe("");
+    });
+  });
+
+  test.describe("reduced motion", () => {
+    test.use({ reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
+
+    test("reduced motion: primitives are still", async ({ page }) => {
+      await page.goto("/");
+      for (const selector of [".wr", "[data-stagger] > *", "[data-trail-thread] path"]) {
+        const names = await page.locator(selector).evaluateAll((els) => els.map((el) => getComputedStyle(el).animationName));
+        expect(names.length, `${selector} exists on home`).toBeGreaterThan(0);
+        for (const name of names) expect(name, selector).toBe("none");
+      }
+    });
+  });
+});
+
+test.describe("Scene3D", () => {
+  // The mounts land in the Trails header and the About band (Phase 10, Tasks 6 and 7); until then
+  // the existence assertions below fail by design.
+  test("fallbacks are server-rendered", async ({ request }) => {
+    const res = await request.get("/");
+    expect(res.ok()).toBe(true);
+    const html = await res.text();
+    for (const scene of ["ridge", "cedar"]) {
+      expect(html, `${scene} mount in the raw HTML`).toMatch(
+        new RegExp(`data-scene3d="${scene}"[^>]*>\\s*<svg[^>]*data-scene3d-fallback`),
+      );
+    }
+  });
+
+  test("the cedar sits in an opaque panel", async ({ page }) => {
+    await page.goto("/");
+    const cedar = page.locator('[data-scene3d="cedar"]');
+    expect(await cedar.count(), "cedar mount exists").toBe(1);
+    // The WebGL canvas must never be transparent over the gallop footage behind the About band.
+    const bg = await cedar.evaluate((el) => getComputedStyle(el.parentElement!).backgroundColor);
+    const alpha = /^rgba\(.*,\s*([\d.]+)\)$/.exec(bg)?.[1];
+    expect(bg, "panel has a background colour").not.toBe("rgba(0, 0, 0, 0)");
+    expect(alpha === undefined ? 1 : Number(alpha), `alpha of ${bg}`).toBe(1);
+  });
+
+  for (const viewport of [
+    { width: 375, height: 812 },
+    { width: 1440, height: 900 },
+  ]) {
+    test(`no 3D code at the top of the page (${viewport.width}x${viewport.height})`, async ({ page }) => {
+      test.setTimeout(30_000);
+      await page.setViewportSize(viewport);
+      const requested: string[] = [];
+      page.on("request", (r) => requested.push(r.url()));
+      await page.goto("/", { waitUntil: "load" });
+      await expect(page.locator("[data-scene3d]"), "both mounts exist").toHaveCount(2);
+      await page.waitForTimeout(6000); // past the loader's 4 s post-load fallback, without scrolling
+      // Positive control: 3D was allowed and armed (tier set after the hero/4 s wait), so the
+      // absence below is the scroll gate working, not 3D being off.
+      const tiers = await page.locator("[data-scene3d]").evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.tier));
+      expect(tiers).toEqual([expect.stringMatching(/^[12]$/), expect.stringMatching(/^[12]$/)]);
+      expect(requested.filter((u) => /scene3d-engine/.test(u))).toEqual([]);
+    });
+  }
+
+  test.describe("reduced motion", () => {
+    test.use({ reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
+
+    test("reduced motion requests no 3D code", async ({ page }) => {
+      test.setTimeout(30_000);
+      const requested: string[] = [];
+      page.on("request", (r) => requested.push(r.url()));
+      await page.goto("/", { waitUntil: "load" });
+      await expect(page.locator("[data-scene3d]"), "both mounts exist").toHaveCount(2);
+      for (const id of ["trails", "about"]) {
+        await page.locator(`#${id}`).scrollIntoViewIfNeeded();
+        await page.waitForTimeout(1200);
+      }
+      // Positive control: the gate (not a missing mount) is what kept 3D off.
+      const tiers = await page.locator("[data-scene3d]").evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.tier));
+      expect(tiers).toEqual(["0", "0"]);
+      expect(requested.filter((u) => /scene3d-engine/.test(u))).toEqual([]);
+    });
+  });
+});
+
+// The lazy WebGL engine (Phase 10 Task 11): OGL, the ridge and the cedar. Every test but the
+// governor one switches the frame-time governor off (a test hook; production never sets it) so a
+// slow software renderer cannot trip the quality step-down mid-assertion.
+test.describe("3D engine", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  const RIDGE = '[data-scene3d="ridge"]';
+  const CEDAR = '[data-scene3d="cedar"]';
+  const CANVAS = "canvas[data-scene3d-canvas]";
+
+  const governorOff = (page: Page) =>
+    page.addInitScript(() => {
+      const set = () => {
+        document.documentElement.dataset.scene3dGovernor = "off";
+      };
+      if (document.documentElement) set();
+      else document.addEventListener("DOMContentLoaded", set, { once: true });
+    });
+
+  const centre = (page: Page, selector: string) =>
+    page.evaluate((sel) => {
+      document.querySelector(sel)?.scrollIntoView({ block: "center", behavior: "instant" });
+    }, selector);
+
+  const watchErrors = (page: Page): string[] => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => {
+      if (m.type() === "error") errors.push(m.text());
+    });
+    return errors;
+  };
+
+  const tiersSet = (page: Page) =>
+    expect
+      .poll(() => page.locator("[data-scene3d]").evaluateAll((els) => els.every((el) => (el as HTMLElement).dataset.tier !== undefined)), {
+        timeout: 10_000,
+      })
+      .toBe(true);
+
+  test("3D engine loads only when a scene nears the viewport", async ({ page }) => {
+    test.setTimeout(45_000);
+    await governorOff(page);
+    const requested: string[] = [];
+    page.on("request", (r) => requested.push(r.url()));
+    await page.goto("/", { waitUntil: "load" });
+    await tiersSet(page);
+    await page.waitForTimeout(500);
+    expect(requested.filter((u) => /scene3d-engine/.test(u))).toEqual([]);
+    await centre(page, "#about");
+    await expect.poll(() => requested.filter((u) => /scene3d-engine/.test(u)).length, { timeout: 10_000 }).toBeGreaterThan(0);
+    await expect(page.locator(`${CEDAR}[data-ready] canvas`)).toBeVisible({ timeout: 10_000 });
+  });
+
+  test("only one WebGL canvas on the page", async ({ page }) => {
+    test.setTimeout(45_000);
+    await governorOff(page);
+    await page.goto("/", { waitUntil: "load" });
+    await tiersSet(page);
+    await centre(page, "#about");
+    await expect(page.locator(`${CEDAR}[data-ready] ${CANVAS}`)).toBeVisible({ timeout: 10_000 });
+    await centre(page, RIDGE);
+    await expect(page.locator(`${RIDGE}[data-ready] ${CANVAS}`)).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator(CANVAS)).toHaveCount(1);
+    await expect(page.locator(`${CEDAR} ${CANVAS}`)).toHaveCount(0);
+    await expect(page.locator(`${CEDAR}[data-ready]`)).toHaveCount(0);
+  });
+
+  test("scenes are built ahead of need and a mount draws only once its scene is complete", async ({ page }) => {
+    test.setTimeout(60_000);
+    await governorOff(page);
+    // Count shader programs as they are created: building a scene creates them (ridge: 2, cedar: 1).
+    await page.addInitScript(() => {
+      const w = window as unknown as { __programs: number };
+      w.__programs = 0;
+      for (const proto of [WebGL2RenderingContext.prototype, WebGLRenderingContext.prototype]) {
+        const create = proto.createProgram;
+        proto.createProgram = function (this: WebGLRenderingContext) {
+          w.__programs++;
+          return create.call(this);
+        };
+      }
+    });
+    await page.goto("/", { waitUntil: "load" });
+    await tiersSet(page);
+
+    // Park the viewport just above #about: its section is inside the loader's half-screen margin
+    // (so the engine starts) but no mount is on screen yet.
+    await page.evaluate(() => {
+      const about = document.querySelector("#about")!;
+      window.scrollTo({ top: about.getBoundingClientRect().top + window.scrollY - window.innerHeight - 100, behavior: "instant" });
+    });
+    const onScreen = () =>
+      page.evaluate(() =>
+        Array.from(document.querySelectorAll("[data-scene3d]")).filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.bottom > 0 && r.top < window.innerHeight;
+        }).length,
+      );
+    expect(await onScreen()).toBe(0);
+
+    // Both scenes finish building (3 programs) with nothing visible, so nothing was drawn or marked ready.
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __programs: number }).__programs), { timeout: 15_000 }).toBe(3);
+    await expect(page.locator("[data-scene3d][data-ready]")).toHaveCount(0);
+    await expect(page.locator(CANVAS)).toHaveCount(0);
+
+    // Scrolling the cedar in then only has to draw.
+    await centre(page, CEDAR);
+    await expect(page.locator(`${CEDAR}[data-ready] ${CANVAS}`)).toBeVisible({ timeout: 10_000 });
+    expect(await page.evaluate(() => (window as unknown as { __programs: number }).__programs)).toBe(3);
+  });
+
+  test("a mount scrolled in while its scene is still being built keeps its fallback and gets no data-ready until the build completes", async ({ page }) => {
+    test.setTimeout(45_000);
+    await governorOff(page);
+    // Hold the two things that advance a build (idle callbacks and animation frames) behind a gate the
+    // test opens, so "the build is still pending" is a state we control rather than a race with the CPU.
+    await page.addInitScript(() => {
+      const w = window as unknown as { __open: () => void };
+      const held: Array<() => void> = [];
+      let open = false;
+      const idle = window.requestIdleCallback.bind(window);
+      const frame = window.requestAnimationFrame.bind(window);
+      window.requestIdleCallback = ((cb: IdleRequestCallback, opts?: IdleRequestOptions) => {
+        if (open) return idle(cb, opts);
+        held.push(() => idle(cb, opts));
+        return 1;
+      }) as typeof window.requestIdleCallback;
+      window.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+        if (open) return frame(cb);
+        held.push(() => frame(cb));
+        return 1;
+      }) as typeof window.requestAnimationFrame;
+      w.__open = () => {
+        open = true;
+        for (const release of held.splice(0)) release();
+      };
+    });
+    await page.goto("/", { waitUntil: "load" });
+    await tiersSet(page);
+    const fallbackOpacity = () => page.locator(`${CEDAR} [data-scene3d-fallback]`).evaluate((el) => getComputedStyle(el).opacity);
+
+    // Straight to the cedar: the engine loads, the canvas is parented into the mount, but no build slice can run.
+    await centre(page, CEDAR);
+    await expect(page.locator(`${CEDAR} ${CANVAS}`)).toHaveCount(1, { timeout: 10_000 });
+    await page.waitForTimeout(600);
+    await expect(page.locator(`${CEDAR}[data-ready]`)).toHaveCount(0);
+    expect(await fallbackOpacity()).toBe("1");
+    await expect(page.locator(`${CEDAR} [data-scene3d-fallback]`)).toBeVisible();
+
+    // The build now proceeds (in frame slices, the mount being on screen) and only then is the mount marked ready.
+    await page.evaluate(() => (window as unknown as { __open: () => void }).__open());
+    await expect(page.locator(`${CEDAR}[data-ready] ${CANVAS}`)).toBeVisible({ timeout: 10_000 });
+    await expect.poll(fallbackOpacity, { timeout: 5_000 }).toBe("0");
+  });
+
+  test.describe("phone", () => {
+    test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+
+    test("phones get the 3D scenes at the light tier", async ({ page }) => {
+      test.setTimeout(45_000);
+      await governorOff(page);
+      await page.goto("/", { waitUntil: "load" });
+      await tiersSet(page);
+      await centre(page, RIDGE);
+      await expect(page.locator(`${RIDGE}[data-ready]`)).toHaveAttribute("data-tier", "1", { timeout: 10_000 });
+    });
+  });
+
+  test("canvas tracks its mount on resize", async ({ page }) => {
+    test.setTimeout(45_000);
+    await governorOff(page);
+    await page.goto("/", { waitUntil: "load" });
+    await tiersSet(page);
+    await centre(page, RIDGE);
+    await expect(page.locator(`${RIDGE}[data-ready] ${CANVAS}`)).toBeVisible({ timeout: 10_000 });
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await centre(page, RIDGE);
+    const measure = () =>
+      page.evaluate(
+        ({ ridge, canvas }) => {
+          const mount = document.querySelector(ridge)!.getBoundingClientRect();
+          const el = document.querySelector<HTMLCanvasElement>(canvas)!;
+          const box = el.getBoundingClientRect();
+          return {
+            dw: Math.abs(box.width - mount.width),
+            dh: Math.abs(box.height - mount.height),
+            dx: Math.abs(box.left - mount.left),
+            dy: Math.abs(box.top - mount.top),
+            // The backing store follows the box too (ResizeObserver), not just the CSS.
+            aspect: Math.abs(el.width / el.height - mount.width / mount.height),
+          };
+        },
+        { ridge: RIDGE, canvas: CANVAS },
+      );
+    await expect
+      .poll(async () => {
+        const m = await measure();
+        return Math.max(m.dw, m.dh, m.dx, m.dy) <= 1 && m.aspect < 0.02;
+      })
+      .toBe(true);
+  });
+
+  test("engine resumes after bfcache", async ({ page }) => {
+    test.setTimeout(60_000);
+    await governorOff(page);
+    const errors = watchErrors(page);
+    await page.goto("/", { waitUntil: "load" });
+    await tiersSet(page);
+    await centre(page, RIDGE);
+    await expect(page.locator(`${RIDGE}[data-ready]`)).toHaveCount(1, { timeout: 20_000 });
+    await page.goto("/about/", { waitUntil: "load" });
+    await page.goBack({ waitUntil: "load" });
+    await tiersSet(page);
+    // The browser restores the old scroll position a moment after load; keep re-centring until it settles.
+    await expect(async () => {
+      await centre(page, RIDGE);
+      await expect(page.locator(`${RIDGE}[data-ready] ${CANVAS}`)).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
+    expect(errors).toEqual([]);
+  });
+
+  test("the canvas keeps data-ready (and the fallback stays faded) when its mount scrolls away and back", async ({ page }) => {
+    test.setTimeout(45_000);
+    await governorOff(page);
+    await page.goto("/", { waitUntil: "load" });
+    await tiersSet(page);
+    await centre(page, RIDGE);
+    await expect(page.locator(`${RIDGE}[data-ready] ${CANVAS}`)).toBeVisible({ timeout: 10_000 });
+    const fallbackOpacity = () => page.locator(`${RIDGE} [data-scene3d-fallback]`).evaluate((el) => getComputedStyle(el).opacity);
+    await expect.poll(fallbackOpacity, { timeout: 5_000 }).toBe("0"); // the crossfade has finished
+    // Fully away (top of the page, the cedar mount far above/below too), without visiting the cedar.
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await page.waitForTimeout(800);
+    await expect(page.locator(`${RIDGE}[data-ready]`)).toHaveCount(1);
+    await expect(page.locator(`${RIDGE} ${CANVAS}`)).toHaveCount(1);
+    expect(await fallbackOpacity()).toBe("0");
+    await centre(page, RIDGE);
+    await page.waitForTimeout(300);
+    await expect(page.locator(`${RIDGE}[data-ready]`)).toHaveCount(1);
+    expect(await fallbackOpacity()).toBe("0");
+  });
+
+  // The scattered start cloud must fade out before the canvas edge, never end in a straight clip
+  // line: the outermost ring of the cedar mount holds no gold pixel while the points are scattered.
+  for (const vp of [
+    { width: 1440, height: 900, mobile: false },
+    { width: 375, height: 812, mobile: true },
+  ]) {
+    for (const route of ["/", "/ar/"]) {
+      test(`the cedar scatter is not clipped by the canvas edge (${route} ${vp.width}px)`, async ({ browser }) => {
+        test.setTimeout(60_000);
+        const context = await browser.newContext({
+          viewport: { width: vp.width, height: vp.height },
+          isMobile: vp.mobile,
+          hasTouch: vp.mobile,
+        });
+        const page = await context.newPage();
+        await governorOff(page);
+        await page.goto(route, { waitUntil: "load" });
+        await tiersSet(page);
+        await centre(page, CEDAR);
+        await expect(page.locator(`${CEDAR}[data-ready] ${CANVAS}`)).toBeVisible({ timeout: 10_000 });
+        for (const progress of [0.05, 0.2, 0.3]) {
+          // Scroll so the cedar mount itself is `progress` of the way through the viewport.
+          await page.evaluate(
+            ([sel, f]) => {
+              const r = document.querySelector(sel as string)!.getBoundingClientRect();
+              const vh = innerHeight;
+              const top = vh - (f as number) * (vh + r.height);
+              window.scrollBy({ top: r.top - top, behavior: "instant" });
+            },
+            [CEDAR, progress],
+          );
+          await page.waitForTimeout(700);
+          const box = await page.locator(CEDAR).boundingBox();
+          expect(box).not.toBeNull();
+          // Only the part of the mount inside the viewport can be screenshotted; test its edges that are on screen.
+          // The phone's sticky Book / WhatsApp / Call bar (gold button) covers the bottom ~100px.
+          const visibleBottom = vp.height - (vp.mobile ? 100 : 0);
+          if (visibleBottom - Math.max(0, box!.y) < 24) continue; // still below the fold on a phone
+          const png = await page.screenshot({
+            clip: {
+              x: box!.x,
+              y: Math.max(0, box!.y),
+              width: box!.width,
+              height: Math.min(box!.y + box!.height, visibleBottom) - Math.max(0, box!.y),
+            },
+          });
+          const gold = await page.evaluate(
+            async ([b64, top, mountH, vh]) => {
+              const img = new Image();
+              img.src = `data:image/png;base64,${b64}`;
+              await img.decode();
+              const c = document.createElement("canvas");
+              c.width = img.width;
+              c.height = img.height;
+              const ctx = c.getContext("2d")!;
+              ctx.drawImage(img, 0, 0);
+              const d = ctx.getImageData(0, 0, c.width, c.height).data;
+              const scale = img.width / Math.round(img.width / (window.devicePixelRatio || 1));
+              const ring = Math.max(2, Math.round(2 * scale));
+              const isGold = (i: number) => d[i] > 150 && d[i + 1] > 115 && d[i + 2] < 95;
+              let n = 0;
+              const topVisible = (top as number) >= 0; // the mount's real top edge is on screen
+              const bottomVisible = (top as number) + (mountH as number) <= (vh as number);
+              for (let y = 0; y < c.height; y++) {
+                for (let x = 0; x < c.width; x++) {
+                  const edge =
+                    x < ring || x >= c.width - ring || (topVisible && y < ring) || (bottomVisible && y >= c.height - ring);
+                  if (edge && isGold((y * c.width + x) * 4)) n++;
+                }
+              }
+              return n;
+            },
+            [png.toString("base64"), box!.y, box!.height, visibleBottom],
+          );
+          expect(gold, `gold pixels on the mount's edge ring at progress ${progress}`).toBe(0);
+        }
+        await context.close();
+      });
+    }
+  }
+
+  test("context loss falls back to the illustration", async ({ page }) => {
+    test.setTimeout(45_000);
+    await governorOff(page);
+    await page.goto("/", { waitUntil: "load" });
+    await tiersSet(page);
+    await centre(page, RIDGE);
+    await expect(page.locator(`${RIDGE}[data-ready] ${CANVAS}`)).toBeVisible({ timeout: 10_000 });
+    await page.evaluate((sel) => {
+      const canvas = document.querySelector<HTMLCanvasElement>(sel)!;
+      const gl = (canvas.getContext("webgl2") ?? canvas.getContext("webgl")) as WebGLRenderingContext | null;
+      gl!.getExtension("WEBGL_lose_context")!.loseContext();
+    }, CANVAS);
+    await expect(page.locator(CANVAS)).toHaveCount(0);
+    await expect(page.locator(`${RIDGE} [data-scene3d-fallback]`)).toBeVisible();
+    await expect(page.locator(`${RIDGE}[data-ready]`)).toHaveCount(0);
+    expect(await page.evaluate(() => sessionStorage.getItem("ctr-3d-off"))).toBe("1");
+  });
+
+  test("no WebGL: fallback and no errors", async ({ page }) => {
+    test.setTimeout(45_000);
+    await page.addInitScript(() => {
+      const real = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+        if (/webgl/.test(type)) return null;
+        return (real as (...a: unknown[]) => unknown).call(this, type, ...rest);
+      } as typeof HTMLCanvasElement.prototype.getContext;
+    });
+    const requested: string[] = [];
+    page.on("request", (r) => requested.push(r.url()));
+    const errors = watchErrors(page);
+    await page.goto("/", { waitUntil: "load" });
+    await expect
+      .poll(() => page.locator("[data-scene3d]").evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.tier)), { timeout: 10_000 })
+      .toEqual(["0", "0"]);
+    for (const id of ["#about", RIDGE]) {
+      await centre(page, id);
+      await page.waitForTimeout(700);
+    }
+    expect(requested.filter((u) => /scene3d-engine/.test(u))).toEqual([]);
+    await expect(page.locator(`${CEDAR} [data-scene3d-fallback]`)).toBeVisible();
+    await expect(page.locator(`${RIDGE} [data-scene3d-fallback]`)).toBeVisible();
+    await expect(page.locator(CANVAS)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  // Every path that ends a visit at tier 0 after the loader has assigned a tier must set the
+  // session flag and leave the illustrations visible (a 2-of-36 run bail in Task 12 had no flag).
+  const expectFallbackRemembered = async (page: Page, errors: string[], allowed: RegExp): Promise<void> => {
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem("ctr-3d-off")), { timeout: 15_000 }).toBe("1");
+    await expect
+      .poll(() => page.locator("[data-scene3d]").evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.tier)))
+      .toEqual(["0", "0"]);
+    await expect(page.locator(CANVAS)).toHaveCount(0);
+    await expect(page.locator("[data-scene3d][data-ready]")).toHaveCount(0);
+    await expect(page.locator(`${CEDAR} [data-scene3d-fallback]`)).toBeVisible();
+    await expect(page.locator(`${RIDGE} [data-scene3d-fallback]`)).toBeVisible();
+    expect(errors.filter((e) => !allowed.test(e))).toEqual([]);
+  };
+
+  test("a GL context that fails after the probe passed bails with the session flag", async ({ page }) => {
+    test.setTimeout(45_000);
+    await governorOff(page);
+    await page.addInitScript(() => {
+      const real = HTMLCanvasElement.prototype.getContext;
+      let webglCalls = 0;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+        // The loader's throwaway probe gets a real context; the engine's Renderer then gets none.
+        if (/webgl/.test(type) && ++webglCalls > 1) return null;
+        return (real as (...a: unknown[]) => unknown).call(this, type, ...rest);
+      } as typeof HTMLCanvasElement.prototype.getContext;
+    });
+    const errors = watchErrors(page);
+    await page.goto("/", { waitUntil: "load" });
+    await tiersSet(page);
+    await centre(page, "#about");
+    await expectFallbackRemembered(page, errors, /unable to create webgl context/);
+  });
+
+  test("an engine chunk that fails to load bails with the session flag", async ({ page }) => {
+    test.setTimeout(45_000);
+    await governorOff(page);
+    await page.route(/scene3d-engine/, (route) => route.abort("failed"));
+    const errors = watchErrors(page);
+    await page.goto("/", { waitUntil: "load" });
+    await tiersSet(page);
+    await centre(page, "#about");
+    await expectFallbackRemembered(page, errors, /Failed to load resource|scene3d-engine/);
+  });
+
+  test("a slow device steps down, then falls back", async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.addInitScript(() => {
+      const raf = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (cb: FrameRequestCallback): number =>
+        raf((t) => {
+          window.setTimeout(() => cb(t + 40), 40);
+        });
+    });
+    await page.goto("/", { waitUntil: "load" });
+    await tiersSet(page);
+    await centre(page, RIDGE);
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem("ctr-3d-off")), { timeout: 25_000 }).toBe("1");
+    await expect(page.locator(CANVAS)).toHaveCount(0);
+    await expect(page.locator(`${RIDGE}[data-ready]`)).toHaveCount(0);
+    await expect(page.locator(`${RIDGE} [data-scene3d-fallback]`)).toBeVisible();
+  });
+
+  test.describe("Arabic", () => {
+    test("/ar/ ridge renders without overflow", async ({ page }) => {
+      test.setTimeout(45_000);
+      await governorOff(page);
+      await page.goto("/ar/", { waitUntil: "load" });
+      await tiersSet(page);
+      await centre(page, RIDGE);
+      await expect(page.locator(`${RIDGE}[data-ready] ${CANVAS}`)).toBeVisible({ timeout: 10_000 });
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+  });
+
+  // The h2 sits over the ridge band's sky; with the canvas on, the darkest pixel behind the text
+  // must still give the heading colour (cedar-deep) 4.5:1.
+  for (const route of ["/", "/ar/"]) {
+    test(`the Trails heading keeps 4.5:1 over the live ridge (${route})`, async ({ page }) => {
+      test.setTimeout(45_000);
+      await governorOff(page);
+      await page.goto(route, { waitUntil: "load" });
+      await tiersSet(page);
+      await centre(page, `${RIDGE}`);
+      await expect(page.locator(`${RIDGE}[data-ready] ${CANVAS}`)).toBeVisible({ timeout: 10_000 });
+      await page.waitForTimeout(1200); // canvas fade (--dur-3) and the heading reveal settle
+      await page.addStyleTag({ content: "#trails h2{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}" });
+      const box = await page.locator("#trails h2").boundingBox();
+      expect(box).not.toBeNull();
+      const png = await page.screenshot({ clip: box! });
+      const worst = await page.evaluate(async (b64) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${b64}`;
+        await img.decode();
+        const c = document.createElement("canvas");
+        c.width = img.width;
+        c.height = img.height;
+        const ctx = c.getContext("2d")!;
+        ctx.drawImage(img, 0, 0);
+        const d = ctx.getImageData(0, 0, c.width, c.height).data;
+        const lin = (v: number) => {
+          const s = v / 255;
+          return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        };
+        const lum = (r: number, g: number, b: number) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+        const text = lum(0x3c, 0x47, 0x10);
+        let min = Infinity;
+        for (let i = 0; i < d.length; i += 4) {
+          const l = lum(d[i], d[i + 1], d[i + 2]);
+          min = Math.min(min, (l + 0.05) / (text + 0.05));
+        }
+        return min;
+      }, png.toString("base64"));
+      expect(worst, "darkest pixel behind the h2 vs cedar-deep text").toBeGreaterThanOrEqual(4.5);
+    });
+  }
+});
+
+// Whole-page robustness (Phase 10 Task 10): the home page must be complete without JavaScript and
+// never overflow sideways in RTL.
+test.describe("Home robustness", () => {
+  test.describe("no JavaScript", () => {
+    test.use({ javaScriptEnabled: false, viewport: { width: 1440, height: 900 } });
+
+    // Brings a locator on screen (`.defer-render` sections have no layout off-screen), then asserts it
+    // is visible and fully opaque (the CSS view() reveals need no script).
+    const shows = async (page: Page, selector: string, count: number, label: string) => {
+      const loc = page.locator(selector);
+      await expect(loc, `${label}: count`).toHaveCount(count);
+      for (let i = 0; i < count; i++) {
+        const item = loc.nth(i);
+        await item.scrollIntoViewIfNeeded();
+        await expect(item, `${label} #${i} visible`).toBeVisible();
+        await page.waitForTimeout(150);
+        const opacity = await item.evaluate((el) => {
+          let o = 1;
+          for (let n: Element | null = el; n; n = n.parentElement) o *= Number(getComputedStyle(n).opacity);
+          return o;
+        });
+        expect(opacity, `${label} #${i} opacity`).toBeGreaterThan(0.99);
+      }
+    };
+
+    test("shows every section's content", async ({ page }) => {
+      await page.goto("/");
+      // Positive control: scripting really is off (the 3D loader would stamp a data-tier on mounts).
+      await page.waitForTimeout(500);
+      expect(await page.locator("[data-scene3d][data-tier]").count()).toBe(0);
+
+      // Stats: the final values are in the server HTML.
+      const stats = page.locator("[data-stat]");
+      await expect(stats).toHaveCount(4);
+      // Expected values come from the brief (the JSON can't be imported by Playwright's loader) and
+      // the DOM (trail cards); 40 min is the shortest ride, as in the ride-steps test above.
+      const facts = JSON.parse(readFileSync(fileURLToPath(new URL("../brief/05_site_facts.json", import.meta.url)), "utf8"));
+      const trailCards = await page.locator("#trails [data-trail-card]").count();
+      expect(trailCards, "trail cards exist").toBeGreaterThan(0);
+      const finals = [facts.reviews_evidence.google_rating.toFixed(1), String(trailCards), String(facts.offerings.trek_days.max), "40"];
+      await stats.first().scrollIntoViewIfNeeded();
+      for (let i = 0; i < 4; i++) {
+        await stats.nth(i).scrollIntoViewIfNeeded();
+        await expect(stats.nth(i).locator("[data-count-value]"), `stat ${i} value`).toHaveText(finals[i]);
+        await expect(stats.nth(i).locator("[data-count-value]"), `stat ${i} visible`).toBeVisible();
+      }
+      await shows(page, "#about [data-stagger] > li", 4, "stat tile");
+
+      await shows(page, "#ride-steps ol > li", 4, "ride step");
+      await shows(page, "[data-scene3d-fallback]", 2, "scene3d fallback");
+      await shows(page, "#groups [data-groups-clip]", 1, "groups clip tile");
+      await shows(page, "#groups article", 3, "groups experience tile");
+      await shows(page, "#treks [data-trek-marker]", 3, "trek scale marker");
+      await shows(page, "#treks [data-trek-seg]", facts.offerings.trek_days.max, "trek scale segment");
+    });
+  });
+
+  test.describe("Arabic typography", () => {
+    test.use({ reducedMotion: "no-preference", viewport: { width: 1440, height: 900 } });
+
+    test("Arabic copy carries no Latin tracking and keeps Arabic line-height", async ({ page }) => {
+      await page.goto("/ar/");
+      await expect(page.locator('.ctr-hero[data-mode="play"]')).toBeAttached();
+      const coords = page.locator(".ctr-hero__coords");
+      await expect(coords).toBeVisible();
+      expect(await coords.evaluate((el) => getComputedStyle(el).letterSpacing), "hero location tracking").toMatch(/^(normal|0px)$/);
+      const ratios = await page.evaluate(() =>
+        ["#about blockquote", "#about h2", "#trails h2", "[data-pathway] ul"].map((sel) => {
+          const el = document.querySelector<HTMLElement>(sel)!;
+          const cs = getComputedStyle(el);
+          return { sel, ratio: parseFloat(cs.lineHeight) / parseFloat(cs.fontSize) };
+        }),
+      );
+      for (const { sel, ratio } of ratios) expect(ratio, `${sel} line-height ratio`).toBeGreaterThanOrEqual(1.35);
+    });
+  });
+
+  test.describe("Arabic overflow", () => {
+    test.use({ reducedMotion: "no-preference" });
+
+    for (const viewport of [
+      { width: 375, height: 812 },
+      { width: 1440, height: 900 },
+    ]) {
+      test(`/ar/ home has no horizontal overflow at ${viewport.width}px`, async ({ page }) => {
+        test.setTimeout(60_000);
+        await page.setViewportSize(viewport);
+        await page.goto("/ar/");
+        await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+        const result = await page.evaluate(async () => {
+          const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+          const worst: { y: number; over: number }[] = [];
+          let steps = 0;
+          for (let y = 0; ; y += 600) {
+            window.scrollTo({ top: y, behavior: "instant" });
+            await wait(120);
+            steps++;
+            const over = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+            if (over !== 0) worst.push({ y, over });
+            if (y >= document.documentElement.scrollHeight - innerHeight) break;
+          }
+          return { steps, worst };
+        });
+        expect(result.steps, "walked the page").toBeGreaterThan(5);
+        expect(result.worst).toEqual([]);
+      });
+    }
   });
 });

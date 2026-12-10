@@ -1,0 +1,295 @@
+/* ===================================================================================== */
+/* Depth primitives (Phase 10): tilt, stagger, word reveal, trail thread, star row.      */
+/* Imported from global.css after the Phase 3 motion block, so it reuses its keyframes   */
+/* (ctr-reveal, ctr-draw) and tokens (--dur-*, --ease-*).                                */
+/*                                                                                       */
+/* Rules, same as Phase 3: everything is fully visible by default; every animation here  */
+/* sits inside prefers-reduced-motion: no-preference (and @supports animation-timeline   */
+/* where it is scroll-driven); only transform/translate/scale/opacity/stroke-dashoffset  */
+/* move. Reveals use the independent translate/scale properties so they never fight the  */
+/* tilt's `transform`.                                                                   */
+/* ===================================================================================== */
+
+@keyframes ctr-thread {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes ctr-sweep {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+@keyframes ctr-sweep-rtl {
+  from {
+    translate: 100% 0;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+@keyframes ctr-ring {
+  from {
+    rotate: -30deg;
+  }
+  to {
+    rotate: 30deg;
+  }
+}
+
+/* ---- Tilt card -------------------------------------------------------------------- */
+/* Markup: [data-tilt] (add ="plain" to drop the highlight); optional [data-tilt-depth]
+   child (an image layer, oversized by `scale` so the counter-shift never exposes an edge).
+   src/scripts/tilt.ts writes --rx/--ry (deg), --nx/--ny (-1..1, unitless, for the 2D
+   counter-shift: translate can't take an angle) and --mx/--my (pointer %). The element needs a
+   positioning context for the highlight; :where() keeps that default overridable by utilities. */
+@layer components {
+  :where([data-tilt]) {
+    position: relative;
+  }
+
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    [data-tilt] {
+      transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+      transition: transform var(--dur-2) var(--ease-out-soft);
+    }
+
+    /* Cards already declare their own transition (.card: box-shadow; .focus-cards pathways:
+       opacity, box-shadow). A tilt card must keep those AND add transform, so restate the
+       lists here with enough specificity to beat them. */
+    .card[data-tilt] {
+      transition:
+        transform var(--dur-2) var(--ease-out-soft),
+        box-shadow 200ms var(--default-transition-timing-function, cubic-bezier(0.4, 0, 0.2, 1));
+    }
+    .focus-cards > li > .card[data-tilt] {
+      transition:
+        transform var(--dur-2) var(--ease-out-soft),
+        opacity var(--dur-2) var(--ease-out-soft),
+        box-shadow var(--dur-2) var(--ease-out-soft);
+    }
+
+    /* overflow:hidden flattens 3D, so the depth layer fakes parallax in 2D. */
+    [data-tilt] [data-tilt-depth] {
+      scale: 1.08;
+      translate: calc(var(--nx, 0) * -7px) calc(var(--ny, 0) * -7px);
+      transition: translate var(--dur-2) var(--ease-out-soft);
+    }
+
+    /* Soft highlight following the pointer. Never use [data-tilt="plain"] over playing video. */
+    [data-tilt]:not([data-tilt="plain"])::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      background: radial-gradient(
+        circle at var(--mx, 50%) var(--my, 50%),
+        color-mix(in srgb, var(--color-gold) 70%, white) 0%,
+        transparent 55%
+      );
+      opacity: 0;
+      transition: opacity var(--dur-2) var(--ease-out-soft);
+    }
+    [data-tilt]:not([data-tilt="plain"]):hover::after {
+      opacity: 0.35;
+    }
+  }
+}
+
+/* ---- Scroll-driven: stagger, word reveal, trail thread, star row ------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    /* Stagger: children carry style="--i:N"; each child's reveal starts a little later. */
+    [data-stagger] > * {
+      animation-name: ctr-reveal;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-duration: auto;
+      animation-timeline: view();
+      /* `entry` (not `cover`): finished by the time the child is fully inside the viewport, so a
+         child anywhere on screen, even the last of a wrapped row, is never left half-revealed. */
+      animation-range: entry calc(var(--i, 0) * 4%) entry calc(60% + var(--i, 0) * 4%);
+    }
+    /* Phone carousels scroll sideways: the block-axis timeline is meaningless there. */
+    @media (max-width: 639px) {
+      .snap-row[data-stagger] > *,
+      .snap-row [data-stagger] > * {
+        animation: none;
+      }
+    }
+
+    /* Word reveal: each word is an inline-block (translate doesn't apply to inline boxes) with
+       its own view timeline, offset by its index so the sentence resolves word by word. */
+    .wr {
+      display: inline-block;
+      animation-name: ctr-reveal;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-duration: auto;
+      animation-timeline: view();
+      animation-range: cover calc(var(--w, 0) * 1.5%) cover calc(14% + var(--w, 0) * 1.5%);
+    }
+
+    /* Trail thread: a gold line drawn down the margin as its section scrolls through. */
+    [data-trail-thread] path {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
+      animation-name: ctr-thread;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-duration: auto;
+      animation-timeline: view();
+      animation-range: cover 10% cover 75%;
+    }
+
+    /* Testimonials: the oversized gold quote mark draws itself in (stroke-dashoffset). */
+    [data-quote-mark] path {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
+      animation-name: ctr-thread;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-duration: auto;
+      animation-timeline: view();
+      animation-range: entry 10% cover 45%;
+    }
+
+    /* Horses: the dashed ring around the placeholder medallion turns with scroll; the horse mark
+       inside is a separate element and never rotates. */
+    [data-horse-ring] {
+      animation-name: ctr-ring;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-duration: auto;
+      animation-timeline: view();
+      animation-range: cover 0% cover 100%;
+    }
+
+    /* Star row: the static clip box ([data-star-fill], width = rating/5) never changes size; the
+       gold stars inside it slide in from the inline start, finished by entry 100% so no resting
+       position is partial. */
+    [data-star-row] [data-star-sweep] {
+      animation-name: ctr-sweep;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-duration: auto;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
+    }
+    [dir="rtl"] [data-star-row] [data-star-sweep] {
+      animation-name: ctr-sweep-rtl;
+    }
+  }
+}
+
+/* ---- FAQ: gold rule under an open question; Contact: gold underline on focus ---------- */
+/* Both are transitions/one-shots (not scroll timelines). Their end states are static, so with
+   reduced motion the rule and the underline simply appear. */
+.faq-item > summary {
+  position: relative;
+}
+.faq-item[open] > summary::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 1.25rem; /* summary's px-5 */
+  bottom: 0;
+  width: 4.5rem;
+  height: 1px;
+  background: linear-gradient(to right, var(--color-gold), color-mix(in oklab, var(--color-gold) 30%, transparent));
+  transform-origin: left;
+  pointer-events: none;
+}
+html[dir="rtl"] .faq-item[open] > summary::after {
+  background: linear-gradient(to left, var(--color-gold), color-mix(in oklab, var(--color-gold) 30%, transparent));
+  transform-origin: right;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .faq-item[open] > summary::after {
+    animation: ctr-draw var(--dur-3) var(--ease-out-soft) both;
+  }
+}
+
+.field {
+  background-image: linear-gradient(var(--color-gold), var(--color-gold));
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  background-size: 0% 2px;
+}
+html[dir="rtl"] .field {
+  background-position: right bottom;
+}
+.field:focus-visible {
+  background-size: 100% 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .field {
+    transition: background-size var(--dur-2) var(--ease-out-soft);
+  }
+}
+
+/* The thread is a layout-direction effect: it mirrors under RTL (its box already sits at the
+   inline start; this flips the wave). Static, so it needs no motion gate. */
+[dir="rtl"] [data-trail-thread] svg {
+  scale: -1 1;
+}
+
+/* ---- Scene3D mount (src/components/Scene3D.astro, src/scripts/three-d/loader.ts) ---- */
+/* The box keeps a fixed aspect ratio whether the build-time SVG fallback or the WebGL canvas is
+   showing, so the engine arriving never shifts layout. The canvas starts transparent and is
+   revealed (data-ready, set by the engine after its first frame) over the SVG. */
+.scene3d {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  pointer-events: none;
+}
+.scene3d--ridge {
+  aspect-ratio: 4 / 3;
+}
+@media (min-width: 768px) {
+  .scene3d--ridge {
+    aspect-ratio: 21 / 9;
+  }
+}
+.scene3d--cedar {
+  aspect-ratio: 1 / 1;
+}
+.scene3d__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.scene3d > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity var(--dur-3, 600ms) var(--ease-out-soft, ease-out);
+}
+.scene3d[data-ready] > canvas {
+  opacity: 1;
+}
+/* The illustration stays in the DOM underneath (it is what shows again if the canvas goes away:
+   data-ready is dropped on context loss, a bail-out, or when the canvas moves to the other
+   mount), but it fades out once the canvas is up: the canvas is transparent where it draws
+   nothing (the ridge's sky, the space around the cedar), and the silhouettes would otherwise ghost
+   through it. */
+.scene3d__svg {
+  transition: opacity var(--dur-3, 600ms) var(--ease-out-soft, ease-out);
+}
+.scene3d[data-ready] > .scene3d__svg {
+  opacity: 0;
+}
+/* The ridge is a layout-direction effect: it mirrors under RTL (the pointer parallax and the
+   canvas are handled by the engine; this keeps the static fallback consistent). */
+[dir="rtl"] .scene3d--ridge .scene3d__svg {
+  scale: -1 1;
+}

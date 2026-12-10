@@ -28,6 +28,8 @@ Then open http://localhost:4321.
 | `npm run check` | TypeScript / Astro diagnostics (`astro check`) |
 | `npm run test:unit` | Unit tests for the hero maths (`tests/unit/*.test.ts`, `node --test`) |
 | `npm run test:e2e` | Playwright smoke tests against a freshly built site |
+| `npm run check:3d-budget` | After `npm run build`: fails if the lazy 3D chunk (OGL + engine + scenes) exceeds 51,200 B gzipped |
+| `npm run measure:frames` | Scroll-smoothness measurement (dropped frames, frames over 50 ms) against a served `dist/`; see the usage comment in `scripts/measure-frames.mjs` |
 
 **Note on `astro preview`:** in this Astro version, `astro preview` (and `astro dev`) detach
 into a managed background process rather than blocking in the foreground — check status with
@@ -63,7 +65,22 @@ src/
                  files so content logic lives in one place per page.
   pages/         Thin per-locale route files: src/pages/trails/index.astro (en),
                  src/pages/ar/trails/index.astro, src/pages/fr/trails/index.astro, etc.
+  scripts/       Client scripts. three-d/ is the lazy home-page 3D engine (see below).
 ```
+
+## Home motion and 3D
+
+The home page has a scroll-driven depth layer (reveals, count-up stats, tilt cards, trail thread,
+ride steps; `src/scripts/{motion-math,tilt,count-up,ride-steps}.ts`) and two decorative WebGL
+scenes, a cedar and a trail ridge. The scenes are built with [OGL](https://github.com/oframe/ogl)
+in a lazy chunk (`src/scripts/three-d/`): one canvas for the whole page, moved between the
+`Scene3D.astro` mounts, loaded only after the hero clip is playing (or 4 s after load) and only on
+capable devices (not under reduced motion, Save-Data, no WebGL or low memory). Each mount
+server-renders a finished SVG that is the fallback, the no-JS state and what shows until the
+canvas has drawn. A frame-time governor lowers quality or turns 3D off for the rest of the tab session
+(`sessionStorage["ctr-3d-off"]`). `npm run check:3d-budget` guards the chunk size and
+`npm run measure:frames` measures scroll smoothness. Details and measured numbers:
+`CLAUDE.md` (Home motion & 3D) and `docs/redesign/PLAN.md` (Phase 10).
 
 ## Hero
 
@@ -79,8 +96,12 @@ maths `src/scripts/hero-math.ts`; the file names predate the switch from scroll-
   if the browser refuses autoplay the poster stays and the button offers Play. A clip that fails
   to load drops the hero back to static.
 
-- **Two footage variants**, switched by `HERO_VARIANT` in `src/data/heroMedia.ts`:
-  - **v2 (live):** CTR's own vertical (9:16) footage shot for the site. Phones in portrait get it
+- **Three footage variants**, switched by `HERO_VARIANT` in `src/data/heroMedia.ts`:
+  - **v3 (live):** CTR's landscape drone footage as a full-bleed 13 s loop on wide screens
+    (`scripts/encode-footage.sh`, assets in `public/images/hero/v3/`); phones in portrait reuse the v2
+    vertical loop on the same act timing. The paragraphs below describe v2, whose phone clip and ambient
+    loops v3 still uses.
+  - **v2:** CTR's own vertical (9:16) footage shot for the site. Phones in portrait get it
     full-bleed; anything wider than 4:5 gets a full-height 3:4 panel (a 3:4 window on the 9:16
     footage) at the inline end over a lightly softened copy of the same frame, with all three acts
     on the inline-start side (mirrors in RTL). Each shot is a real-time ~4–5 s slice (no

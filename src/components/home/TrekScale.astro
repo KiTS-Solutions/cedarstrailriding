@@ -1,0 +1,45 @@
+---
+// "1-3 days to the 8-day expedition" drawn as a gold scale: one segment per day (the segments draw
+// in on scroll, global.css [data-trek-seg]), with markers at the shortest trek, the river-trek
+// maximum and the longest trek. Every number comes from data (src/data/homeStats.ts <-
+// brief/05_site_facts.json). The scale is decorative (aria-hidden); the visible caption states it.
+import { useTranslations, type Locale } from "../../i18n";
+import { homeStats } from "../../data/homeStats";
+
+interface Props {
+  locale: Locale;
+  class?: string;
+}
+
+const { locale, class: className } = Astro.props;
+const t = useTranslations(locale);
+
+const { min, riverMax, max } = homeStats.trekDays;
+const days = Array.from({ length: max }, (_, i) => i + 1);
+const markers = [min, riverMax, max];
+---
+
+<div class={className}>
+  <div class="grid gap-x-1" style={`grid-template-columns: repeat(${max}, minmax(0, 1fr))`} aria-hidden="true">
+    {
+      days.map((day) => (
+        <span
+          data-trek-seg
+          style={`--i:${Math.min(day - 1, 9)}`}
+          class:list={["h-1 rounded-full", day <= riverMax ? "bg-gold-bright" : "bg-gold/60"]}
+        />
+      ))
+    }
+    {
+      markers.map((day) => (
+        <span data-trek-marker-cell style={`grid-column:${day};grid-row:2`} class="flex flex-col items-center">
+          <span class="h-2 w-px bg-gold" />
+          <span data-trek-marker class="font-display text-xl font-semibold tabular-nums text-gold-bright">
+            {day}
+          </span>
+        </span>
+      ))
+    }
+  </div>
+  <p class="mt-2 text-sm text-warm-white">{t("nav.treksDesc")}</p>
+</div>

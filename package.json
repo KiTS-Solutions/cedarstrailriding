@@ -13,13 +13,16 @@
     "preview:static": "node scripts/static-server.mjs",
     "check": "astro check",
     "test:unit": "node --experimental-strip-types --test tests/unit/*.test.ts",
+    "measure:frames": "node scripts/measure-frames.mjs",
     "test:e2e": "playwright test",
-    "astro": "astro"
+    "astro": "astro",
+    "check:3d-budget": "node scripts/check-3d-budget.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.4",
     "@tailwindcss/vite": "^4.3.3",
     "astro": "^7.3.3",
+    "ogl": "^1.0.11",
     "tailwindcss": "^4.3.3"
   },
   "allowScripts": {

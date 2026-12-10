@@ -9,9 +9,11 @@ interface Props {
   locale: Locale;
   /** h2 when the card sits directly under the page's h1 (/trails/), h3 under a section h2. */
   headingLevel?: 2 | 3;
+  /** Position in a `[data-stagger]` grid: sets `--i` (clamped so the stagger range stays under 100%). */
+  staggerIndex?: number;
 }
 
-const { trail, locale, headingLevel = 3 } = Astro.props;
+const { trail, locale, headingLevel = 3, staggerIndex } = Astro.props;
 const Heading = headingLevel === 2 ? "h2" : "h3";
 const t = useTranslations(locale);
 
@@ -71,7 +73,9 @@ const nearRidge = ridge(rand, 165, 55);
 <article
   class="trail-card card group relative flex h-full flex-col overflow-hidden"
   data-trail-card
+  data-tilt
   data-reveal
+  style={staggerIndex === undefined ? undefined : `--i:${Math.min(staggerIndex, 9)}`}
   data-difficulty={trail.difficulty ?? "none"}
   data-multiday={trail.group === "multiday" ? "true" : "false"}
   data-price={trail.priceUsd ?? "on-request"}
@@ -88,6 +92,7 @@ const nearRidge = ridge(rand, 165, 55);
           height="400"
           loading="lazy"
           decoding="async"
+          data-tilt-depth
           class="trail-card__art h-full w-full object-cover"
         />
       ) : (
@@ -171,25 +176,33 @@ const nearRidge = ridge(rand, 165, 55);
   </div>
 </article>
 
+<script>
+  // Astro emits this once per page however many cards render. Idempotent (binds each [data-tilt]
+  // once, so the home page's own call is harmless); fine pointers only, never under reduced motion.
+  import { initTilt } from "../scripts/tilt";
+
+  initTilt();
+</script>
+
 <style>
+  /* The card's lift and image zoom on hover are now the pointer tilt (src/styles/depth.css:
+     [data-tilt] + [data-tilt-depth]); only the shadow still changes here. These unlayered rules beat
+     the depth layer, so they restate its transition lists (transform for the tilt, translate for the
+     image's counter-shift). */
   .trail-card {
     transition:
       transform var(--dur-2) var(--ease-out-soft),
       box-shadow var(--dur-2) var(--ease-out-soft);
   }
   .trail-card__art {
-    transition: transform var(--dur-3) var(--ease-out-soft);
+    transition: translate var(--dur-2) var(--ease-out-soft);
   }
   .trail-card .topo-bg {
     opacity: 0.6;
   }
   @media (hover: hover) and (pointer: fine) {
     .trail-card:hover {
-      transform: translateY(-4px);
       box-shadow: 0 18px 40px -18px rgb(28 36 31 / 0.45);
-    }
-    .trail-card:hover .trail-card__art {
-      transform: scale(1.05);
     }
   }
 </style>

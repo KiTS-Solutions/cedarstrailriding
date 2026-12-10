@@ -31,7 +31,8 @@ for (const width of [375, 1440]) {
         await page.waitForTimeout(60);
       }
       await page.evaluate(() => window.scrollTo(0, 0));
-      await page.waitForLoadState("networkidle");
+      // The contact page's map embed can keep the network busy; a late settle is not fatal.
+      await page.waitForLoadState("networkidle", { timeout: 10000 }).catch(() => {});
       await page.waitForTimeout(400);
       const file = `${out}/${loc}-${name}-${width}.jpg`;
       await page.screenshot({ path: file, fullPage: true, type: "jpeg", quality: 70 });

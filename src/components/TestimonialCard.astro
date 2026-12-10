@@ -3,14 +3,22 @@ import type { Testimonial } from "../data/testimonials";
 
 interface Props {
   testimonial: Testimonial;
+  /** Position in a [data-stagger] grid (clamped to 9: depth.css offsets each child by --i). */
+  staggerIndex?: number;
 }
 
-const { testimonial } = Astro.props;
+const { testimonial, staggerIndex } = Astro.props;
 ---
 
 {/* Quotes are the reviewers' own English words (not translated), so they're marked lang="en" for
     screen readers and dir="ltr" so the quote marks and full stop stay put on /ar/. */}
-<figure class="card flex flex-col gap-3 p-6" data-reveal lang="en" dir="ltr">
+<figure
+  class="card flex flex-col gap-3 p-6"
+  data-reveal
+  lang="en"
+  dir="ltr"
+  style={staggerIndex === undefined ? undefined : `--i:${Math.min(staggerIndex, 9)}`}
+>
   <blockquote class="font-display text-lg leading-snug text-cedar-deep">
     “{testimonial.quote}”
   </blockquote>

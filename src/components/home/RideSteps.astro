@@ -1,0 +1,133 @@
+---
+// Home "Your ride, step by step" (spec § 6.5): four steps scrolling past a pinned footage still.
+// From md the visual column is sticky and cross-fades with the active step (src/scripts/ride-steps.ts
+// sets data-active); below md nothing pins, the stills collapse to the first, and the steps read as
+// a vertical timeline on a gold rule. Server HTML is the finished state: with JS off, step 1 is
+// "active" and all four steps are fully visible. Never `.defer-render`: sticky + content-visibility.
+import { useTranslations, withBase, type Locale } from "../../i18n";
+import { formatDuration } from "../../data/trails";
+import { homeStats } from "../../data/homeStats";
+import TrailThread from "../TrailThread.astro";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = useTranslations(locale);
+
+// Rider-forward stills from CTR's own footage (public/images/cards), one per step; decorative.
+const STILLS = [
+  "/images/cards/exp-custom",
+  "/images/cards/panoramic-trail",
+  "/images/cards/private-tours",
+  "/images/cards/exp-hiking",
+] as const;
+
+const shortest = formatDuration(homeStats.shortestRideMinutes, t);
+const steps = STILLS.map((still, i) => {
+  const n = i + 1;
+  return {
+    still,
+    title: t(`home.steps.${n}.title`),
+    body: t(`home.steps.${n}.body`).replace("{shortest}", shortest),
+  };
+});
+---
+
+<section id="ride-steps" class="ride-steps relative isolate bg-sand px-4 py-12 sm:px-6 sm:py-16 md:py-24" data-active="0">
+  <TrailThread />
+  <div class="mx-auto max-w-6xl">
+    <h2 class="text-center font-display text-3xl font-semibold text-cedar-deep" data-reveal>{t("home.steps.heading")}</h2>
+    <div class="mt-10 grid gap-8 md:mt-14 md:grid-cols-2 md:gap-16">
+      <div class="ride-steps__visual md:sticky md:top-[calc(var(--site-header-h)+2rem)] md:self-start" data-ride-visual>
+        <div class="relative aspect-[16/10] overflow-hidden rounded-2xl bg-cedar-deep shadow-lg md:aspect-[4/5] md:max-h-[calc(100svh-var(--site-header-h)-4rem)] md:w-full">
+          {
+            steps.map((step, i) => (
+              <img
+                src={withBase(`${step.still}-960.webp`)}
+                srcset={`${withBase(`${step.still}-640.webp`)} 640w, ${withBase(`${step.still}-960.webp`)} 960w`}
+                sizes="(min-width: 768px) 560px, 100vw"
+                alt=""
+                width="960"
+                height="600"
+                loading="lazy"
+                decoding="async"
+                data-still={i}
+                class="ride-steps__still absolute inset-0 size-full object-cover"
+              />
+            ))
+          }
+        </div>
+      </div>
+      <ol data-ride-steps role="list" class="ride-steps__list relative">
+        {
+          steps.map((step, i) => (
+            <li class="ride-step relative ps-10 pb-10 last:pb-0 md:flex md:min-h-[55vh] md:flex-col md:justify-center md:pb-0">
+              <span class="ride-step__num absolute start-0 top-0 grid size-8 place-items-center rounded-full border-2 border-gold bg-sand font-display text-sm font-semibold text-cedar-deep md:top-1/2 md:-translate-y-1/2" aria-hidden="true">
+                {i + 1}
+              </span>
+              <h3 class="font-display text-2xl font-semibold text-cedar-deep">{step.title}</h3>
+              <p class="mt-2 text-ink/80">{step.body}</p>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { initRideSteps } from "../../scripts/ride-steps";
+
+  document.querySelectorAll<HTMLElement>("#ride-steps").forEach(initRideSteps);
+</script>
+
+<style>
+  /* The gold rule: one continuous line behind the numbered dots (the dots' sand fill masks it). */
+  .ride-steps__list::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: calc(1rem - 1px);
+    top: 1rem;
+    bottom: 1rem;
+    width: 2px;
+    background: color-mix(in srgb, var(--color-gold) 55%, transparent);
+  }
+  .ride-step__num {
+    transition:
+      background-color var(--dur-2) var(--ease-out-soft),
+      scale var(--dur-2) var(--ease-out-soft);
+  }
+  .ride-step[aria-current="step"] .ride-step__num {
+    background-color: var(--color-gold);
+    scale: 1.12;
+  }
+
+  /* Stills: cross-fade on the section's data-active (step 1 is the server default). Below md only
+     the first still is shown, as a plain banner above the timeline. */
+  .ride-steps__still {
+    opacity: 0;
+    transition: opacity var(--dur-3) var(--ease-out-soft);
+  }
+  .ride-steps[data-active="0"] .ride-steps__still[data-still="0"],
+  .ride-steps[data-active="1"] .ride-steps__still[data-still="1"],
+  .ride-steps[data-active="2"] .ride-steps__still[data-still="2"],
+  .ride-steps[data-active="3"] .ride-steps__still[data-still="3"] {
+    opacity: 1;
+  }
+  @media (max-width: 767px) {
+    .ride-steps__still:not([data-still="0"]) {
+      display: none;
+    }
+    .ride-steps__still[data-still="0"] {
+      opacity: 1;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ride-steps__still,
+    .ride-step__num {
+      transition: none;
+    }
+  }
+</style>

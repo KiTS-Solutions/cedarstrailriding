@@ -129,3 +129,25 @@ files as the client approves more translated copy.
   decorative (`alt=""`, the card heading names the trail or experience).
   - Removed: `gallery.soon` (EN/AR/FR) — the "more from the trails" tile at the end of the gallery
     is now a muted footage loop.
+
+- **2026-12-10 (Phase 10): home stats row and ride steps (EN/AR/FR, redesign only).**
+  **New EN copy needs owner sign-off; all AR/FR are drafts.**
+  - Stats labels: `home.stats.google`, `home.stats.trails`, `home.stats.trekDays`,
+    `home.stats.shortestRide`. The numbers are never in the strings; they come from
+    `src/data/homeStats.ts` (Google rating, count of home trails, longest trek in days, shortest ride
+    in minutes).
+  - Ride steps: `home.steps.heading` and `home.steps.{1,2,3,4}.title` / `.body`. Step 4 body keeps a
+    `{shortest}` token, filled at render time with the shortest home ride via `formatDuration()`.
+  - Facts claimed in the copy, all already in `05_site_facts.json`: WhatsApp or form booking with a
+    reply on availability, routes and pricing; base in Samqaniyeh, Beiteddine and rides across
+    Lebanon; free safety gear and horse matched to experience; first-timers and seasoned riders.
+  - New fact: `offerings.trek_days` (min 1, river_max 3, max 8) from the social bio ("Trails 1hr to
+    8 days", `brief/01_research_findings.md`) and the Marj Bisri trek ("1 to 3 days"). Owner to
+    confirm the 8-day maximum is still current.
+  - AR/FR to check: AR step 2 "التقِ بنا في الشوف" and step 4 "انطلق"; FR "En selle" (step 4 title),
+    "nous chevauchons partout au Liban", "parcours choisis avec soin" (stats label).
+
+- **2026-12-10 (Phase 10): horses ring, testimonials, FAQ/contact polish, trail thread (redesign only).**
+  No new strings. The star row, the quote mark, the horse ring, the FAQ rule and the field underline
+  are decorative (`aria-hidden`); the rating text is the existing `home.testimonialsSource`, and the
+  number behind the star fill is `homeStats.googleRating`.

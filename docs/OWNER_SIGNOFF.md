@@ -1,10 +1,10 @@
 # Cedars Trail Riding: new website, owner sign-off pack
 
-Prepared by KiTS for the owner of Cedars Trail Riding (CTR) · 9 December 2026
+Prepared by KiTS for the owner of Cedars Trail Riding (CTR) · updated 10 December 2026
 
 **Preview link:** <https://kits-solutions.github.io/cedarstrailriding/v2/>
 
-Printable version (PDF, with the screenshots): [`signoff/CTR-website-signoff-pack-2026-12-09.pdf`](signoff/CTR-website-signoff-pack-2026-12-09.pdf)
+Printable version (PDF, with the screenshots): [`signoff/CTR-website-signoff-pack-2026-12-10.pdf`](signoff/CTR-website-signoff-pack-2026-12-10.pdf)
 
 ---
 
@@ -19,7 +19,7 @@ What we need from you, in order of priority:
 
 1. **Review the preview** (link above) on your phone and on a computer, in English and Arabic.
    Screenshots of every page are in Appendix A if you prefer to review on paper.
-2. **Confirm or correct the 20 assumptions** we made on your behalf (section 4). Each one is
+2. **Confirm or correct the 22 assumptions** we made on your behalf (section 4). Each one is
    live on the preview today; a single "approved" or a correction per line is enough.
 3. **Send the 10 missing items** in section 5. The most important are your deposit and
    weather-cancellation terms, the minimum rider age and your registered business name; until
@@ -54,7 +54,7 @@ Going live itself takes one working session once the accounts in section 7 are i
 
 | Page | What it shows |
 |---|---|
-| Home | Full-screen ride footage, the three ways to ride (trails, multi-day treks, groups), featured trails with prices, reviews, about snippet and the booking form |
+| Home | Full-screen ride footage, a row of key numbers, the three ways to ride (trails, multi-day treks, groups), a ridge scene with featured trails and prices, "your ride, step by step", reviews, about snippet with an animated cedar, and the booking form. New on 10 December: scroll animations and the two animated scenes (the ridge and the cedar, which fall back to a still picture on slow or older phones and for visitors who prefer reduced motion) |
 | Trails | Every trail from your price list, grouped as Shouf daily trails, Beiteddine historical trails and Lebanon By Saddle, with duration, price per person and an "Ask about this trail" WhatsApp link |
 | Multi-day treks | Marj Bisri (1 to 3 days, riverside camping), North to South (Akkar to Tyre) and Private Tours |
 | Groups & events | Schools, hiking with horses, corporate team-building, birthdays and proposals, with your group prices |
@@ -124,6 +124,13 @@ Each line is visible on the preview. Reply "approved", or give the correction.
 | 4.19 | The **map of Lebanon** in the footer is a stylised outline with a pin at your meeting point, not a survey-accurate map. | Footer |
 | 4.20 | **Visitor analytics** (Google Analytics and the Meta Pixel) only run after a visitor clicks "Accept" on the cookie notice. Both stay off until you create the accounts (section 7). | All pages |
 
+### Home page: new on 10 December
+
+| # | What the site currently says or does | Where |
+|---|---|---|
+| 4.21 | **New home-page copy, written by KiTS** (the Arabic and French are drafts). *Key numbers row* (the numbers come from your own facts): "Google rating", "hand-picked trails", "days on our longest trek", "minutes on our shortest ride". *"Your ride, step by step"*: **Book** ("Message us on WhatsApp or send the form — we reply with availability, routes and pricing."), **Meet us in the Shouf** ("Our base is in Samqaniyeh, Beiteddine — and we ride all over Lebanon."), **Gear up** ("Safety gear is free, and we match you with a horse that suits your experience."), **Ride** ("From 40 min to a full day — first-timers and seasoned riders alike."). Please approve or correct each line; the exact wording in all three languages is in the review notes KiTS keeps (`src/i18n/REVIEW_NOTES.md`) and on the preview. | Home |
+| 4.22 | **Trek length: 1 to 8 days.** The home page shows a small scale for multi-day treks starting at **1** day (taken from the Marj Bisri trek, "1 to 3 days") and ending at **8** days (from your social bio, "Trails 1hr to 8 days"), and the key numbers row says the longest trek is **8 days**. Your 4 December answer said "Multi-Day 2 to 8 days". Please confirm: (a) is the shortest multi-day trek **1** day or **2**, and (b) is **8 days** still the longest? | Home |
+
 ---
 
 ## 5. Open items we need from you
@@ -155,8 +162,8 @@ Cedars Cycling and Cedars Outdoors; final approval of the logo as used in the he
 
 | Check | Result |
 |---|---|
-| Automated tests (pages, prices, languages, booking form, accessibility, cookie consent) | 141 browser checks passed; 4 skipped by design (they cover the alternative hero layout, which is not in use); 28 unit checks passed |
-| Page speed (Google Lighthouse, phone and desktop) | On the preview (median of 3 runs, 9 December 2026): phone load time for the main content (LCP) 1.4 to 2.1 seconds on the English, Arabic, French and Trails pages, against Google's 2.5-second target; desktop 0.4 to 0.6 seconds; layout shift 0.03 or less against a 0.1 target; performance score 99 to 100 |
+| Automated tests (pages, prices, languages, booking form, accessibility, cookie consent) | 235 browser checks passed; 5 skipped by design (they cover the alternative hero layout, which is not in use); 65 unit checks passed (10 December 2026, including the new home-page motion and 3D scenes) |
+| Page speed (Google Lighthouse, phone and desktop) | On the preview (median of 3 runs, 9 December 2026): phone load time for the main content (LCP) 1.4 to 2.1 seconds on the English, Arabic, French and Trails pages, against Google's 2.5-second target; desktop 0.4 to 0.6 seconds; layout shift 0.03 or less against a 0.1 target; performance score 99 to 100. After the 10 December home-page update (local build, phone profile, 3 runs): performance 99 to 100, main-content load time 1.7 to 2.1 seconds, layout shift 0 |
 | Accessibility | Built to WCAG 2.1 AA: keyboard navigation, screen-reader labels in all three languages, colour contrast, text alternatives for images, reduced-motion support |
 | Arabic layout | Every page mirrors right-to-left with Arabic fonts; phone numbers and prices keep their left-to-right order |
 | Search engines | Unique title and description per page and language, structured data for Google (business, trips, FAQ), sitemap, and a "page not found" page in all three languages |
@@ -210,7 +217,7 @@ Changes / comments:
 
 ## Appendix A: Screenshots
 
-Captured 9 December 2026 from the preview build, full page, with animations paused. Phone =
+Captured 10 December 2026 from the preview build, full page, with animations paused. Phone =
 375 px wide (a typical iPhone); desktop = 1440 px wide. Arabic pages mirror right-to-left.
 French matches the English layout and is not repeated here. Video areas show their still
 frame. Click a thumbnail to open it at full size.

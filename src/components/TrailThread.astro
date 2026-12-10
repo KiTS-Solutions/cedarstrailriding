@@ -1,0 +1,37 @@
+---
+// Decorative gold thread down the inline-start margin of a section, drawn as the section scrolls
+// (global depth.css: [data-trail-thread] path). Hidden below lg. The parent must be a FULL-WIDTH
+// `relative isolate` box (the max-w content container sits inside it, never the other way round):
+// the thread lives in the viewport gutter beside the content, not over it. lg: a 20px hairline
+// inside the 24px page padding; xl (>= 1280): the full 40px wave, which still clears the content
+// (the 1152px container leaves >= 56px of margin plus 24px padding). `-z-10` keeps it behind
+// anything that ever strays into the gutter. It must not sit in a dark video-backdrop band:
+// nothing animated sits over playing footage. Mirrors under dir="rtl". Static (fully drawn)
+// without scroll-timeline support or under reduced motion. No vector-effect: non-scaling-stroke
+// would make dash units screen-space and distort the pathLength="1" dash draw; the 40-unit viewBox
+// width equals the xl w-10 box, so the stroke is ~2px there (~1px at lg, where the box is w-5).
+interface Props {
+  /** Extra utilities, e.g. `top-14!` to start below something at the top of the parent. */
+  class?: string;
+}
+
+const { class: className } = Astro.props;
+---
+
+<div
+  data-trail-thread
+  aria-hidden="true"
+  class:list={["pointer-events-none absolute inset-y-0 start-0 -z-10 hidden w-5 lg:block xl:start-6 xl:w-10", className]}
+>
+  <svg viewBox="0 0 40 1000" preserveAspectRatio="none" class="h-full w-full overflow-visible" focusable="false">
+    <path
+      d="M20 0 C36 70 4 140 20 210 S36 350 20 420 S4 560 20 630 S36 770 20 840 S4 940 20 1000"
+      pathLength="1"
+      fill="none"
+      stroke="var(--color-gold)"
+      stroke-opacity="0.6"
+      stroke-width="2"
+      stroke-linecap="round"
+    ></path>
+  </svg>
+</div>
