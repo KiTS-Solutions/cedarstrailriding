@@ -42,10 +42,11 @@ Anti-goals (a failure even if it "works"):
 - Mobile Lighthouse on `/` drops below 95, LCP ≥ 2.5 s, or CLS ≥ 0.1.
 - Scrolling jank returns: dropped frames while scrolling `/` at 1440×900 above ~8%
   (Phase 9 measured 0–6%; same method, see PR #35).
-- Anything that composites over playing video per frame: no WebGL canvas, CSS `filter`,
-  `backdrop-filter`, `mix-blend-mode`, or *animated* overlay layer (moving highlights, drawing
-  SVG) stacked on a playing `<video>` (the cause of the Phase 9 jank). Plain transforms on the
-  video's own box and static text/scrims are fine.
+- Expensive compositing over playing video (what Phase 9 / PR #35 actually measured): no CSS
+  `filter`, `backdrop-filter`, `mix-blend-mode`, large/full-bleed layers that repaint every frame,
+  pointer-driven highlight gradients, or a transparent WebGL canvas directly over footage (a canvas
+  inside an opaque panel is fine). `transform`/`opacity` on cards, text and small SVG draws are
+  fine — the existing h2 reveals already do this. *(Clarified 2026-12-10 during planning.)*
 - Motion that animates on its own for more than 5 s without a pause control (WCAG 2.2.2). All new
   motion is scroll-driven, pointer-driven, or a one-shot ≤ 1.5 s.
 - Content hidden until JS runs. Server-rendered HTML must show the finished state.
