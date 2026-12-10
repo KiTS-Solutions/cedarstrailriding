@@ -2341,6 +2341,10 @@ test.describe("Scene3D", () => {
       await page.goto("/", { waitUntil: "load" });
       await expect(page.locator("[data-scene3d]"), "both mounts exist").toHaveCount(2);
       await page.waitForTimeout(6000); // past the loader's 4 s post-load fallback, without scrolling
+      // Positive control: 3D was allowed and armed (tier set after the hero/4 s wait), so the
+      // absence below is the scroll gate working, not 3D being off.
+      const tiers = await page.locator("[data-scene3d]").evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.tier));
+      expect(tiers).toEqual([expect.stringMatching(/^[12]$/), expect.stringMatching(/^[12]$/)]);
       expect(requested.filter((u) => /scene3d-engine/.test(u))).toEqual([]);
     });
   }
@@ -2358,6 +2362,9 @@ test.describe("Scene3D", () => {
         await page.locator(`#${id}`).scrollIntoViewIfNeeded();
         await page.waitForTimeout(1200);
       }
+      // Positive control: the gate (not a missing mount) is what kept 3D off.
+      const tiers = await page.locator("[data-scene3d]").evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.tier));
+      expect(tiers).toEqual(["0", "0"]);
       expect(requested.filter((u) => /scene3d-engine/.test(u))).toEqual([]);
     });
   });

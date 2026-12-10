@@ -77,25 +77,31 @@ export function initScene3D(): void {
   if (mounts.length === 0) return;
 
   const nav = navigator as NavigatorWithHints;
-  const allowed = can3D({
+  const cheapEnv = {
     reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
     saveData: nav.connection?.saveData === true,
     deviceMemory: nav.deviceMemory,
-    webgl: hasWebgl(),
     sessionOff: readSessionOff(),
-  });
-  if (!allowed) {
+  };
+  // Cheap checks first, synchronously: no GL context is created while the hero is still starting.
+  if (!can3D({ ...cheapEnv, webgl: true })) {
     setTier(mounts, 0);
     return;
   }
 
-  const tier = initialTier({
-    coarse: matchMedia("(pointer: coarse)").matches,
-    narrow: matchMedia(NARROW_QUERY).matches,
-  });
-  setTier(mounts, tier);
-
   whenHeroPlays(() => {
+    // The WebGL probe (a throwaway context) waits until the hero clip has started, so it never
+    // competes with LCP or the clip start. The tier is assigned here, before observing.
+    if (!can3D({ ...cheapEnv, webgl: hasWebgl() })) {
+      setTier(mounts, 0);
+      return;
+    }
+    const tier = initialTier({
+      coarse: matchMedia("(pointer: coarse)").matches,
+      narrow: matchMedia(NARROW_QUERY).matches,
+    });
+    setTier(mounts, tier);
+
     // Observe each mount's section, not the mount: #about and #trails are content-visibility:auto
     // (.defer-render), which makes descendants' intersections unreliable until they render.
     const targets = new Set<Element>(mounts.map((m) => m.closest("section") ?? m));
