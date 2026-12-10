@@ -179,12 +179,12 @@ the Arabic spacing); KiTS' real-phone smoothness check.
 
 ## Where we stopped (2026-12-10)
 
-Redesign preview is complete and green on `redesign/p10-motion` (Phase 10, awaiting merge): `npm run check`
-0 errors, `npm run test:unit` 65 passed, `npm run check:3d-budget` 19,579 B gz of 51,200, Playwright 235 passed /
-5 skipped (chromium 224 + 5 skipped, consent 11). The first full run had one failure ("dust motes drift over the
-hero": the hero stayed `static` under host load 14-23); it passed alone and the full rerun was green. Mobile
-Lighthouse (local build): `/` 100, `/ar/` 99, `/fr/` 99-100. The preview at `/v2/` still shows Phase 9 until
-Phase 10 merges. Open items:
+Redesign preview is complete: Phase 10 merged into `redesign/v2` (PR #39) and `/v2/` is redeployed with it.
+Final gate on the branch head (0840e70, host load 12-19): `npm run check` 0 errors, `npm run test:unit` 65 passed,
+`npm run check:3d-budget` 19,579 B gz of 51,200, Playwright 238 passed / 5 skipped / 1 failed (an `/ar/` reveal
+test caught a heading mid-fade; it passed 12/12 alone at the same load). Task 13's earlier gate: 235 passed /
+5 skipped / 0 failed on its second full run. Mobile Lighthouse (local build): `/` 100, `/ar/` 99, `/fr/` 99-100.
+Open items:
 
 - **Owner:** reply to the sign-off pack (`docs/OWNER_SIGNOFF.md` items 4.1–4.22 to approve,
   5.1–5.11 to send — 4.21 and 4.22 are new with Phase 10: the home stats and ride-step copy, and the
@@ -194,7 +194,6 @@ Phase 10 merges. Open items:
   - real-device pass (iPhone Safari incl. low-power mode, mid-range Android on mobile data), including the
     scroll-smoothness check of the Phase 10 3D scenes on a real phone (software-GL numbers are not evidence);
   - keep `horse-hero-v2/horse-lebflag.MOV` (150 MB, git-ignored) somewhere durable;
-  - delete the stale remote branch `redesign/p4-footage`;
   - decide whether the three text-only cards get photos too ("Lebanon By Saddle" on /trails/,
     "The 8-Day Trek" on /treks/, the About body) — left as styled text cards on purpose.
 - **Launch:** follow `PRELAUNCH_CHECKLIST.md` § Hosting and `docs/SETUP_WALKTHROUGH.md` § 10 (client-owned
