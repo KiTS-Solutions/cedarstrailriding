@@ -1498,6 +1498,39 @@ test.describe("Motion system", () => {
     expect(overflow).toBe(0);
   });
 
+  // A view() timeline resolves against the nearest scroll container: a section left at
+  // `overflow-hidden` freezes everything animated inside it at a static mid-state.
+  for (const route of ["/", "/ar/"]) {
+    for (const [name, selector, prop] of [
+      ["about quote word", "#about blockquote .wr", "opacity"],
+      ["about stat", "#about [data-stagger] > li", "opacity"],
+      ["trek scale segment", "#treks [data-trek-seg]", "scale"],
+    ] as const) {
+      test(`scroll-driven ${name} follows page scroll (${route})`, async ({ page }) => {
+        await page.goto(route);
+        // `content-visibility: auto` sections change size as they render, so settle the position
+        // with a second pass before reading the animated value.
+        // "entering" = just below the viewport (layout drifts a few px as sections render).
+        const valueAt = (where: "entering" | "centre") =>
+          page.evaluate(
+            async ({ sel, where, prop }) => {
+              const el = document.querySelector<HTMLElement>(sel)!;
+              for (let pass = 0; pass < 3; pass++) {
+                const want = where === "entering" ? innerHeight + 40 : innerHeight / 2;
+                window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - want, behavior: "instant" });
+                await new Promise((r) => setTimeout(r, 150));
+              }
+              const cs = getComputedStyle(el);
+              return prop === "opacity" ? parseFloat(cs.opacity) : parseFloat(cs.scale.split(" ")[0]);
+            },
+            { sel: selector, where, prop },
+          );
+        expect(await valueAt("entering")).toBeLessThan(0.3);
+        expect(await valueAt("centre")).toBeGreaterThan(0.99);
+      });
+    }
+  }
+
   test("second ribbon row drifts the other way", async ({ page }) => {
     await page.goto("/");
     const lefts = await page.evaluate(async () => {
