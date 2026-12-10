@@ -1,0 +1,38 @@
+---
+// Five outline stars with a gold-filled copy clipped to rating/5 of the width. The fill grows in
+// from the inline start on view (depth.css: [data-star-fill]). Purely decorative (aria-hidden):
+// the caller's text already states the rating. `rating` must come from data.
+interface Props {
+  rating: number;
+  class?: string;
+}
+
+const { rating, class: className } = Astro.props;
+const percent = Math.max(0, Math.min(5, rating)) * 20;
+const star =
+  "M12 2.5l2.95 6.1 6.7.9-4.9 4.65 1.2 6.65L12 17.5l-5.95 3.3 1.2-6.65-4.9-4.65 6.7-.9z";
+const slots = [0, 1, 2, 3, 4];
+---
+
+<span class:list={["relative inline-block leading-none text-gold-deep", className]} data-star-row aria-hidden="true">
+  <span class="flex">
+    {
+      slots.map(() => (
+        <svg viewBox="0 0 24 24" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+          <path d={star}></path>
+        </svg>
+      ))
+    }
+  </span>
+  <span class="absolute inset-y-0 start-0 overflow-hidden" style={`width:${percent}%`} data-star-fill>
+    <span class="flex w-max">
+      {
+        slots.map(() => (
+          <svg viewBox="0 0 24 24" class="size-4 shrink-0" fill="var(--color-gold)" stroke="var(--color-gold)" stroke-width="1.5" stroke-linejoin="round">
+            <path d={star}></path>
+          </svg>
+        ))
+      }
+    </span>
+  </span>
+</span>

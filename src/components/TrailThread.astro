@@ -1,0 +1,26 @@
+---
+// Decorative gold thread down the inline-start margin of a section, drawn as the section scrolls
+// (global depth.css: [data-trail-thread] path). Hidden below lg. The parent section must be
+// `relative`, and must not be a dark video-backdrop band: nothing animated sits over playing
+// footage. Mirrors under dir="rtl". Static (fully drawn) without scroll-timeline support or
+// under reduced motion.
+---
+
+<div
+  data-trail-thread
+  aria-hidden="true"
+  class="pointer-events-none absolute inset-y-0 start-3 z-0 hidden w-10 lg:block xl:start-8"
+>
+  <svg viewBox="0 0 40 1000" preserveAspectRatio="none" class="h-full w-full overflow-visible" focusable="false">
+    <path
+      d="M20 0 C36 70 4 140 20 210 S36 350 20 420 S4 560 20 630 S36 770 20 840 S4 940 20 1000"
+      pathLength="1"
+      fill="none"
+      stroke="var(--color-gold)"
+      stroke-opacity="0.6"
+      stroke-width="2"
+      stroke-linecap="round"
+      vector-effect="non-scaling-stroke"
+    ></path>
+  </svg>
+</div>

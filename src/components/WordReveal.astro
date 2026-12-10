@@ -1,0 +1,23 @@
+---
+// Text whose words resolve one by one as it scrolls into view (CSS: .wr in src/styles/depth.css).
+// The text is server-rendered in full; each word (never each letter, so Arabic keeps its joining)
+// is wrapped in <span class="wr" style="--w:N"> and the whitespace between words is kept as
+// plain text nodes. Pass any surrounding quote marks as part of `text`.
+interface Props {
+  text: string;
+  as?: "p" | "blockquote" | "h2" | "h3" | "span" | "div";
+  class?: string;
+}
+
+const { text, as: Tag = "span", class: className } = Astro.props;
+
+let wordIndex = 0;
+const tokens = text
+  .split(/(\s+)/)
+  .filter((part) => part !== "")
+  .map((part) => (/^\s+$/.test(part) ? { space: part } : { word: part, index: wordIndex++ }));
+---
+
+<Tag class={className} data-word-reveal>
+  {tokens.map((token) => ("word" in token ? <span class="wr" style={`--w:${token.index}`}>{token.word}</span> : token.space))}
+</Tag>

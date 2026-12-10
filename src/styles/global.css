@@ -351,6 +351,9 @@ animation-name: ctr-drift;
   }
 }
 
+/* Phase 10 depth primitives: tilt, stagger, word reveal, trail thread, star row. */
+@import "./depth.css";
+
 @layer components {
   /* Focus cards (home pathways): pointing at one card softly recedes the others. */
   .focus-cards > li > .card {

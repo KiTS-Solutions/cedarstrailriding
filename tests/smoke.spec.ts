@@ -2118,3 +2118,115 @@ test.describe("Phase 10 content", () => {
     }
   });
 });
+
+// Phase 10 shared primitives (tilt, stagger, word reveal, count-up, trail thread). The markup is
+// mounted on home sections in later tasks: word reveal / count-up / pathway tilt (Task 6), trail
+// cards (Task 7), trail thread (Task 9). Every test asserts its locators exist first, so it can't
+// pass vacuously on a page that has no primitives yet.
+test.describe("Depth primitives", () => {
+  const readLocale = (locale: "en" | "ar" | "fr"): Record<string, string> =>
+    JSON.parse(
+      readFileSync(fileURLToPath(new URL(`../src/i18n/locales/${locale}.json`, import.meta.url)), "utf8"),
+    );
+
+  test("word reveal keeps the text intact", async ({ page }) => {
+    for (const [route, locale] of [["/", "en"], ["/ar/", "ar"], ["/fr/", "fr"]] as const) {
+      const quote = `“${readLocale(locale)["home.aboutQuote"]}”`;
+      await page.goto(route);
+      const reveal = page.locator("[data-word-reveal]").filter({ hasText: readLocale(locale)["home.aboutQuote"] });
+      expect(await reveal.count(), `${route} has a word-reveal quote`).toBeGreaterThan(0);
+      const text = await reveal.first().evaluate((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim());
+      expect(text).toBe(quote);
+      // Per word, never per letter: every .wr holds a whole whitespace-free word.
+      const words = await reveal.first().locator(".wr").allTextContents();
+      expect(words.length).toBeGreaterThan(1);
+      for (const word of words) expect(word).not.toMatch(/\s/);
+    }
+  });
+
+  test("count-up exposes only the final value", async ({ page, request }) => {
+    const html = await (await request.get("/")).text();
+    expect(html).toContain('data-count-to="4.9"');
+
+    await page.goto("/");
+    const stats = page.locator("[data-stat]");
+    expect(await stats.count()).toBeGreaterThan(0);
+    const rows = await stats.evaluateAll((els) =>
+      els.map((el) => ({
+        to: el.getAttribute("data-count-to") ?? "",
+        srText: el.querySelector(".sr-only")?.textContent ?? "",
+        valueHidden: el.querySelector("[data-count-value]")?.getAttribute("aria-hidden"),
+      })),
+    );
+    for (const row of rows) {
+      expect(row.to).not.toBe("");
+      expect(row.srText).toContain(row.to);
+      expect(row.valueHidden).toBe("true");
+    }
+  });
+
+  test.describe("fine pointer", () => {
+    test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+
+    test("tilt follows a fine pointer", async ({ page }) => {
+      await page.goto("/");
+      const card = page.locator("[data-pathway][data-tilt]").first();
+      expect(await card.count(), "a pathway card is a tilt card").toBeGreaterThan(0);
+      await card.scrollIntoViewIfNeeded();
+      const box = await card.boundingBox();
+      expect(box).not.toBeNull();
+      await page.mouse.move(box!.x + box!.width * 0.95, box!.y + box!.height * 0.5, { steps: 4 });
+      // `perspective()` alone is already a non-identity matrix, so assert a real rotation:
+      // rotateY(+) at the right edge moves m11 (cos) and m13 (sin) away from 1 and 0.
+      await expect
+        .poll(() =>
+          card.evaluate((el) => {
+            const t = getComputedStyle(el).transform;
+            if (t === "none") return false;
+            const m = new DOMMatrix(t);
+            return !m.isIdentity && Math.abs(m.m13) > 1e-4;
+          }),
+        )
+        .toBe(true);
+    });
+  });
+
+  test.describe("coarse pointer", () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } });
+
+    test("coarse pointers get no tilt", async ({ page }) => {
+      await page.goto("/");
+      const card = page.locator("[data-trail-card][data-tilt]").first();
+      expect(await card.count(), "a trail card is a tilt card").toBeGreaterThan(0);
+      await card.scrollIntoViewIfNeeded();
+      expect(await page.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches)).toBe(false);
+      // A real tap would follow the card's link; send the touch pointer events it would produce.
+      await card.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const init = { pointerType: "touch", clientX: r.right - 4, clientY: r.top + r.height / 2, bubbles: true };
+        el.dispatchEvent(new PointerEvent("pointerenter", init));
+        el.dispatchEvent(new PointerEvent("pointermove", init));
+      });
+      await page.waitForTimeout(450);
+      const result = await card.evaluate((el) => {
+        const t = getComputedStyle(el).transform;
+        return { transform: t, identity: t === "none" || new DOMMatrix(t).isIdentity, ry: el.style.getPropertyValue("--ry") };
+      });
+      expect(result.identity, `transform was ${result.transform}`).toBe(true);
+      expect(result.ry).toBe("");
+    });
+  });
+
+  test.describe("reduced motion", () => {
+    test.use({ reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
+
+    test("reduced motion: primitives are still", async ({ page }) => {
+      await page.goto("/");
+      for (const selector of [".wr", "[data-stagger] > *", "[data-trail-thread] path"]) {
+        const names = await page.locator(selector).evaluateAll((els) => els.map((el) => getComputedStyle(el).animationName));
+        expect(names.length, `${selector} exists on home`).toBeGreaterThan(0);
+        for (const name of names) expect(name, selector).toBe("none");
+      }
+    });
+  });
+});

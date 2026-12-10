@@ -223,6 +223,13 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
 </section>
 
 <script>
+  import { initTilt } from "../scripts/tilt";
+  import { initCountUps } from "../scripts/count-up";
+
+  // Phase 10 depth primitives (markup is mounted per section; both are no-ops when absent).
+  initTilt();
+  initCountUps();
+
   // Card -> page morph (global.css @view-transition): name only the clicked card's image, so the
   // transition morphs it into the destination band's panel (PageBand `transitionName`) and no
   // other card flies across the screen.

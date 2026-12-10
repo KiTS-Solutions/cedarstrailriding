@@ -1,0 +1,25 @@
+---
+// A statistic whose number counts up once when it scrolls into view (src/scripts/count-up.ts).
+// The HTML holds the final value; the animated number is aria-hidden and the final value plus its
+// label sit in an sr-only span, so assistive tech never hears intermediate numbers.
+// `value` must come from data (src/data/*), never be typed in by the caller.
+import { formatCount } from "../scripts/motion-math";
+
+interface Props {
+  value: number;
+  decimals?: number;
+  label: string;
+  class?: string;
+  valueClass?: string;
+  labelClass?: string;
+}
+
+const { value, decimals = 0, label, class: className, valueClass, labelClass } = Astro.props;
+const finalText = formatCount(value, decimals);
+---
+
+<div class={className} data-stat data-count-to={value} data-count-decimals={decimals}>
+  <span class="sr-only">{finalText} {label}</span>
+  <span class={valueClass} data-count-value aria-hidden="true">{finalText}</span>
+  <span class={labelClass} aria-hidden="true">{label}</span>
+</div>
