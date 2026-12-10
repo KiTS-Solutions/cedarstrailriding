@@ -1,34 +1,105 @@
-// The Lebanon cedar as a polygon: trunk plus five flat, drooping tiers, symmetric about x = 0.
-// y runs from -1 (trunk base) to +1 (crown); callers flip y for SVG. Particles for the WebGL
-// centrepiece are rejection-sampled inside it.
+// The Lebanon cedar (Cedrus libani) as a polygon: a short flared trunk under five broad, cloud-like
+// foliage slabs stacked like the cedar on the national flag, symmetric about x = 0. Each slab is a
+// thick pad whose tip droops, with a rounded outer end, a gently scalloped top, and a
+// narrow dark slot above it (cut in towards the trunk) that separates it from the next slab up; the
+// slabs narrow towards a small rounded cap. y runs from -1 (trunk base) to +1 (crown); callers flip
+// y for SVG. Particles for the WebGL centrepiece are rejection-sampled inside it.
+// Pure geometry: the scallops come from a fixed formula, no RNG.
 import { mulberry32 } from "./rng.ts";
 
 type Pt = [number, number];
 
-const TIERS = 5;
-const TRUNK_HALF = 0.07;
-const TIER_PITCH = 0.34;
-const FIRST_TIER_Y = -0.62;
+interface Slab {
+  /** Half-width: x of the slab's outer end. */
+  w: number;
+  /** Vertical thickness (before the end rounding). */
+  thick: number;
+  /** Lobes on the top surface. */
+  lobes: number;
+}
+
+const TRUNK_HALF = 0.08;
+const TRUNK_BASE = 0.17;
+/** Dark slot between slabs: its height, and (per slab, from the second) how far in towards the
+ *  trunk it is cut: x of its inner end, deeper (smaller) on the lower slabs. */
+const SLOT = 0.05;
+const SLOT_X = [0, 0.3, 0.26, 0.22, 0.18];
+/** Every slab tilts down towards its tip by this much per unit of x. */
+const DROOP = 0.15;
+const SLABS: Slab[] = [
+  { w: 0.97, thick: 0.27, lobes: 3 },
+  { w: 0.82, thick: 0.26, lobes: 2 },
+  { w: 0.66, thick: 0.24, lobes: 2 },
+  { w: 0.5, thick: 0.22, lobes: 2 },
+  { w: 0.34, thick: 0.2, lobes: 1 },
+];
+const FIRST_SLAB_Y = -0.7;
+const OVER_BULGE = 0.025;
+const END_R = 0.11;
+
+/** Lobed path from a to b (a and b excluded): `lobes` rounded bulges of height `amp`, pushed `dir`
+ *  (+1 up, -1 down), with a cusp between neighbouring lobes. */
+function scallop(a: Pt, b: Pt, lobes: number, amp: number, dir: 1 | -1): Pt[] {
+  const out: Pt[] = [];
+  for (let k = 0; k < lobes; k++) {
+    for (const f of [0.5, 1]) {
+      const s = (k + f) / lobes;
+      const bulge = f === 1 ? 0 : amp; // lobe crest mid-way, a knot (cusp) between lobes
+      out.push([a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s + dir * bulge]);
+    }
+  }
+  out.pop(); // the last knot is b itself
+  return out;
+}
 
 /** Right-hand half of the outline, bottom to top; the left half is its mirror. */
 function rightHalf(): Pt[] {
-  const pts: Pt[] = [[TRUNK_HALF, -1]];
-  for (let i = 0; i < TIERS; i++) {
-    const w = 0.95 - i * 0.17; // tiers shrink upward
-    const yb = FIRST_TIER_Y + i * TIER_PITCH;
-    pts.push([i === 0 ? TRUNK_HALF : w * 0.36, yb + 0.07]); // shoulder under the tier
-    pts.push([w, yb]); // drooping lower tip
-    pts.push([w - 0.04, yb + 0.1]); // top edge, sloping up and in
-    pts.push([w * 0.3, yb + 0.2]); // top surface near the trunk
-  }
+  const pts: Pt[] = [
+    [TRUNK_BASE, -1],
+    [TRUNK_HALF + 0.03, -0.9],
+    [TRUNK_HALF, -0.78],
+  ];
+  let yb = FIRST_SLAB_Y; // underside height at the inner edge of the current slab
+  SLABS.forEach((t, i) => {
+    const xn = i === 0 ? TRUNK_HALF : SLOT_X[i];
+    const under = (x: number): number => yb - DROOP * (x - xn);
+    const over = (x: number): number => yb + t.thick - DROOP * (x - xn);
+
+    // underside, running out and down to where the end rounding starts
+    const xu = t.w - END_R;
+    const inner: Pt = [xn, yb];
+    const uEnd: Pt = [xu, under(xu)];
+    pts.push(inner, uEnd);
+
+    // rounded outer end: a half-ellipse, sampled at -55, 0 and +55 degrees
+    const cy = (under(xu) + over(xu)) / 2;
+    const ry = (over(xu) - under(xu)) / 2;
+    for (const deg of [-55, 0, 55]) {
+      const r = (deg * Math.PI) / 180;
+      pts.push([xu + END_R * Math.cos(r), cy + ry * Math.sin(r)]);
+    }
+    const tEnd: Pt = [xu, over(xu)];
+    pts.push(tEnd);
+
+    // top surface, scalloped, running back in towards the trunk
+    const last = i === SLABS.length - 1;
+    const corner: Pt = [last ? 0.13 : xn, over(last ? 0.13 : xn)];
+    pts.push(...scallop(tEnd, corner, t.lobes, OVER_BULGE, 1), corner);
+    if (i < SLABS.length - 1) {
+      yb = corner[1] + SLOT;
+    } else {
+      // crown cap: a small rounded dome above the top slab
+      const y0 = corner[1];
+      pts.push([0.115, y0 + 0.07], [0.09, y0 + 0.13], [0.05, y0 + 0.185]);
+    }
+  });
   return pts;
 }
 
 /** Closed polygon in [-1, 1]^2, first point not repeated at the end. */
 export function cedarOutline(): Array<[number, number]> {
   const right = rightHalf();
-  const top = right[right.length - 1];
-  const apex: Pt = [0, top[1] + 0.03];
+  const apex: Pt = [0, right[right.length - 1][1] + 0.025];
   const left: Pt[] = [];
   for (let i = right.length - 1; i >= 0; i--) left.push([-right[i][0], right[i][1]]);
   return [...right, apex, ...left];

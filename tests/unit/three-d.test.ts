@@ -168,6 +168,19 @@ test("cedarOutline is a simple polygon (no self-intersections) and reads as a la
   assert.ok(widthAt(-0.55) > widthAt(-0.2) && widthAt(-0.2) > widthAt(0.8));
 });
 
+test("cedarOutline stays light enough to inline and heavy enough to fill with particles", () => {
+  const poly = cedarOutline();
+  assert.ok(poly.length <= 120, `${poly.length} vertices`);
+  let a2 = 0; // shoelace, twice the signed area
+  for (let i = 0; i < poly.length; i++) {
+    const [x0, y0] = poly[i];
+    const [x1, y1] = poly[(i + 1) % poly.length];
+    a2 += x0 * y1 - x1 * y0;
+  }
+  const area = Math.abs(a2) / 2; // the square [-1,1]^2 is 4
+  assert.ok(area > 0.9 && area < 2.2, `area ${area}`);
+});
+
 test("sampleCedar targets all fall inside the outline; arrays sized and bounded", () => {
   const poly = cedarOutline();
   const s = sampleCedar(500, 3);
