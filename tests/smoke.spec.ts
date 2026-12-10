@@ -2314,3 +2314,51 @@ test.describe("Depth primitives", () => {
     });
   });
 });
+
+test.describe("Scene3D", () => {
+  // The mounts land in the Trails header and the About band (Phase 10, Tasks 6 and 7); until then
+  // the existence assertions below fail by design.
+  test("fallbacks are server-rendered", async ({ request }) => {
+    const res = await request.get("/");
+    expect(res.ok()).toBe(true);
+    const html = await res.text();
+    for (const scene of ["ridge", "cedar"]) {
+      expect(html, `${scene} mount in the raw HTML`).toMatch(
+        new RegExp(`data-scene3d="${scene}"[^>]*>\\s*<svg[^>]*data-scene3d-fallback`),
+      );
+    }
+  });
+
+  for (const viewport of [
+    { width: 375, height: 812 },
+    { width: 1440, height: 900 },
+  ]) {
+    test(`no 3D code at the top of the page (${viewport.width}x${viewport.height})`, async ({ page }) => {
+      test.setTimeout(30_000);
+      await page.setViewportSize(viewport);
+      const requested: string[] = [];
+      page.on("request", (r) => requested.push(r.url()));
+      await page.goto("/", { waitUntil: "load" });
+      await expect(page.locator("[data-scene3d]"), "both mounts exist").toHaveCount(2);
+      await page.waitForTimeout(6000); // past the loader's 4 s post-load fallback, without scrolling
+      expect(requested.filter((u) => /scene3d-engine/.test(u))).toEqual([]);
+    });
+  }
+
+  test.describe("reduced motion", () => {
+    test.use({ reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
+
+    test("reduced motion requests no 3D code", async ({ page }) => {
+      test.setTimeout(30_000);
+      const requested: string[] = [];
+      page.on("request", (r) => requested.push(r.url()));
+      await page.goto("/", { waitUntil: "load" });
+      await expect(page.locator("[data-scene3d]"), "both mounts exist").toHaveCount(2);
+      for (const id of ["trails", "about"]) {
+        await page.locator(`#${id}`).scrollIntoViewIfNeeded();
+        await page.waitForTimeout(1200);
+      }
+      expect(requested.filter((u) => /scene3d-engine/.test(u))).toEqual([]);
+    });
+  });
+});

@@ -1,0 +1,117 @@
+---
+// Mount point for a decorative WebGL scene (Phase 10, spec § 5). Server HTML is the finished,
+// static illustration: a build-time inline SVG drawn from the same seeded data the engine uses
+// (src/scripts/three-d/terrain.ts, cedar.ts). The canvas, when 3D is allowed, fades in over it
+// after its first frame (src/scripts/three-d/loader.ts -> scene3d-engine.ts). The box has a fixed
+// aspect ratio either way, so nothing shifts. aria-hidden: purely decorative. With JS off, under
+// reduced motion, Save-Data, no WebGL, or after a runtime bail-out, the SVG is all there is.
+// Never place this over or under a playing <video>.
+import { ridgeSilhouettes } from "../scripts/three-d/terrain.ts";
+import { cedarOutline } from "../scripts/three-d/cedar.ts";
+
+interface Props {
+  scene: "ridge" | "cedar";
+  /** Ridge only: how many gold trail lines to lie across the front faces (count comes from data). */
+  lines?: number;
+  class?: string;
+}
+
+const { scene, lines = 6, class: className } = Astro.props;
+
+// ---- ridge: stacked silhouettes, back (lightest) to front (cedar-deep) ----------------------
+const W = 800;
+const H = 450;
+const SAMPLES = 64;
+const LAYERS = 4;
+const STOPS = ["--color-sand", "--color-cedar-soft", "--color-cedar-deep"] as const;
+
+/** sand -> cedar-soft -> cedar-deep across the layers, via the site tokens. */
+function layerFill(l: number): string {
+  const t = LAYERS > 1 ? l / (LAYERS - 1) : 1;
+  const pos = t * (STOPS.length - 1);
+  const i = Math.min(STOPS.length - 2, Math.floor(pos));
+  const frac = Math.round((pos - i) * 100);
+  // sand sits at 100% on the first segment so the back layer is the lightest, not pure sand.
+  if (i === 0 && frac === 0) return `color-mix(in srgb, var(${STOPS[0]}) 70%, var(${STOPS[1]}))`;
+  return `color-mix(in srgb, var(${STOPS[i + 1]}) ${frac}%, var(${STOPS[i]}))`;
+}
+
+const f1 = (n: number): string => n.toFixed(1);
+
+const silhouettes = scene === "ridge" ? ridgeSilhouettes({ seed: 11, layers: LAYERS, samples: SAMPLES }) : [];
+const xAt = (j: number): number => (j / (SAMPLES - 1)) * W;
+
+const layerPaths = silhouettes.map((row) => {
+  const top = row.map((h, j) => `L${f1(xAt(j))} ${f1(H * (1 - h))}`).join("");
+  return `M0 ${H}${top}L${W} ${H}Z`;
+});
+
+const front = silhouettes[silhouettes.length - 1] ?? [];
+const lineCount = Math.max(0, Math.floor(lines));
+const linePaths = Array.from({ length: lineCount }, (_, i) => {
+  const t = (i + 1) / (lineCount + 1);
+  return front
+    .map((h, j) => {
+      const crest = H * (1 - h);
+      const wobble = Math.sin(j * 0.35 + i * 1.7) * 3;
+      const y = crest + (H - crest) * (0.12 + 0.72 * t) + wobble;
+      return `${j === 0 ? "M" : "L"}${f1(xAt(j))} ${f1(y)}`;
+    })
+    .join("");
+});
+
+// ---- cedar: the outline polygon, [-1,1]^2 with y up -> 200x200 SVG space with y down ----------
+const cedarPoints =
+  scene === "cedar"
+    ? cedarOutline()
+        .map(([x, y]) => `${f1((x + 1) * 100)},${f1((1 - y) * 100)}`)
+        .join(" ")
+    : "";
+---
+
+<div
+  data-scene3d={scene}
+  data-lines={scene === "ridge" ? lineCount : undefined}
+  aria-hidden="true"
+  class:list={["scene3d", `scene3d--${scene}`, className]}
+>
+  {
+    scene === "ridge" ? (
+      <svg
+        data-scene3d-fallback
+        viewBox={`0 0 ${W} ${H}`}
+        preserveAspectRatio="none"
+        focusable="false"
+        class="scene3d__svg"
+      >
+        {layerPaths.map((d, l) => (
+          <path d={d} data-layer={l} style={`fill:${layerFill(l)}`} />
+        ))}
+        {linePaths.map((d) => (
+          <path
+            d={d}
+            data-trail-line
+            pathLength="1"
+            fill="none"
+            stroke="var(--color-gold)"
+            stroke-opacity="0.9"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            vector-effect="non-scaling-stroke"
+          />
+        ))}
+      </svg>
+    ) : (
+      <svg
+        data-scene3d-fallback
+        viewBox="0 0 200 200"
+        preserveAspectRatio="xMidYMid meet"
+        focusable="false"
+        class="scene3d__svg"
+      >
+        <polygon points={cedarPoints} fill="var(--color-gold)"></polygon>
+      </svg>
+    )
+  }
+</div>

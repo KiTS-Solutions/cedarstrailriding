@@ -225,10 +225,14 @@ const horseSlots =horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEH
 <script>
   import { initTilt } from "../scripts/tilt";
   import { initCountUps } from "../scripts/count-up";
+  import { initScene3D } from "../scripts/three-d/loader.ts";
 
   // Phase 10 depth primitives (markup is mounted per section; both are no-ops when absent).
   initTilt();
   initCountUps();
+  // Gated lazy 3D (no-op until a <Scene3D> is mounted; loads nothing before the hero plays and a
+  // mount's section is near the viewport).
+  initScene3D();
 
   // Card -> page morph (global.css @view-transition): name only the clicked card's image, so the
   // transition morphs it into the destination band's panel (PageBand `transitionName`) and no

@@ -145,3 +145,46 @@
 [dir="rtl"] [data-trail-thread] svg {
   scale: -1 1;
 }
+
+/* ---- Scene3D mount (src/components/Scene3D.astro, src/scripts/three-d/loader.ts) ---- */
+/* The box keeps a fixed aspect ratio whether the build-time SVG fallback or the WebGL canvas is
+   showing, so the engine arriving never shifts layout. The canvas starts transparent and is
+   revealed (data-ready, set by the engine after its first frame) over the SVG. */
+.scene3d {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  pointer-events: none;
+}
+.scene3d--ridge {
+  aspect-ratio: 4 / 3;
+}
+@media (min-width: 768px) {
+  .scene3d--ridge {
+    aspect-ratio: 21 / 9;
+  }
+}
+.scene3d--cedar {
+  aspect-ratio: 1 / 1;
+}
+.scene3d__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.scene3d > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity var(--dur-3, 600ms) var(--ease-out-soft, ease-out);
+}
+.scene3d[data-ready] > canvas {
+  opacity: 1;
+}
+/* The ridge is a layout-direction effect: it mirrors under RTL (the pointer parallax and the
+   canvas are handled by the engine; this keeps the static fallback consistent). */
+[dir="rtl"] .scene3d--ridge .scene3d__svg {
+  scale: -1 1;
+}
