@@ -2108,3 +2108,13 @@ test.describe("Phase 8: performance and CSP", () => {
     expect(plexWeights).not.toContain("700");
   });
 });
+
+test.describe("Phase 10 content", () => {
+  test("home strings exist in every locale", async ({ page }) => {
+    for (const route of ["/", "/ar/", "/fr/"]) {
+      await page.goto(route);
+      await expect(page.locator("[data-ride-steps] li")).toHaveCount(4);
+      await expect(page.locator("[data-stat]")).toHaveCount(4);
+    }
+  });
+});

@@ -4,9 +4,10 @@
 // supported or under reduced motion. aria-hidden: the same names are in the cards above.
 // overflow-clip (not hidden): a scroll container would capture the view() timeline and freeze it.
 import { trailsIn } from "../data/trails";
+import { HOME_TRAIL_GROUPS } from "../data/homeStats";
 
 // Same set as the home trail cards above it (daily, historical and special trails).
-const names = trailsIn("shouf", "historical", "special").map((trail) => trail.name);
+const names = trailsIn(...HOME_TRAIL_GROUPS).map((trail) => trail.name);
 const loop = [...names, ...names];
 ---
 

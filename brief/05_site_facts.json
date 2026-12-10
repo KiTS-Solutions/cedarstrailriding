@@ -204,6 +204,12 @@
       "air-conditioned vehicle",
       "entrance fee"
     ],
+    "trek_days": {
+      "min": 1,
+      "river_max": 3,
+      "max": 8,
+      "source": "brief/01_research_findings.md §social bio 'Trails 1hr to 8 days'; brief/02 'Marj Bisri 1 to 3 days'"
+    },
     "pricing": {
       "currency": "USD",
       "basis": "per person",
