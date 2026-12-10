@@ -3150,6 +3150,50 @@ test.describe("3D engine", () => {
     expect(errors).toEqual([]);
   });
 
+  // Every path that ends a visit at tier 0 after the loader has assigned a tier must set the
+  // session flag and leave the illustrations visible (a 2-of-36 run bail in Task 12 had no flag).
+  const expectFallbackRemembered = async (page: Page, errors: string[], allowed: RegExp): Promise<void> => {
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem("ctr-3d-off")), { timeout: 15_000 }).toBe("1");
+    await expect
+      .poll(() => page.locator("[data-scene3d]").evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.tier)))
+      .toEqual(["0", "0"]);
+    await expect(page.locator(CANVAS)).toHaveCount(0);
+    await expect(page.locator("[data-scene3d][data-ready]")).toHaveCount(0);
+    await expect(page.locator(`${CEDAR} [data-scene3d-fallback]`)).toBeVisible();
+    await expect(page.locator(`${RIDGE} [data-scene3d-fallback]`)).toBeVisible();
+    expect(errors.filter((e) => !allowed.test(e))).toEqual([]);
+  };
+
+  test("a GL context that fails after the probe passed bails with the session flag", async ({ page }) => {
+    test.setTimeout(45_000);
+    await governorOff(page);
+    await page.addInitScript(() => {
+      const real = HTMLCanvasElement.prototype.getContext;
+      let webglCalls = 0;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+        // The loader's throwaway probe gets a real context; the engine's Renderer then gets none.
+        if (/webgl/.test(type) && ++webglCalls > 1) return null;
+        return (real as (...a: unknown[]) => unknown).call(this, type, ...rest);
+      } as typeof HTMLCanvasElement.prototype.getContext;
+    });
+    const errors = watchErrors(page);
+    await page.goto("/", { waitUntil: "load" });
+    await tiersSet(page);
+    await centre(page, "#about");
+    await expectFallbackRemembered(page, errors, /unable to create webgl context/);
+  });
+
+  test("an engine chunk that fails to load bails with the session flag", async ({ page }) => {
+    test.setTimeout(45_000);
+    await governorOff(page);
+    await page.route(/scene3d-engine/, (route) => route.abort("failed"));
+    const errors = watchErrors(page);
+    await page.goto("/", { waitUntil: "load" });
+    await tiersSet(page);
+    await centre(page, "#about");
+    await expectFallbackRemembered(page, errors, /Failed to load resource|scene3d-engine/);
+  });
+
   test("a slow device steps down, then falls back", async ({ page }) => {
     test.setTimeout(60_000);
     await page.addInitScript(() => {

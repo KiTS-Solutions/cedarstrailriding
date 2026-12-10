@@ -2,8 +2,8 @@
 // device allows it, the hero clip has started (or 4 s after load), and a mount's section is
 // within half a viewport of the screen. Otherwise the server-rendered SVG fallbacks stay.
 import { can3D, initialTier, type Tier } from "./quality.ts";
+import { readSessionOff, rememberSessionOff } from "./session-off.ts";
 
-const SESSION_OFF_KEY = "ctr-3d-off";
 const HERO_FALLBACK_MS = 4000;
 const ROOT_MARGIN = "50% 0px";
 /** Tailwind `md`: below this the phone tier applies. */
@@ -13,14 +13,6 @@ type NavigatorWithHints = Navigator & {
   deviceMemory?: number;
   connection?: { saveData?: boolean };
 };
-
-function readSessionOff(): boolean {
-  try {
-    return sessionStorage.getItem(SESSION_OFF_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
 
 /** Throwaway context, released straight away so it never counts against the page's GL budget. */
 function hasWebgl(): boolean {
@@ -114,7 +106,11 @@ export function initScene3D(): void {
         import("./scene3d-engine.ts")
           .then((engine) => engine.start(mounts, tier))
           .catch((err: unknown) => {
+            // The chunk failed to load (network, a deploy swapping hashed files) or start() threw:
+            // same outcome as any other bail, fallbacks for the rest of the visit.
             setTier(mounts, 0);
+            for (const mount of mounts) mount.removeAttribute("data-ready");
+            rememberSessionOff();
             console.warn(err instanceof Error ? err.message : err);
           });
       },

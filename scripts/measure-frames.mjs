@@ -3,7 +3,7 @@
 //   node scripts/measure-frames.mjs --url http://localhost:4400/ --viewport 1440x900 --runs 3
 //   node scripts/measure-frames.mjs --url http://localhost:4400/ --viewport 375x812 --cpu 4
 //   node scripts/measure-frames.mjs --url ... --governor off      (3D quality governor disabled)
-//   node scripts/measure-frames.mjs --url ... --expect-3d off     (baseline build: no 3D mounts)
+//   node scripts/measure-frames.mjs --url ... --expect-3d off     (baseline build with no 3D mounts; the default requires 3D)
 //   node scripts/measure-frames.mjs --url ... --force-3d-off      (3D disabled via sessionStorage: isolates page cost)
 //
 // Serve dist/ first (`PORT=4400 npm run preview:static`). The page is scrolled end to end at
@@ -32,7 +32,7 @@ function parseArgs(argv) {
     cpu: 1,
     runs: 3,
     governor: "on",
-    expect3d: "auto",
+    expect3d: "on",
     force3dOff: false,
     dpr: 1,
     out: "",
@@ -56,6 +56,8 @@ function parseArgs(argv) {
     else if (key === "--out") args.out = take();
     else throw new Error(`unknown flag ${key}`);
   }
+  if (args.expect3d !== "on" && args.expect3d !== "off") throw new Error("--expect-3d must be on or off");
+  if (args.governor !== "on" && args.governor !== "off") throw new Error("--governor must be on or off");
   const m = /^(\d+)x(\d+)$/.exec(args.viewport);
   if (!m) throw new Error("--viewport must look like 1440x900");
   args.width = Number(m[1]);
@@ -142,6 +144,14 @@ async function oneRun(browser, args, runIndex) {
     isMobile: args.width < 768,
     hasTouch: args.width < 768,
   });
+  try {
+    return await oneRunIn(context, args, runIndex);
+  } finally {
+    await context.close().catch(() => {});
+  }
+}
+
+async function oneRunIn(context, args, runIndex) {
   const page = await context.newPage();
   if (args.governor === "off") {
     // Init scripts run before <html> exists, so set the flag once the root element is there.
@@ -216,7 +226,6 @@ async function oneRun(browser, args, runIndex) {
     throw new Error("governor hook was not applied (data-scene3d-governor missing on <html>)");
   }
   const loadEnd = loadavg()[0];
-  await context.close();
 
   // Long frames (> 50 ms) with the 3D events (tier change / first ready) that landed in or just
   // before them; a tier change inside a long frame means the rebuild is the hitch.
@@ -270,9 +279,11 @@ async function main() {
     await browser.close();
   }
 
-  const hasMounts = runs.some((r) => r.mountCount > 0);
-  const expect3d = args.force3dOff ? false : args.expect3d === "auto" ? hasMounts : args.expect3d !== "off";
-  const vacuous = expect3d && runs.some((r) => !r.anyDrew);
+  // 3D is required unless the run is a baseline (--expect-3d off) or 3D is forced off: a URL with
+  // zero mounts, or mounts that never drew, is a vacuous measurement of the static page and fails.
+  const expect3d = !args.force3dOff && args.expect3d === "on";
+  const vacuousRuns = expect3d ? runs.filter((r) => !r.anyDrew).map((r) => r.run) : [];
+  const vacuous = vacuousRuns.length > 0;
   const summary = {
     url: args.url,
     viewport: args.viewport,
@@ -294,12 +305,13 @@ async function main() {
     },
     expected3d: expect3d,
     vacuous,
+    vacuousRuns,
     loadAvg1mAtFinish: Number(loadavg()[0].toFixed(2)),
   };
   if (args.out) writeFileSync(args.out, `${JSON.stringify(summary, null, 2)}\n`);
   console.log(JSON.stringify({ ...summary, runs: undefined, runSummaries: runs.map((r) => ({ run: r.run, droppedPct: r.droppedPct, over50ms: r.over50ms })) }));
   if (vacuous) {
-    console.error("FAIL: at least one run never drew a 3D scene (no mount ever got data-ready); numbers are not valid.");
+    console.error(`FAIL: run(s) ${vacuousRuns.join(", ")} never drew a 3D scene (no mount ever got data-ready, or the page has no 3D mounts); numbers are not valid. Pass --expect-3d off for a baseline build.`);
     process.exit(2);
   }
 }

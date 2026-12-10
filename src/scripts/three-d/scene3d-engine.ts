@@ -6,13 +6,13 @@
 // soft into the illustrations the server already rendered.
 import { Renderer } from "ogl";
 import { clamp01, sectionProgress } from "../motion-math.ts";
+import { rememberSessionOff } from "./session-off.ts";
 import { createGovernor, resumeGovernor, stepGovernor, TIERS } from "./quality.ts";
 import type { Governor, Tier } from "./quality.ts";
 import { createCedarScene } from "./cedar-scene.ts";
 import { createRidgeScene } from "./ridge-scene.ts";
 import type { SceneImpl } from "./scene-types.ts";
 
-const SESSION_OFF_KEY = "ctr-3d-off";
 /** A frame interval longer than this is a pause (hidden tab, bfcache, scroll-away), not slowness. */
 const GAP_MS = 250;
 const POINTER_EASE = 0.1;
@@ -302,9 +302,5 @@ function bail(mounts: HTMLElement[]): void {
     mount.dataset.tier = "0";
     mount.removeAttribute("data-ready");
   }
-  try {
-    sessionStorage.setItem(SESSION_OFF_KEY, "1");
-  } catch {
-    /* private mode: the fallbacks stay for this page load anyway */
-  }
+  rememberSessionOff();
 }
