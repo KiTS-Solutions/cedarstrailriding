@@ -1,4 +1,11 @@
 @import "tailwindcss";
+/* Only the app is a class source. These folders hold research, docs and standalone prototypes
+   (horse-hero/drop-in.html once leaked a dead url(/assets/poster.webp) rule into the bundle). */
+@source not "../../horse-hero";
+@source not "../../brief";
+@source not "../../docs";
+@source not "../../image-search";
+@source not "../../client";
 
 @theme {
   --color-cedar-deep: #3c4710;

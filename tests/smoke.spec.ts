@@ -238,6 +238,36 @@ test.describe("Booking form", () => {
     await expect(form.locator('button[type="submit"]')).toBeVisible();
   });
 
+  // Audit 2026-12-13: the language select used to default to English on every locale.
+  for (const [prefix, lang] of [["", "en"], ["/ar", "ar"], ["/fr", "fr"]] as const) {
+    test(`language preference defaults to the page locale (${lang})`, async ({ page }) => {
+      await page.goto(`${prefix}/contact/`);
+      await expect(page.locator('#booking-form select[name="language_preference"]')).toHaveValue(lang);
+    });
+  }
+
+  // Audit 2026-12-13: flex layout dropped the space in "Call +961…", and the compiler dropped the
+  // one before the privacy link ("details:privacy policy"). Checked as rendered gaps, all locales.
+  for (const prefix of ["", "/ar", "/fr"]) {
+    test(`call buttons and privacy line keep their spaces (${prefix || "/en"})`, async ({ page }) => {
+      await page.goto(`${prefix}/contact/`);
+      const gaps = await page.evaluate(() => {
+        const range = document.createRange();
+        const textBox = (n: Node) => (range.selectNodeContents(n), range.getBoundingClientRect());
+        return [...document.querySelectorAll<HTMLAnchorElement>('main a.btn-secondary[href^="tel:"]')].map((a) => {
+          const label = [...a.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim())!;
+          const t = textBox(label);
+          const b = a.querySelector("bdi")!.getBoundingClientRect();
+          return Math.max(b.left - t.right, t.left - b.right);
+        });
+      });
+      expect(gaps.length).toBeGreaterThan(0);
+      for (const g of gaps) expect(g).toBeGreaterThanOrEqual(3);
+      const note = page.locator('#booking-form a[href*="/privacy/"]').locator("xpath=..");
+      await expect(note).toHaveText(/[:：]\s+\S/);
+    });
+  }
+
   test("the trail picker lists every trail plus Lebanon By Saddle", async ({ page }) => {
     await page.goto("/contact/");
     const options = page.locator('select[name="trail"] option');

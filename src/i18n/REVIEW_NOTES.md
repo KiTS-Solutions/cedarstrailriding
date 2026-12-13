@@ -151,3 +151,10 @@ files as the client approves more translated copy.
   No new strings. The star row, the quote mark, the horse ring, the FAQ rule and the field underline
   are decorative (`aria-hidden`); the rating text is the existing `home.testimonialsSource`, and the
   number behind the star fill is `homeStats.googleRating`.
+
+- **2026-12-13 (site audit, redesign only).** Copy fixes from `docs/redesign/AUDIT-2026-12-13.md`.
+  - `chip.feature` EN "Feature" → "Featured" (AR "مميّز" and FR "À la une" already read correctly).
+  - `about.credential` (EN/AR/FR): dropped the trailing "(per Berytech)" / "(بحسب Berytech)" /
+    "(selon Berytech)": it was the brief's source note, not copy. The fact itself is unchanged.
+  - `form.experience.none` EN "None" → "No experience yet", FR "Aucune" → "Aucune expérience",
+    to match AR "لا خبرة" (the bare "None" read as "nothing selected"). FR change needs review.

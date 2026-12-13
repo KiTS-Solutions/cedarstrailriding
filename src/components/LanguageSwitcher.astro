@@ -38,7 +38,10 @@ const t = useTranslations(locale);
             : "opacity-75 hover:bg-current/10 hover:opacity-100",
         ]}
       >
-        {LOCALE_LABEL[loc]}
+        {/* On EN/FR pages the body font has no Arabic glyphs, so "ع" fell back to a system font that
+            sat below the EN/FR baseline. Only this span uses the Arabic font: its arabic-subset file
+            (~33 KB, not preloaded, font-display: swap) is fetched only when the glyph renders. */}
+        <span class={loc === "ar" ? "font-[family-name:var(--font-arabic)]" : undefined}>{LOCALE_LABEL[loc]}</span>
         <span class="sr-only"> {LOCALE_NAME[loc]}</span>
       </a>
     ))
