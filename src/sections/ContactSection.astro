@@ -27,10 +27,10 @@ const mapSrc = `https://www.google.com/maps?q=${contact.coordinates.lat},${conta
 <section class="mx-auto max-w-5xl px-4 py-12 sm:px-6 sm:py-16">
   <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:gap-4">
     <WhatsAppButton label={t("cta.whatsapp")} class="min-h-12" />
-    <a href={`tel:${contact.phones[0]?.replace(/\s+/g, "")}`} class="btn-secondary min-h-12">
+    <a href={`tel:${contact.phones[0]?.replace(/\s+/g, "")}`} class="btn-secondary min-h-12 gap-[0.35em]">
       {t("cta.call")} <bdi dir="ltr">{contact.phones[0]}</bdi>
     </a>
-    <a href={`tel:${contact.phones[1]?.replace(/\s+/g, "")}`} class="btn-secondary min-h-12">
+    <a href={`tel:${contact.phones[1]?.replace(/\s+/g, "")}`} class="btn-secondary min-h-12 gap-[0.35em]">
       {t("cta.call")} <bdi dir="ltr">{contact.phones[1]}</bdi>
     </a>
   </div>

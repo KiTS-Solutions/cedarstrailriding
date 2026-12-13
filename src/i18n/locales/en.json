@@ -102,7 +102,7 @@
   "chip.beginner": "Beginner-Friendly",
   "chip.scenic": "Scenic Ride",
   "chip.adventure": "Adventure / Challenging",
-  "chip.feature": "Feature",
+  "chip.feature": "Featured",
 
   "treks.feature.title": "The 8-Day Trek",
   "treks.feature.body": "Our signature eight-day crossing of Lebanon's mountains. Ask us on WhatsApp for the route, dates and what's included.",
@@ -123,7 +123,7 @@
   "about.whoHeading": "Who can ride",
   "about.whoBody": "CTR is for everyone — families, solo travelers, couples, adventure seekers, locals, expats, and tourists. Anyone can ride our well-trained horses, whether you're a child or an adult, a beginner or a seasoned rider.",
   "about.credentialHeading": "Recognized for it",
-  "about.credential": "Top 3 graduate, Batch 1 Phase 2, REAF program (per Berytech).",
+  "about.credential": "Top 3 graduate, Batch 1 Phase 2, REAF program.",
   "about.storyPending": "Founder story — coming soon.",
 
   "gallery.heading": "Gallery",
@@ -164,7 +164,7 @@
   "form.date": "Desired date",
   "form.riders": "Number of riders",
   "form.experience": "Experience level",
-  "form.experience.none": "None",
+  "form.experience.none": "No experience yet",
   "form.experience.beginner": "Beginner",
   "form.experience.intermediate": "Intermediate",
   "form.experience.advanced": "Advanced",

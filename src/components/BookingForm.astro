@@ -104,9 +104,9 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
   <label class="flex flex-col gap-1 text-sm font-medium text-ink">
     {t("form.languagePreference")}
     <select name="language_preference" class="field">
-      <option value="en">English</option>
-      <option value="ar">العربية</option>
-      <option value="fr">Français</option>
+      <option value="en" selected={locale === "en"}>English</option>
+      <option value="ar" selected={locale === "ar"}>العربية</option>
+      <option value="fr" selected={locale === "fr"}>Français</option>
     </select>
   </label>
 
@@ -123,7 +123,7 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
   <p class="form-note col-span-2 text-xs text-ink/70">{t("form.disclaimer")}</p>
 
   <p class="form-note col-span-2 text-xs text-ink/70">
-    {t("form.privacy.lead")}
+    {t("form.privacy.lead")}{" "}
     <a href={path("/privacy/", locale)} class="font-medium text-cedar-deep underline underline-offset-4">{t("form.privacy.link")}</a>
   </p>
 
