@@ -9,6 +9,8 @@
     "dev": "astro dev",
     "build": "astro build",
     "build:consent": "PUBLIC_GA4_ID=G-TEST000000 PUBLIC_META_PIXEL_ID=1234567890123456 astro build --outDir dist-consent",
+    "build:hostgator": "astro build && node scripts/htaccess.mjs dist",
+    "build:staging": "SITE_ORIGIN=https://website-c4c9b206.vqa.wof.temporary.site PUBLIC_NOINDEX=true HTACCESS_NOINDEX=true astro build --outDir dist-staging && HTACCESS_NOINDEX=true node scripts/htaccess.mjs dist-staging",
     "preview": "astro preview",
     "preview:static": "node scripts/static-server.mjs",
     "check": "astro check",
