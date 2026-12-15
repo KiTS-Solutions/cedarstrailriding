@@ -46,9 +46,14 @@ backend, deployed to Vercel. Full context: `brief/README.md` and `brief/HANDOFF.
 ## Locked build decisions (do not re-litigate without client input)
 
 - **Stack:** Astro (static output), Tailwind CSS v4, minimal client JS, no backend.
-- **Hosting:** Vercel, domain `cedarstrailriding.com`. DNS and email stay at HostGator — at
-  launch change only the apex `A` + `www` `CNAME` there; never touch MX/SPF/DKIM/DMARC or move
-  nameservers (see `PRELAUNCH_CHECKLIST.md` § Hosting).
+- **Hosting (changed 2026-12-15):** the owner's existing HostGator Hatchling plan (already paid; the
+  owner wants no new hosting cost), domain `cedarstrailriding.com`. Launch is a file swap in
+  `public_html/` (the old WordPress lives there behind HostGator's CDN), so no DNS change is planned.
+  `vercel.json` stays the single source for headers/CSP/redirects; `scripts/htaccess.mjs` turns it into
+  `.htaccess` (`npm run build:hostgator` / `build:staging`). Staging:
+  `https://website-c4c9b206.vqa.wof.temporary.site/`. Vercel (free, `cedarstrailriding-1714`) is an
+  emergency backup only. Runbook: `docs/HOSTING_HOSTGATOR.md`. DNS and email stay at HostGator; never
+  touch MX/SPF/DKIM/DMARC, the Search Console TXT, or the nameservers.
 - **Languages:** EN default at `/`, AR (RTL) at `/ar/`, FR at `/fr/` via Astro's built-in i18n
   routing (`astro.config.mjs`, `prefixDefaultLocale: false`). All copy goes through
   `src/i18n/locales/{en,ar,fr}.json` + `useTranslations()` — never hardcode English in
@@ -118,7 +123,7 @@ backend, deployed to Vercel. Full context: `brief/README.md` and `brief/HANDOFF.
   it, never into `main`); `main` stays the approved v1 site (tag `v1-baseline`) until client
   sign-off. Client preview: GitHub Pages at `/cedarstrailriding/v2/` — `pages.yml` builds `main`
   at the root and `redesign/v2` under `/v2/` on every push to either (keep that workflow identical
-  on both branches). Vercel stays dormant until a client-owned account exists.
+  on both branches). Production is HostGator, not Vercel (see Hosting above).
 - **Inner page tops:** `src/components/PageBand.astro` on every inner page (breadcrumb, h1, gold rule,
   lead) over a blurred v2 backdrop, with a sharp 9:16 panel on md+ (video loop or still). The clip
   never loads on phones (panel hidden). Footage per page: trails=gallop, treks=ridge, groups=group,
