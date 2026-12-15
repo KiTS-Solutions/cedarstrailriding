@@ -99,3 +99,15 @@ no project yet. If HostGator fails:
 
 Vercel's Hobby plan is for non-commercial use, so use this only as a stopgap. Move back to HostGator,
 or upgrade to Pro, as soon as possible.
+
+## 7. Lessons from launch day (2026-12-15)
+
+- **The cache purge does not reach every Cloudflare edge.** HostGator's "Clear All Cache" and "Clear URL"
+  (portal → Websites → Cedars Trail Riding → Performance) reported success, but the edge kept the old `/`
+  until its `max-age=7200` ran out. Plan for up to 2 hours of the old homepage after any swap. Check it
+  with `cf-cache-status` and `age` in the browser (Cloudflare challenges `curl` from outside).
+- Old WordPress pages had been cached with `max-age=7200`. The new `.htaccess` sends
+  `max-age=0, must-revalidate` for HTML, so later uploads show up much faster.
+- The rollback copy is `~/backups/wordpress-2026-12-15/`, plus the full account backup
+  `~/backup-12.15.2026_06-02-52_vqawofte.tar.gz`. To roll back, move the new files out of `public_html/`
+  and move those 26 items back.
