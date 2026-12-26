@@ -23,7 +23,7 @@ Contents:
 
 ## What this project is
 
-A trilingual (EN / AR-RTL / FR), 9-page static **Astro** site for Cedars Trail Riding (CTR), an
+A trilingual (EN / AR-RTL / FR) static **Astro** site for Cedars Trail Riding (CTR), an
 eco-equestrian tourism operator in Samqaniyeh, Beiteddine (Shouf, Lebanon). Tailwind CSS, no
 backend, hosted on HostGator. Full context: `brief/README.md` and `brief/HANDOFF.md`.
 
@@ -59,7 +59,7 @@ backend, hosted on HostGator. Full context: `brief/README.md` and `brief/HANDOFF
   routing (`astro.config.mjs`, `prefixDefaultLocale: false`). All copy goes through
   `src/i18n/locales/{en,ar,fr}.json` + `useTranslations()` — never hardcode English in
   components. Missing AR/FR strings fall back to EN automatically (`src/i18n/index.ts`).
-- **Booking:** `src/components/BookingForm.astro` — Web3Forms (`PUBLIC_WEB3FORMS_ACCESS_KEY`) +
+- **Booking:** `src/components/BookingForm.astro` + `src/scripts/booking.ts` — Web3Forms (`PUBLIC_WEB3FORMS_ACCESS_KEY`) +
   honeypot + optional Cloudflare Turnstile (`PUBLIC_TURNSTILE_SITE_KEY`, renders only when set)
   + WhatsApp deep link (`wa.me/96170211041`) + `tel:` click-to-call.
 - **Prices (changed 2026-12-04, redesign only):** the owner's full price list is published, in
@@ -124,22 +124,22 @@ backend, hosted on HostGator. Full context: `brief/README.md` and `brief/HANDOFF
   has run the redesign since 2026-12-15; merging v2 into `main` is still open. Client preview: GitHub Pages at `/cedarstrailriding/v2/` — `pages.yml` builds `main`
   at the root and `redesign/v2` under `/v2/` on every push to either (keep that workflow identical
   on both branches). Production is HostGator, not Vercel (see Hosting above).
-- **Inner page tops:** `src/components/PageBand.astro` on every inner page (breadcrumb, h1, gold rule,
+- **Inner page tops:** `src/components/PageBand.astro` on every inner page except `/trails/` and the ride pages (breadcrumb, h1, gold rule,
   lead) over a blurred v2 backdrop, with a sharp 9:16 panel on md+ (video loop or still). The clip
-  never loads on phones (panel hidden). Footage per page: trails=gallop, treks=ridge, groups=group,
+  never loads on phones (panel hidden). Footage per page: treks=ridge, groups=group,
   about/contact=flag; horses/gallery/faq use stills. Swap in client photos via `media.poster`.
-- **Trail cards** (`TrailCard.astro`): until per-trail photos exist, each card shows a
+- **Trail cards** (`TrailCard.astro`, only on `/treks/` now) and the groups experience cards show a
   *representative* still from CTR's own footage (`cardStills` in `src/data/trails.ts`, encoded by
-  `scripts/encode-card-stills.sh` to `public/images/cards/<id>-{640,960}.webp`, `alt=""`).
-  Rider-forward frames where the landscape is incidental — never pick a frame whose subject is a
-  place (no town, landmark or mountain vista; a distant ridge behind riders is fine). A trail not in `cardStills`
-  falls back to a ridge silhouette drawn from its id. Groups experience cards use the same stills
-  (`exp-*`). Horses keep their placeholders until the owner sends horse photos.
-- **Homepage "Ride with us" (2026-12-26, stage 1 of 3):** design
+  `scripts/encode-card-stills.sh`, `alt=""`). Horses keep their placeholders until the owner sends photos.
+  For every picture of a ride, here and on the ride pages: rider-forward frames where the landscape is
+  incidental. Never a frame whose subject is a place (no town, landmark or mountain vista; a distant ridge
+  behind riders is fine).
+- **Homepage "Ride with us" (2026-12-26, stages 1 and 2 of 3 built):** design
   `docs/superpowers/specs/2026-12-26-ride-with-us-design.md`. Six full-screen chapters listed in
   `HomeSection.astro`, one component each in `src/components/ride/`: `Opening`, `Crew` (`#about`),
-  `Ride`, `Crossing` (`#treks`), `YourTurn` (`#trails`), `Sunset` (`#contact`). The inner pages keep the
-  earlier look until stages 2 and 3; `<html data-look="ride">` switches `src/styles/ride.css` on.
+  `Ride`, `Crossing` (`#treks`), `YourTurn` (`#trails`), `Sunset` (`#contact`). `/trails/` and the ride pages
+  share the look (`look="ride"` on the layout sets `<html data-look="ride">`, which switches
+  `src/styles/ride.css` on); the other inner pages keep the earlier one until stage 3.
   Rules:
   - **Type:** `ride-xl/lg/md/body` classes only; sizes are capped by screen height as well as width and
     set per language in `ride.css`. Words never cover a rider, horse, face, town name or the pause
@@ -156,9 +156,23 @@ backend, hosted on HostGator. Full context: `brief/README.md` and `brief/HANDOFF
     only the first half has been reported. 320 km / 41 days is the plan. Do not redraw it as finished
     without word from the owner. The map is never mirrored in Arabic.
   - **Your turn** (`src/data/yourTurn.ts`) only groups rides; names, lengths, levels and prices come from
-    `trails.ts`. `rideHref()` decides where a ride is described; stage 2 changes only that.
+    `trails.ts`. `rideHref()` and `bookHref()` there decide where a ride is described and booked.
   - **Numbers on screen** come from data (`homeStats.ts`, `crossing.ts`, `trails.ts`), never from
     locale strings.
+- **Ride pages and list (stage 2, 2026-12-26):** plan
+  `docs/superpowers/plans/2026-12-26-ride-with-us-stage-2-rides-and-booking.md`.
+  - `/trails/<id>/` in three languages: `src/pages/**/trails/[ride].astro` → `RideLayout` + `RideSection`.
+    A ride added to `05_site_facts.json` gets its page, but also needs an entry in `ridePictures`
+    (`src/data/rideMedia.ts`), pictures (`scripts/encode-ride-pages.sh`: wide, phone, card) and a share
+    image (`npm run share-images`, after a build). `npm run check:media` names what is missing.
+  - `ridePictures[id].riders` marks where the riders are in each picture; `tests/ride.spec.ts` uses it to
+    prove that no word crosses them. New picture = new boxes.
+  - No level or length from the owner = not shown, never guessed. `/trails/` filters
+    (`src/scripts/ride/filters.ts`) move such rides to an "ask us" list instead of hiding them. The page
+    is complete without the script.
+  - Booking form: `?ride=<id>` (or `group`) chooses the ride. `interest` is a hidden field filled at submit;
+    field names and English values are what the owner's inbox already gets, so do not rename them. Tests
+    must intercept `https://api.web3forms.com/**`.
 - **Inner-page footage:** `src/data/heroMedia.ts` lists the clips and photos used by `PageBand`,
   `AmbientVideo` and `AmbientBackdrop`. `scripts/encode-hero-v2.sh` (vertical master
   `horse-hero-v2/*.MOV`, git-ignored, ~150 MB) and `scripts/encode-footage.sh` rebuild them; both also
@@ -186,7 +200,8 @@ npm run build        # static build to dist/, all 3 locales
 npm run check        # astro check (TS strict)
 npm run test:unit    # node:test unit tests (tests/unit/)
 npm run test:e2e     # Playwright tests (tests/smoke.spec.ts, tests/ride.spec.ts)
-npm run check:media  # homepage films and posters exist and fit the size limits
+npm run check:media  # films, ride pictures and share images exist and fit the size limits
+npm run share-images # rebuild public/images/share/ from the built ride pages (run after a build)
 ```
 
 **`astro dev` / `astro preview` detach into a managed background process** in this Astro
@@ -204,6 +219,6 @@ the page, the owner's prices/durations render correctly per locale, `/ar/` is RT
 switcher preserves the current route across locales, and the booking form has its required
 fields + honeypot, the header, consent banner, SEO tags, CSP, and RTL/overflow checks across the
 pages. `tests/ride.spec.ts` covers the homepage chapter by chapter (films, pinned scenes, crossing,
-ride list, sharing) and as a whole (overlaps, sideways scroll, headings, film weight). Extend these two
+ride list, sharing), the ride pages, the filterable list and links between pages, and whole pages (overlaps, sideways scroll, headings, film weight). Extend these two
 files rather than starting a third. A test that measures something moving must poll until it settles.
 `npm run test:unit` holds the scroll, route and tilt maths (`tests/unit/`).

@@ -20,6 +20,7 @@ const t = useTranslations(locale);
   class:list={["flex items-center gap-0.5 rounded-full border border-current/20 p-0.5 text-sm", className]}
   role="group"
   aria-label={t("a11y.language")}
+  data-languages
 >
   {
     LOCALES.map((loc) => (
@@ -47,3 +48,16 @@ const t = useTranslations(locale);
     ))
   }
 </div>
+
+<script>
+  // The chosen ride (?ride=) and the list's filters come along to the other language. Read when the link
+  // is about to be used, because the filters change the address without loading a page.
+  for (const type of ["pointerdown", "focusin", "click"]) {
+    document.addEventListener(type, (event) => {
+      const link = (event.target as Element).closest<HTMLAnchorElement>("[data-languages] a");
+      if (!link) return;
+      link.search = location.search;
+      link.hash = location.hash;
+    });
+  }
+</script>

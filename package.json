@@ -17,7 +17,8 @@
     "test:unit": "node --experimental-strip-types --test tests/unit/*.test.ts",
     "test:e2e": "playwright test",
     "astro": "astro",
-    "check:media": "node --experimental-strip-types --no-warnings scripts/check-ride-media.mjs"
+    "check:media": "node --experimental-strip-types --no-warnings scripts/check-ride-media.mjs",
+    "share-images": "node scripts/share-images.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.4",

@@ -1,6 +1,9 @@
 ---
+// Six questions; the rest is optional and folded away. Field names and values are the ones the owner's
+// inbox already gets: `trail` is the ride's English name, `interest` is filled in by src/scripts/booking.ts.
 import { path, useTranslations, type Locale } from "../i18n";
-import { trails } from "../data/trails";
+import { trails, type Trail } from "../data/trails";
+import { whatsappHref } from "../data/whatsapp";
 
 interface Props {
   locale: Locale;
@@ -9,13 +12,14 @@ interface Props {
 const { locale } = Astro.props;
 const t = useTranslations(locale);
 
+const interestOf = (trail: Trail) => (trail.group === "multiday" ? "trek" : trail.group === "private" ? "custom" : "trail");
+
 const web3formsKey = import.meta.env.PUBLIC_WEB3FORMS_ACCESS_KEY;
 const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
 ---
 
 <form
   id="booking-form"
-  data-success-message={t("form.success")}
   action="https://api.web3forms.com/submit"
   method="POST"
   class="grid grid-cols-2 gap-x-3 gap-y-4 rounded-2xl bg-sand p-4 sm:gap-4 sm:p-6"
@@ -46,9 +50,37 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
     )
   }
 
+  <input type="hidden" name="interest" value="" />
+
+  <label class="col-span-2 flex flex-col gap-1 text-sm font-medium text-ink">
+    {t("form.ride")}
+    <select name="trail" class="field" data-say={t("form.ride")}>
+      <option value="" data-interest="unsure">{t("form.ride.unsure")}</option>
+      {
+        trails.map((trail) => (
+          <option value={trail.name} data-ride={trail.id} data-interest={interestOf(trail)}>
+            {trail.name}
+          </option>
+        ))
+      }
+      <option value="Lebanon By Saddle" data-ride="lebanon-by-saddle" data-interest="trail">{t("trails.saddle.heading")}</option>
+      <option value="Group ride or event" data-ride="group" data-interest="group">{t("form.ride.group")}</option>
+    </select>
+  </label>
+
+  <label class="flex flex-col gap-1 text-sm font-medium text-ink">
+    {t("form.date")}
+    <input type="date" name="date" class="field" data-say={t("form.date")} />
+  </label>
+
+  <label class="flex flex-col gap-1 text-sm font-medium text-ink">
+    {t("form.riders")}
+    <input type="number" min="1" name="riders" inputmode="numeric" class="field" data-say={t("form.riders")} />
+  </label>
+
   <label class="col-span-2 flex flex-col gap-1 text-sm font-medium text-ink sm:col-span-1">
     {t("form.name")} *
-    <input required type="text" name="name" autocomplete="name" class="field" />
+    <input required type="text" name="name" autocomplete="name" class="field" data-say={t("form.name")} />
   </label>
 
   <label class="col-span-2 flex flex-col gap-1 text-sm font-medium text-ink sm:col-span-1">
@@ -56,120 +88,75 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
     <input required type="tel" name="phone" autocomplete="tel" inputmode="tel" placeholder="+961 XX XXX XXX" dir="ltr" class="field" />
   </label>
 
-  <label class="col-span-2 flex flex-col gap-1 text-sm font-medium text-ink sm:col-span-1">
-    {t("form.email")}
-    <input type="email" name="email" autocomplete="email" inputmode="email" class="field" />
-  </label>
+  <details class="col-span-2">
+    <summary class="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold text-cedar-deep underline underline-offset-4">
+      {t("form.more")}
+    </summary>
+    <div class="mt-2 grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-4">
+      <label class="col-span-2 flex flex-col gap-1 text-sm font-medium text-ink">
+        {t("form.email")}
+        <input type="email" name="email" autocomplete="email" inputmode="email" dir="ltr" class="field" />
+      </label>
 
-  <label class="col-span-2 flex flex-col gap-1 text-sm font-medium text-ink sm:col-span-1">
-    {t("form.interest")} *
-    <select required name="interest" class="field">
-      <option value="trail">{t("form.interest.trail")}</option>
-      <option value="trek">{t("form.interest.trek")}</option>
-      <option value="group">{t("form.interest.group")}</option>
-      <option value="custom">{t("form.interest.custom")}</option>
-      <option value="unsure" selected>{t("form.interest.unsure")}</option>
-    </select>
-  </label>
+      <label class="flex flex-col gap-1 text-sm font-medium text-ink">
+        {t("form.experience")}
+        <select name="experience" class="field" data-say={t("form.experience")}>
+          {/* Folded away, so "no experience" must not be sent for someone who never saw the question. */}
+          <option value="">—</option>
+          <option value="none">{t("form.experience.none")}</option>
+          <option value="beginner">{t("form.experience.beginner")}</option>
+          <option value="intermediate">{t("form.experience.intermediate")}</option>
+          <option value="advanced">{t("form.experience.advanced")}</option>
+        </select>
+      </label>
 
-  <label class="col-span-2 flex flex-col gap-1 text-sm font-medium text-ink sm:col-span-1">
-    {t("form.trailOrDuration")}
-    <select name="trail" class="field">
-      <option value="">—</option>
-      {trails.map((trail) => <option value={trail.name}>{trail.name}</option>)}
-      <option value="Lebanon By Saddle">{t("trails.saddle.heading")}</option>
-    </select>
-  </label>
+      <label class="flex flex-col gap-1 text-sm font-medium text-ink">
+        {t("form.languagePreference")}
+        <select name="language_preference" class="field">
+          <option value="en" selected={locale === "en"}>English</option>
+          <option value="ar" selected={locale === "ar"}>العربية</option>
+          <option value="fr" selected={locale === "fr"}>Français</option>
+        </select>
+      </label>
 
-  <label class="flex flex-col gap-1 text-sm font-medium text-ink">
-    {t("form.date")}
-    <input type="date" name="date" class="field" />
-  </label>
-
-  <label class="flex flex-col gap-1 text-sm font-medium text-ink">
-    {t("form.riders")}
-    <input type="number" min="1" name="riders" inputmode="numeric" class="field" />
-  </label>
-
-  <label class="flex flex-col gap-1 text-sm font-medium text-ink">
-    {t("form.experience")}
-    <select name="experience" class="field">
-      <option value="none">{t("form.experience.none")}</option>
-      <option value="beginner">{t("form.experience.beginner")}</option>
-      <option value="intermediate">{t("form.experience.intermediate")}</option>
-      <option value="advanced">{t("form.experience.advanced")}</option>
-    </select>
-  </label>
-
-  <label class="flex flex-col gap-1 text-sm font-medium text-ink">
-    {t("form.languagePreference")}
-    <select name="language_preference" class="field">
-      <option value="en" selected={locale === "en"}>English</option>
-      <option value="ar" selected={locale === "ar"}>العربية</option>
-      <option value="fr" selected={locale === "fr"}>Français</option>
-    </select>
-  </label>
-
-  <label class="col-span-2 flex flex-col gap-1 text-sm font-medium text-ink">
-    {t("form.message")}
-    <textarea name="message" rows="4" class="field"></textarea>
-  </label>
+      <label class="col-span-2 flex flex-col gap-1 text-sm font-medium text-ink">
+        {t("form.message")}
+        <textarea name="message" rows="4" class="field" data-say={t("form.message")}></textarea>
+      </label>
+    </div>
+  </details>
 
   <label class="col-span-2 flex min-h-11 items-start gap-3 text-sm text-ink">
     <input required type="checkbox" name="consent" class="mt-0.5 size-6 shrink-0 accent-cedar-deep" />
     <span>{t("form.consent")}</span>
   </label>
 
-  <p class="form-note col-span-2 text-xs text-ink/70">{t("form.disclaimer")}</p>
+  <p class="col-span-2 text-xs text-ink/70">{t("form.disclaimer")}</p>
 
-  <p class="form-note col-span-2 text-xs text-ink/70">
+  <p class="col-span-2 text-xs text-ink/70">
     {t("form.privacy.lead")}{" "}
     <a href={path("/privacy/", locale)} class="font-medium text-cedar-deep underline underline-offset-4">{t("form.privacy.link")}</a>
   </p>
 
-  <button type="submit" class="btn-primary col-span-2 min-h-12 sm:w-fit">
-    {t("form.send")}
-  </button>
+  <button type="submit" class="btn-primary col-span-2 min-h-12 sm:w-fit" data-sending={t("form.sending")}>{t("form.send")}</button>
 
-  <p class="success-message hidden rounded-lg bg-cedar-deep/10 p-3 text-sm font-medium text-cedar-deep col-span-2" role="status"></p>
+  <div class="col-span-2 rounded-lg border-2 border-terracotta-deep p-4 text-sm font-medium text-ink" role="alert" tabindex="-1" data-failed hidden>
+    <p>{t("form.failed")}</p>
+    <a
+      href={whatsappHref(t("form.failed.message"))}
+      data-to={whatsappHref("").split("?")[0]}
+      data-hello={t("form.failed.message")}
+      target="_blank"
+      rel="noopener noreferrer"
+      class="btn-secondary mt-3 min-h-12">{t("form.failed.whatsapp")}</a
+    >
+  </div>
+
+  <p class="col-span-2 rounded-lg bg-cedar-deep/10 p-4 font-medium text-cedar-deep" role="status" tabindex="-1" data-sent hidden>{t("form.success")}</p>
 </form>
 
 <script>
-  const forms = document.querySelectorAll<HTMLFormElement>("#booking-form");
-
-  forms.forEach((form) => {
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const submitButton = form.querySelector<HTMLButtonElement>('button[type="submit"]');
-      const successEl = form.querySelector<HTMLParagraphElement>(".success-message");
-      const successMessage = form.dataset.successMessage ?? "Thanks! We'll be in touch soon.";
-
-      if (submitButton) submitButton.disabled = true;
-
-      try {
-        const formData = new FormData(form);
-        const response = await fetch(form.action, {
-          method: "POST",
-          body: formData,
-          headers: { Accept: "application/json" },
-        });
-
-        if (response.ok) {
-          form.reset();
-          form.querySelectorAll("label, input, select, textarea, button, .form-note").forEach((el) => {
-            // Inline style, not the `hidden` utility: labels carry `flex`, which would win.
-            (el as HTMLElement).style.display = "none";
-          });
-          if (successEl) {
-            successEl.textContent = successMessage;
-            successEl.classList.remove("hidden");
-          }
-        } else if (submitButton) {
-          submitButton.disabled = false;
-        }
-      } catch {
-        if (submitButton) submitButton.disabled = false;
-      }
-    });
-  });
+  import { initBooking } from "../scripts/booking";
+  const form = document.querySelector<HTMLFormElement>("#booking-form");
+  if (form) initBooking(form);
 </script>

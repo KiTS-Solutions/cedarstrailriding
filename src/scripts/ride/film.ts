@@ -1,5 +1,5 @@
-// Plays the homepage's looping films (Film.astro) and keeps every pause button (FilmToggle.astro)
-// in step. Posters are enough on their own: nothing here runs without motion, on Save-Data or 2G.
+// Plays the looping films of the homepage and the ride pages (Film.astro) and keeps
+// every pause button (FilmToggle.astro) in step. Posters are enough on their own: nothing here runs without motion, on Save-Data or 2G.
 import { PHONE_MEDIA, SCRUB_MEDIA } from "../../data/rideMedia";
 import { track } from "./track";
 
@@ -10,6 +10,7 @@ interface NetworkInfo {
 
 const LOAD_MARGIN = "300px 0px";
 const STAY = 200; // ms a film must stay near before it downloads, so flinging past costs nothing
+const FAST = 1; // screens scrolled in that time: still flinging (a busy phone may be late to notice), wait again
 const PLAY_THRESHOLD = 0.25;
 
 export function motionAllowed(): boolean {
@@ -44,14 +45,21 @@ export function initFilms(root: ParentNode): void {
   started = true; // Astro runs a component script once per page, but be safe on re-entry.
 
   const toggles = [...root.querySelectorAll<HTMLButtonElement>("[data-film-toggle]")];
-  const phone = matchMedia(PHONE_MEDIA);
+  const phoneMedia = (v: HTMLVideoElement): MediaQueryList => matchMedia(v.dataset.phoneMedia ?? PHONE_MEDIA);
+  /** The cut for this screen; some ride pages have a film for one of the two only. */
+  const sourceOf = (v: HTMLVideoElement): string | undefined => (phoneMedia(v).matches ? v.dataset.phone : v.dataset.wide) || undefined;
   const visible = new Set<HTMLVideoElement>();
   let paused = false;
 
   const attach = (v: HTMLVideoElement): void => {
-    const src = phone.matches ? v.dataset.phone : v.dataset.wide;
-    if (!src || v.getAttribute("src") === src) return;
+    const src = sourceOf(v);
+    if (v.getAttribute("src") === (src ?? null)) return;
     delete v.dataset.playing; // back to the poster until the new cut has frames
+    if (!src) {
+      v.removeAttribute("src");
+      v.load(); // drops the other screen's cut
+      return;
+    }
     v.preload = "auto";
     v.src = src;
   };
@@ -59,6 +67,7 @@ export function initFilms(root: ParentNode): void {
   const play = (v: HTMLVideoElement): void => {
     if (paused || document.hidden) return;
     attach(v);
+    if (!v.getAttribute("src")) return;
     v.play().catch((err: unknown) => {
       // Low-power mode and strict autoplay policies refuse: offer the play button instead. Anything
       // else (interrupted by a pause, failed download) just leaves the poster up.
@@ -76,8 +85,10 @@ export function initFilms(root: ParentNode): void {
     else visible.forEach(play);
   }
 
+  /** Nothing to pause on a screen that only has a picture. */
+  const showToggles = (): void => toggles.forEach((b) => (b.hidden = !films.some(sourceOf)));
+  showToggles();
   for (const b of toggles) {
-    b.hidden = false;
     b.addEventListener("click", () => {
       setPaused(!paused);
       track("hero_video_toggle", { state: paused ? "paused" : "playing" });
@@ -97,8 +108,12 @@ export function initFilms(root: ParentNode): void {
           attach(v);
           if (visible.has(v)) play(v);
         };
+        const settle = (from: number): void => {
+          const next = (): void => (Math.abs(window.scrollY - from) > FAST * innerHeight ? settle(window.scrollY) : load());
+          waiting.set(v, window.setTimeout(next, STAY));
+        };
         if (v.dataset.film === "eager") load();
-        else waiting.set(v, window.setTimeout(load, STAY));
+        else settle(window.scrollY);
       }
     },
     { rootMargin: LOAD_MARGIN },
@@ -141,8 +156,10 @@ export function initFilms(root: ParentNode): void {
     visible.forEach((v) => (document.hidden ? v.pause() : play(v)));
   });
   // Turning a phone swaps the vertical cut for the wide one, and back.
-  phone.addEventListener("change", () => {
-    films.filter((v) => v.getAttribute("src")).forEach((v) => {
+  films.forEach((v) => {
+    phoneMedia(v).addEventListener("change", () => {
+      showToggles();
+      if (!v.getAttribute("src") && !visible.has(v)) return;
       attach(v);
       if (visible.has(v)) play(v);
     });

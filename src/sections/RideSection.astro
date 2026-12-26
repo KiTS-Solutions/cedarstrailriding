@@ -1,0 +1,116 @@
+---
+// Under a ride's picture: what it is, what is included, the rules for riders, and three more rides.
+import { path, useTranslations, type Locale } from "../i18n";
+import RideRows from "../components/ride/RideRows.astro";
+import { asksAboutMeals, moreRides, rideIncluded, rideRules } from "../data/ridePage";
+import { rideRow } from "../data/rideRows";
+import { describe, withPrices, type Trail } from "../data/trails";
+
+interface Props {
+  trail: Trail;
+  locale: Locale;
+}
+
+const { trail, locale } = Astro.props;
+const t = useTranslations(locale);
+const tp = withPrices(t, locale);
+---
+
+<div class="ride-pad about">
+  <p class="lead">{describe(trail, t)}</p>
+  <div class="columns">
+    <section aria-labelledby="included">
+      <h2 id="included" class="ride-md">{t("ride.page.included")}</h2>
+      <ul class="ride-body">
+        {rideIncluded.map((key) => <li>{t(key)}</li>)}
+      </ul>
+      {asksAboutMeals(trail) && <p class="ride-body meals">{t("ride.page.meals")}</p>}
+    </section>
+    <section aria-labelledby="rules">
+      <h2 id="rules" class="ride-md">{t("ride.page.rules")}</h2>
+      <ul class="ride-body">
+        {rideRules(trail).map((key) => <li>{tp(key)}</li>)}
+      </ul>
+    </section>
+  </div>
+  <div class="note">
+    <p>{t("ride.page.pictures")}</p>
+    <a href={path("/faq/", locale)}>{t("ride.page.faq")}</a>
+  </div>
+
+  <section aria-labelledby="more" class="more" data-more-rides>
+    <h2 id="more" class="ride-md">{t("ride.page.more")}</h2>
+    <RideRows rows={moreRides(trail).map((ride) => rideRow(ride, t))} locale={locale} />
+    <a href={path("/trails/", locale)} class="ride-btn all">{t("ride.turn.all")}</a>
+  </section>
+</div>
+
+<style>
+  .about {
+    padding-block: clamp(3.5rem, 11svh, 7.5rem);
+    background-color: var(--snow);
+    color: var(--ride-ink);
+  }
+  .lead {
+    max-width: 24em;
+    font-size: clamp(1.5rem, 2.6vw, 2.6rem);
+    font-weight: 600;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+  :global([dir="rtl"]) .lead {
+    line-height: 1.55;
+  }
+  .columns {
+    display: grid;
+    gap: clamp(3rem, 9svh, 5rem) clamp(2rem, 6vw, 7rem);
+    margin-block: clamp(3rem, 9svh, 6rem) 2rem;
+  }
+  @media (min-width: 900px) {
+    .columns {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  h2 {
+    margin-bottom: 0.25em;
+    color: var(--olive);
+  }
+  .columns li {
+    padding-block: 0.6rem;
+    border-top: 1px solid rgb(27 33 9 / 0.22);
+  }
+  .meals {
+    padding-top: 0.6rem;
+    border-top: 1px solid rgb(27 33 9 / 0.22);
+    font-weight: 700;
+  }
+  .note {
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+  .note a {
+    display: inline-block;
+    padding-block: 0.6rem;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .about a:focus-visible {
+    outline-color: var(--ride-ink);
+  }
+  .more {
+    margin-top: clamp(3rem, 9svh, 6rem);
+  }
+  .more :global(ul) {
+    border-top: 1px solid rgb(27 33 9 / 0.22);
+    border-bottom: 2px solid var(--ride-ink);
+  }
+  .all {
+    margin-top: clamp(1.75rem, 5svh, 3rem);
+    background-color: var(--night);
+    color: var(--snow);
+  }
+  .all:hover {
+    background-color: var(--olive);
+  }
+</style>

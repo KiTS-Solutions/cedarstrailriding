@@ -5,9 +5,13 @@ import WhatsAppButton from "./WhatsAppButton.astro";
 
 interface Props {
   locale: Locale;
+  /** Where "Book" goes: the form, with the page's ride chosen on a ride page. */
+  bookRoute?: string;
+  /** What the WhatsApp button writes: about the page's ride on a ride page. */
+  askMessage?: string;
 }
 
-const { locale } = Astro.props;
+const { locale, bookRoute = "/contact/", askMessage } = Astro.props;
 const t = useTranslations(locale);
 const telHref = `tel:${contact.phones[0]?.replace(/\s+/g, "")}`;
 ---
@@ -20,9 +24,10 @@ const telHref = `tel:${contact.phones[0]?.replace(/\s+/g, "")}`;
   data-sticky-contact
   class="sticky-cta fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-cedar-deep/10 bg-warm-white/95 px-3 pt-3 backdrop-blur sm:hidden"
 >
-  <a href={path("/contact/", locale)} class="btn-primary min-h-12 flex-1 !px-2 text-sm">{t("cta.book")}</a>
+  <a href={path(bookRoute, locale)} class="btn-primary min-h-12 flex-1 !px-2 text-sm">{t("cta.book")}</a>
   <WhatsAppButton
     label={t("cta.whatsapp")}
+    message={askMessage}
     class="min-h-12 flex-1 !bg-cedar-deep !px-2 text-sm !text-warm-white hover:!bg-cedar-soft"
   />
   <a href={telHref} class="btn-secondary min-h-12 flex-1 !px-2 text-sm">{t("cta.call")}</a>

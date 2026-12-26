@@ -26,7 +26,7 @@ interface Props {
 
 const { locale, title, crumb, lead, media } = Astro.props;
 const t = useTranslations(locale);
-// Some headings are "Name · descriptor" (e.g. home.trailsHeading). On a band the name carries
+// Some headings are "Name · descriptor" (e.g. home.treksHeading). On a band the name carries
 // the h1 and the descriptor drops to a lighter line inside it, instead of a 4-line headline.
 const [titleMain, ...titleRest] = title.split(" · ");
 const titleSub = titleRest.join(" · ");

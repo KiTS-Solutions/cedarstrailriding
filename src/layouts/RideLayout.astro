@@ -1,0 +1,41 @@
+---
+// A ride's own page, /trails/<ride-id>/, in one language.
+import BaseLayout from "./BaseLayout.astro";
+import RideHero from "../components/ride/RideHero.astro";
+import RideSection from "../sections/RideSection.astro";
+import { useTranslations, type Locale } from "../i18n";
+import { rideSchema } from "../data/jsonld";
+import { picturePreloads, ridePictures } from "../data/rideMedia";
+import { rideMeta } from "../data/ridePage";
+import { bookHref, fill, latinRun, rideHref, type Trail } from "../data/trails";
+
+interface Props {
+  trail: Trail;
+  locale: Locale;
+}
+
+const { trail, locale } = Astro.props;
+const t = useTranslations(locale);
+const picture = ridePictures[trail.id];
+if (!picture) throw new Error(`No picture for "${trail.id}": add it to src/data/rideMedia.ts.`);
+---
+
+<BaseLayout
+  locale={locale}
+  route={rideHref(trail)}
+  meta={rideMeta(trail, locale)}
+  jsonLd={[rideSchema(trail, locale)]}
+  breadcrumbs={[
+    { name: t("nav.home"), url: "/" },
+    { name: t("nav.trails"), url: "/trails/" },
+    { name: trail.name, url: rideHref(trail) },
+  ]}
+  preloads={picturePreloads(picture)}
+  bookRoute={bookHref(trail.id)}
+  askMessage={fill(t("trail.askMessage"), { trail: latinRun(trail.name, locale) })}
+  look="ride"
+  overlay
+>
+  <RideHero trail={trail} picture={picture} locale={locale} />
+  <RideSection trail={trail} locale={locale} />
+</BaseLayout>

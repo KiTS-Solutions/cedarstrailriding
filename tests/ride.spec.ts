@@ -1,4 +1,6 @@
-import { test, expect, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { test, expect, type Locator, type Page } from "@playwright/test";
+import { listPicture, ridePictures, type RidePicture } from "../src/data/rideMedia";
 
 // The "Ride with us" homepage (docs/superpowers/specs/2026-12-26-ride-with-us-design.md): six
 // full-screen chapters. Everything about the other pages stays in smoke.spec.ts.
@@ -9,7 +11,7 @@ test.describe("Look", () => {
     await expect(page.locator("html")).toHaveAttribute("data-look", "ride");
     expect(await page.locator("h1").evaluate((el) => getComputedStyle(el).fontFamily)).toContain("Sofia Sans Extra Condensed");
     await expect(page.locator("[data-topbar]")).toHaveCount(0);
-    await page.goto("/trails/");
+    await page.goto("/groups/");
     await expect(page.locator("html")).not.toHaveAttribute("data-look", "ride");
   });
 
@@ -292,7 +294,7 @@ test.describe("Crossing", () => {
     for (const town of towns) await expect(c.locator("svg text", { hasText: town })).toBeVisible();
     await expect(c.getByText("The plan: about 320 km in 41 days, north to south.")).toBeVisible();
     await expect(c.getByRole("heading", { name: "Five riders set out to cross Lebanon." })).toBeVisible();
-    await expect(c.getByRole("link", { name: "See the multi-day rides" })).toHaveAttribute("href", "/treks/");
+    await expect(c.getByRole("link", { name: "See the North to South ride" })).toHaveAttribute("href", "/trails/north-to-south/");
   };
 
   test.describe("without JavaScript", () => {
@@ -360,7 +362,7 @@ test.describe("Crossing", () => {
       await expect.poll(() => shown(page)).toBe(1);
       await expect(c.locator("svg text", { hasText: "Tyre" })).toBeInViewport();
       await expect(c.locator("svg text", { hasText: "Wadi Khaled" })).toBeInViewport();
-      await expect(c.getByRole("link", { name: "See the multi-day rides" })).toBeInViewport();
+      await expect(c.getByRole("link", { name: "See the North to South ride" })).toBeInViewport();
     });
 
     test("tabbing to the button before it shows brings its screen into view", async ({ page }) => {
@@ -533,7 +535,40 @@ test.describe("Sunset", () => {
   });
 });
 
-test.describe("The whole homepage", () => {
+type Box = { what: string; left: number; right: number; top: number; bottom: number };
+/** The lines of words now on screen in `selector`. A line's box is taller than its letters: trim it. */
+const words = (page: Page, selector: string) =>
+  page.locator(selector).evaluateAll((els) =>
+    els
+      .filter((el) => el.checkVisibility({ opacityProperty: true }) && Number(getComputedStyle(el).opacity) > 0.3)
+      .flatMap((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return [...range.getClientRects()]
+          .filter((r) => r.width > 0)
+          .map((r) => ({ what: el.textContent!.trim(), left: r.left, right: r.right, top: r.top + r.height * 0.16, bottom: r.bottom - r.height * 0.16 }));
+      }),
+  );
+const boxes = (page: Page, selector: string) =>
+  page.locator(selector).evaluateAll((els) =>
+    els
+      .filter((el) => el.checkVisibility({ opacityProperty: true }) && Number(getComputedStyle(el).opacity) > 0.3)
+      .map((el) => ({ el, r: el.getBoundingClientRect() }))
+      .map(({ el, r }) => ({ what: el.textContent!.trim() || el.className.toString(), left: r.left, right: r.right, top: r.top, bottom: r.bottom })),
+  );
+const touch = (a: Box, b: Box) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+const show = (b: Box) => `"${b.what.slice(0, 30)}" x ${Math.round(b.left)}-${Math.round(b.right)} y ${Math.round(b.top)}-${Math.round(b.bottom)}`;
+/** Everything wrong on this screen: things cut off by its edges, or lying over each other. */
+function faults(said: Box[], kept: Box[], width: number, height: number): string[] {
+  const cut = [...said, ...kept.filter((b) => b.what !== "rider")].filter((b) => b.left < -1 || b.right > width + 1 || b.top < -1 || b.bottom > height + 1);
+  const over = said.flatMap((a, i) => [
+    ...said.slice(i + 1).filter((b) => b.what !== a.what && touch(a, b)),
+    ...kept.filter((b) => touch(a, b)),
+  ].map((b) => `${show(a)} over ${show(b)}`));
+  return [...cut.map((b) => `cut off: ${show(b)}`), ...over];
+}
+
+test.describe("Whole pages", () => {
   const bases = ["/", "/ar/", "/fr/"] as const;
 
   /** Scrolls to the end in half-screen steps, calling `each` at every stop. */
@@ -548,7 +583,9 @@ test.describe("The whole homepage", () => {
     }
   }
 
-  for (const base of bases) {
+  // One ride with every fact, one with a price on request.
+  const newLook = bases.flatMap((base) => ["", "trails/", "trails/wild-pines/", "trails/barouk-cedars-trail/"].map((page) => base + page));
+  for (const base of newLook) {
     test(`nothing sticks out sideways, from small phones to big screens (${base})`, async ({ page }) => {
       for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1440, 900], [1920, 1080]] as const) {
         await page.setViewportSize({ width, height });
@@ -584,38 +621,6 @@ test.describe("The whole homepage", () => {
     });
   }
 
-  type Box = { what: string; left: number; right: number; top: number; bottom: number };
-  /** The lines of words now on screen in `selector`. A line's box is taller than its letters: trim it. */
-  const words = (page: Page, selector: string) =>
-    page.locator(selector).evaluateAll((els) =>
-      els
-        .filter((el) => el.checkVisibility({ opacityProperty: true }) && Number(getComputedStyle(el).opacity) > 0.3)
-        .flatMap((el) => {
-          const range = document.createRange();
-          range.selectNodeContents(el);
-          return [...range.getClientRects()]
-            .filter((r) => r.width > 0)
-            .map((r) => ({ what: el.textContent!.trim(), left: r.left, right: r.right, top: r.top + r.height * 0.16, bottom: r.bottom - r.height * 0.16 }));
-        }),
-    );
-  const boxes = (page: Page, selector: string) =>
-    page.locator(selector).evaluateAll((els) =>
-      els
-        .filter((el) => el.checkVisibility({ opacityProperty: true }) && Number(getComputedStyle(el).opacity) > 0.3)
-        .map((el) => ({ el, r: el.getBoundingClientRect() }))
-        .map(({ el, r }) => ({ what: el.textContent!.trim() || el.className.toString(), left: r.left, right: r.right, top: r.top, bottom: r.bottom })),
-    );
-  const touch = (a: Box, b: Box) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
-  const show = (b: Box) => `"${b.what.slice(0, 30)}" x ${Math.round(b.left)}-${Math.round(b.right)} y ${Math.round(b.top)}-${Math.round(b.bottom)}`;
-  /** Everything wrong on this screen: things cut off by its edges, or lying over each other. */
-  function faults(said: Box[], kept: Box[], width: number, height: number): string[] {
-    const cut = [...said, ...kept.filter((b) => b.what !== "rider")].filter((b) => b.left < -1 || b.right > width + 1 || b.top < -1 || b.bottom > height + 1);
-    const over = said.flatMap((a, i) => [
-      ...said.slice(i + 1).filter((b) => b.what !== a.what && touch(a, b)),
-      ...kept.filter((b) => touch(a, b)),
-    ].map((b) => `${show(a)} over ${show(b)}`));
-    return [...cut.map((b) => `cut off: ${show(b)}`), ...over];
-  }
   // Phones, tablets, and browser windows as laptops really show them (bars and taskbar taken off).
   const screens = [
     [320, 568], [375, 667], [390, 844], [768, 1024], [667, 375], [740, 360], [844, 390], [932, 430],
@@ -718,8 +723,11 @@ test.describe("The whole homepage", () => {
     await expect(chapter(page, "open").locator("video")).toHaveAttribute("data-playing", "true");
     await page.evaluate(async () => {
       const end = document.querySelector("#trails")!.getBoundingClientRect().top;
-      for (let i = 1; i <= 40; i++) {
-        scrollTo({ top: (end * i) / 40, behavior: "instant" });
+      // By the clock, not by steps: on a busy machine a fling still takes 0.7 s.
+      const from = performance.now();
+      for (let p = 0; p < 1; ) {
+        p = Math.min(1, (performance.now() - from) / 700);
+        scrollTo({ top: end * p, behavior: "instant" });
         await new Promise((r) => setTimeout(r, 16));
       }
     });
@@ -766,7 +774,7 @@ test.describe("Browsers that make it harder", () => {
     for (const line of ["These are the guys.", "A family, their horses, and whoever rides along."]) expect(await opacity(page, line)).toBe(1);
     await expect(chapter(page, "crew").locator("[data-scrub] video")).toHaveAttribute("data-playing", "true");
     await scrollScene(page, "[data-crossing]", 0);
-    await expect(chapter(page, "crossing").getByRole("link", { name: "See the multi-day rides" })).toBeInViewport();
+    await expect(chapter(page, "crossing").getByRole("link", { name: "See the North to South ride" })).toBeInViewport();
     await expect(chapter(page, "crossing").getByText("Come ride your part of it.")).toHaveCSS("opacity", "1");
     await expect(chapter(page, "crossing").locator("[data-stop=tyre]")).toHaveCSS("opacity", "1");
   });
@@ -805,4 +813,320 @@ test.describe("Browsers that make it harder", () => {
     expect(await seeks(), "it rests once it is there").toBe(before);
     expect(before).toBeLessThan(80);
   });
+});
+
+type Fact = { name: string; group: string; duration: string | null; duration_minutes: number | null; price_usd: number | null; difficulty: string | null };
+const facts = JSON.parse(readFileSync("brief/05_site_facts.json", "utf8")) as { offerings: { trail_rides: Fact[] } };
+const rides = facts.offerings.trail_rides.map((r) => ({ ...r, id: r.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") }));
+const prefixes = ["", "/ar", "/fr"] as const;
+const screens = [[320, 568], [360, 640], [375, 667], [390, 844], [430, 932], [768, 1024], [820, 1180], [568, 320], [667, 375], [740, 360], [800, 360], [844, 390], [932, 430], [1024, 600], [1024, 768], [1180, 820], [1280, 600], [1366, 650], [1440, 900], [1920, 1080], [2560, 1080]] as const;
+
+/** Where a picture's riders are on this screen, after it has been cropped to fit. */
+async function ridersOn(img: Locator, picture: Omit<RidePicture, "card" | "cardSmall">, width: number, height: number, upright = height > width): Promise<Box[]> {
+  await expect.poll(() => img.evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  const view = await img.evaluate((el) => {
+    const i = el as HTMLImageElement;
+    const r = i.getBoundingClientRect();
+    const scale = Math.max(r.width / i.naturalWidth, r.height / i.naturalHeight);
+    const [w, h] = [i.naturalWidth * scale, i.naturalHeight * scale];
+    const [px, py] = getComputedStyle(i).objectPosition.split(" ").map((v) => parseFloat(v) / 100);
+    return { src: i.currentSrc, w, h, left: r.left + (r.width - w) * px!, top: r.top + (r.height - h) * py! };
+  });
+  expect(view.src).toContain(upright ? picture.phone : picture.wide);
+  return picture.riders[upright ? "phone" : "wide"].map(([l, t, r, b]) => ({
+    what: "rider", left: view.left + l * view.w, right: view.left + r * view.w, top: view.top + t * view.h, bottom: view.top + b * view.h,
+  }));
+}
+
+test.describe("Ride pages", () => {
+  const hero = (page: Page) => page.locator("[data-ride-hero]");
+
+  for (const prefix of prefixes) {
+    test(`every ride has its page, named and in the new look (${prefix || "/en"})`, async ({ page }) => {
+      expect(rides).toHaveLength(12);
+      for (const ride of rides) {
+        const res = await page.goto(`${prefix}/trails/${ride.id}/`);
+        expect(res?.status(), ride.id).toBe(200);
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(ride.name);
+        await expect(page.locator("html")).toHaveAttribute("data-look", "ride");
+        expect(await page.locator("main").innerText(), ride.id).not.toMatch(/\{[a-zA-Z0-9]+\}/);
+      }
+    });
+  }
+
+  test("length, level and price are the owner's, and nothing he has not given", async ({ page }) => {
+    const line = async (id: string) => {
+      await page.goto(`/trails/${id}/`);
+      return (await hero(page).locator("[data-ride-facts]").innerText()).replace(/\s+/g, " ").trim();
+    };
+    expect(await line("wild-pines")).toBe("1 h Beginner-Friendly $40 per person");
+    expect(await line("mini-trail")).toBe("40 min $30 per person");
+    expect(await line("marj-bisri-trail")).toBe("1 to 3 days Price on request");
+    expect(await line("barouk-cedars-trail")).toBe("Price on request");
+  });
+
+  test("what is included and the rider rules, with the owner's numbers", async ({ page }) => {
+    await page.goto("/trails/mini-trail/");
+    const main = page.locator("main");
+    for (const text of ["A trained guide", "A helmet and riding gear", "up to 100 kg", "Arrive 15 minutes early", "signs a waiver", "confirmed with a deposit"]) await expect(main).toContainText(text);
+    await expect(main).not.toContainText("Meals and lodging");
+    await page.goto("/trails/north-to-south/");
+    await expect(main).toContainText("Meals and lodging: ask us when you book.");
+    await expect(main).not.toContainText("deposit");
+  });
+
+  for (const prefix of prefixes) {
+    test(`book, ask and share all carry the ride (${prefix || "/en"})`, async ({ page }) => {
+      await page.goto(`${prefix}/trails/wild-pines/`);
+      const book = `${prefix}/contact/?ride=wild-pines#booking-form`;
+      await expect(hero(page).locator("[data-hero-cta=book]")).toHaveAttribute("href", book);
+      await expect(page.locator(".site-header .book-cta")).toHaveAttribute("href", book);
+      await expect(page.locator("#sticky-cta a").first()).toHaveAttribute("href", book);
+      const text = async (cta: string) => new URL((await hero(page).locator(`[data-hero-cta=${cta}]`).getAttribute("href"))!);
+      const ask = await text("whatsapp");
+      expect(ask.pathname).toBe("/96170211041");
+      expect(ask.searchParams.get("text")).toContain("Wild Pines");
+      const bar = new URL((await page.locator('#sticky-cta a[href^="https://wa.me/"]').getAttribute("href"))!);
+      expect(bar.searchParams.get("text")).toBe(ask.searchParams.get("text"));
+      const share = await text("share");
+      expect(share.pathname).toBe("/");
+      const canonical = (await page.locator("link[rel=canonical]").getAttribute("href"))!;
+      expect(canonical).toMatch(new RegExp(`${prefix}/trails/wild-pines/$`));
+      expect(share.searchParams.get("text")).toContain(canonical);
+      expect(share.searchParams.get("text")).toContain("Wild Pines");
+    });
+  }
+
+  test("three more rides, the next in the owner's list", async ({ page }) => {
+    const more = page.locator("[data-more-rides] li a");
+    await page.goto("/trails/private-tours/");
+    await expect(more).toHaveCount(3);
+    expect(await more.evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual(["/trails/mini-trail/", "/trails/wild-pines/", "/trails/pines-wild-pines/"]);
+  });
+
+  test("clicks are tracked with the ride", async ({ page }) => {
+    await page.goto("/trails/wild-pines/");
+    const events = await page.evaluate(() => {
+      const seen: unknown[][] = [];
+      (window as unknown as { gtag: (...a: unknown[]) => void }).gtag = (...a) => void seen.push(a);
+      const a = document.querySelector<HTMLAnchorElement>("[data-ride-hero] [data-hero-cta=book]")!;
+      a.addEventListener("click", (e) => e.preventDefault());
+      a.click();
+      return seen;
+    });
+    expect(events).toEqual([["event", "hero_cta_click", { cta: "book", ride: "wild-pines" }]]);
+  });
+
+  test("search engines get the trip, with an offer only when there is a price", async ({ page }) => {
+    const trip = async (id: string) => {
+      await page.goto(`/trails/${id}/`);
+      const all = await page.locator('script[type="application/ld+json"]').allTextContents();
+      return all.map((s) => JSON.parse(s) as Record<string, unknown>).find((s) => s["@type"] === "TouristTrip")!;
+    };
+    expect(await trip("wild-pines")).toMatchObject({ name: "Wild Pines", offers: { price: 40, priceCurrency: "USD" } });
+    expect(await trip("north-to-south")).not.toHaveProperty("offers");
+  });
+
+  test.describe("films", () => {
+    test("a film made for wide screens plays there; upright screens keep the picture and no button", async ({ page }) => {
+      const films: string[] = [];
+      page.on("request", (r) => r.url().endsWith(".mp4") && films.push(r.url()));
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto("/trails/marj-bisri-trail/");
+      await page.waitForTimeout(600);
+      expect(films).toEqual([]);
+      await expect(hero(page).locator("[data-film-toggle]")).toBeHidden();
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await expect(hero(page).locator("video")).toHaveAttribute("data-playing", "true");
+      await expect(hero(page).locator("[data-film-toggle]")).toBeVisible();
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(hero(page).locator("[data-film-toggle]")).toBeHidden();
+      await expect(hero(page).locator("video")).not.toHaveAttribute("data-playing", "true");
+    });
+    test.describe("reduced motion", () => {
+      test.use({ reducedMotion: "reduce" });
+      test("no film is requested", async ({ page }) => {
+        const films: string[] = [];
+        page.on("request", (r) => r.url().endsWith(".mp4") && films.push(r.url()));
+        await page.goto("/trails/panoramic-trail/");
+        await page.waitForTimeout(600);
+        expect(films).toEqual([]);
+      });
+    });
+  });
+
+  test.describe("without JavaScript", () => {
+    test.use({ javaScriptEnabled: false });
+    test("the facts, the rules and the links are there", async ({ page }) => {
+      await page.goto("/trails/wild-pines/");
+      await expect(hero(page)).toContainText("$40");
+      await expect(hero(page).locator("[data-hero-cta=book]")).toBeVisible();
+      await expect(page.locator("main")).toContainText("up to 100 kg");
+    });
+  });
+
+  // Words never cross a rider, horse or face, on any ride page, in any language.
+  for (const [width, height] of screens) {
+    for (const prefix of prefixes) {
+      test(`words stay on screen and off the riders (${prefix || "/en"} ${width}x${height})`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        for (const ride of rides) {
+          await page.goto(`${prefix}/trails/${ride.id}/`, { waitUntil: "domcontentloaded" });
+          await page.evaluate(() => document.fonts.ready);
+          const img = hero(page).locator("img");
+          const kept = await ridersOn(img, ridePictures[ride.id]!, width, height);
+          const said = [
+            ...(await words(page, "[data-ride-hero] :is(h1, [data-ride-facts])")),
+            ...(await boxes(page, "[data-ride-hero] a")),
+          ];
+          expect(said.length).toBeGreaterThan(2);
+          expect.soft(faults(said, kept, width, height), ride.id).toEqual([]);
+          // At least one rider is in view, below the header.
+          expect.soft(kept.some((k) => k.right > 0 && k.left < width && k.bottom > 64), `${ride.id} shows riders`).toBe(true);
+        }
+      });
+    }
+  }
+});
+
+test.describe("The ride list", () => {
+  const filters = (page: Page) => page.locator("[data-filters]");
+  const pick = (page: Page, name: string) => filters(page).getByRole("radio", { name, exact: true }).check();
+  const names = (list: Locator) => list.locator("[data-ride]:visible h3").allInnerTexts();
+  const fits = async (page: Page) => (await Promise.all((await page.locator("[data-trail-group]").all()).map(names))).flat();
+  const asks = (page: Page) => names(page.locator("[data-ask]"));
+
+  for (const prefix of prefixes) {
+    test(`all twelve rides, each a link to its own page (${prefix || "/en"})`, async ({ page }) => {
+      await page.goto(`${prefix}/trails/`);
+      const links = page.locator("[data-trail-group] [data-ride] a");
+      expect((await links.evaluateAll((as) => as.map((a) => a.getAttribute("href")))).sort()).toEqual(rides.map((r) => `${prefix}/trails/${r.id}/`).sort());
+      await expect(page.locator("html")).toHaveAttribute("data-look", "ride");
+      // Links from before every ride had its page (#wild-pines) still land on the ride.
+      for (const ride of rides) await expect(page.locator(`#${ride.id}`)).toHaveCount(1);
+    });
+  }
+
+  test("length, level and price are the owner's, and nothing he has not given", async ({ page }) => {
+    await page.goto("/trails/");
+    const text = async (id: string) => (await page.locator(`#${id}`).innerText()).replace(/\s+/g, " ").trim();
+    expect(await text("wild-pines")).toBe("Wild Pines 1 h Beginner-Friendly $40 per person");
+    expect(await text("panoramic-trail")).toBe("Panoramic Trail 2 h 30 min Scenic Ride $85 per person");
+    expect(await text("mini-trail")).toBe("Mini Trail 40 min $30 per person");
+    expect(await text("barouk-cedars-trail")).toBe("Barouk Cedars Trail Price on request");
+    expect(await text("marj-bisri-trail")).toBe("Marj Bisri Trail 1 to 3 days Price on request");
+  });
+
+  test("filters: a ride we cannot place goes to the list to ask about", async ({ page }) => {
+    await page.goto("/trails/");
+    const count = page.locator("[data-count]");
+    await expect(count).toHaveText("Rides shown: 12");
+    await expect(page.locator("[data-ask]")).toBeHidden();
+    await pick(page, "1 hour or less");
+    await expect(count).toHaveText("Rides shown: 2");
+    expect(await fits(page)).toEqual(["Mini Trail", "Wild Pines"]);
+    expect(await asks(page)).toEqual(["Barouk Cedars Trail", "Private Tours"]);
+    await expect(page.locator('[data-trail-group="historical"]')).toBeHidden();
+    await pick(page, "Beginner-Friendly");
+    expect(await fits(page)).toEqual(["Wild Pines"]);
+    expect(await asks(page)).toEqual(["Mini Trail", "Barouk Cedars Trail", "Private Tours"]);
+    await pick(page, "Adventure / Challenging");
+    await expect(count).toHaveText("No exact match.");
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    await expect(count).toHaveText("Rides shown: 12");
+    await expect(page).toHaveURL(/\/trails\/$/);
+    expect(await fits(page)).toEqual(rides.map((r) => r.name));
+    await expect(filters(page).locator("input").first()).toBeFocused();
+  });
+
+  test("filters stay on after opening a ride and going back, and can be linked to", async ({ page }) => {
+    await page.goto("/trails/");
+    await pick(page, "Over 1 hour");
+    await pick(page, "Scenic Ride");
+    await expect(page).toHaveURL(/\?time=long&level=scenic$/);
+    await page.locator("#panoramic-trail a").click();
+    await expect(page).toHaveURL(/\/trails\/panoramic-trail\/$/);
+    await page.goBack();
+    await expect(page.locator("[data-count]")).toHaveText("Rides shown: 1");
+    await expect(filters(page).locator('input[value="scenic"]')).toBeChecked();
+    await page.goto("/ar/trails/?time=days");
+    await expect(filters(page).locator('input[value="days"]')).toBeChecked();
+    expect(await fits(page)).toEqual(["Marj Bisri Trail", "North to South"]);
+    await page.goto("/trails/?time=forever&level=__proto__");
+    await expect(page.locator("[data-count]")).toHaveText("Rides shown: 12");
+  });
+
+  test("filters work from the keyboard, and the count is announced", async ({ page }) => {
+    await page.goto("/trails/");
+    await filters(page).locator('input[name="time"]').first().focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(filters(page).getByRole("radio", { name: "1 hour or less" })).toBeChecked();
+    await expect(page.getByRole("status")).toHaveText("Rides shown: 2");
+    await expect(filters(page).getByRole("group", { name: "How long?" })).toBeVisible();
+  });
+
+  test.describe("without JavaScript", () => {
+    test.use({ javaScriptEnabled: false });
+    test("the whole list, and no filters that do nothing", async ({ page }) => {
+      await page.goto("/trails/");
+      await expect(page.locator("[data-ride]:visible")).toHaveCount(12);
+      await expect(filters(page)).toBeHidden();
+      await expect(page.locator("[data-ask]")).toBeHidden();
+    });
+  });
+
+  test("showing the filters does not move the page", async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { shift: number };
+      w.shift = 0;
+      new PerformanceObserver((l) => l.getEntries().forEach((e) => (w.shift += (e as unknown as { value: number }).value))).observe({ type: "layout-shift", buffered: true });
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/trails/", { waitUntil: "networkidle" });
+    expect(await page.evaluate(() => (window as unknown as { shift: number }).shift)).toBeLessThan(0.05);
+  });
+
+  for (const [width, height] of screens) {
+    test(`the headline stays on screen and off the riders (${width}x${height})`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      for (const prefix of prefixes) {
+        await page.goto(`${prefix}/trails/`);
+        await page.evaluate(() => document.fonts.ready);
+        const kept = await ridersOn(page.locator("[data-hero] img"), listPicture, width, height, height > width && width < 768);
+        const said = await words(page, "[data-hero] :is(h1, p)");
+        expect(said.length).toBeGreaterThan(1);
+        expect.soft(faults(said, kept, width, height), prefix).toEqual([]);
+        expect.soft(kept.some((k) => k.right > 0 && k.left < width && k.bottom > 64), `${prefix} shows riders`).toBe(true);
+      }
+    });
+  }
+});
+
+test.describe("Links between pages", () => {
+  for (const prefix of prefixes) {
+    test(`every ride is reached from where it is named (${prefix || "/en"})`, async ({ page }) => {
+      const hrefs = (selector: string) => page.locator(selector).evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+      await page.goto(`${prefix}/`);
+      const rows = await hrefs("#trails li a");
+      expect(rows.length).toBeGreaterThan(5);
+      // The rest are hikes and events, described on the groups page.
+      expect(rows.filter((h) => !h?.startsWith(`${prefix}/groups/#`) && !rides.some((r) => h === `${prefix}/trails/${r.id}/`))).toEqual([]);
+      expect(await hrefs("#treks a.ride-btn")).toEqual([`${prefix}/trails/north-to-south/`]);
+      await page.goto(`${prefix}/treks/`);
+      expect(await hrefs("[data-trail-card] h3 a")).toEqual(["marj-bisri-trail", "north-to-south", "private-tours"].map((id) => `${prefix}/trails/${id}/`));
+      await page.goto(`${prefix}/groups/`);
+      expect(await hrefs("main a.btn-primary")).toEqual([`${prefix}/contact/?ride=group#booking-form`]);
+    });
+
+    test(`no internal link is broken (${prefix || "/en"})`, async ({ page, request }) => {
+      const found = new Set<string>();
+      for (const route of ["/", "/trails/", "/treks/", "/groups/", "/contact/", ...rides.map((r) => `/trails/${r.id}/`)]) {
+        await page.goto(`${prefix}${route}`, { waitUntil: "domcontentloaded" });
+        for (const href of await page.locator("a[href]").evaluateAll((as) => (as as HTMLAnchorElement[]).filter((a) => a.origin === location.origin).map((a) => a.pathname))) found.add(href);
+      }
+      expect(found.size).toBeGreaterThan(20);
+      const broken = await Promise.all([...found].map(async (href) => ((await request.get(href)).ok() ? null : href)));
+      expect(broken.filter(Boolean)).toEqual([]);
+    });
+  }
 });

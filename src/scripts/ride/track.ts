@@ -1,4 +1,4 @@
-// Analytics events for the homepage. gtag / fbq exist only after consent (src/scripts/consent.ts).
+// Analytics events for the homepage and the ride pages. gtag / fbq exist only after consent (src/scripts/consent.ts).
 
 type AnalyticsWindow = Window & {
   gtag?: (...args: unknown[]) => void;
@@ -16,9 +16,12 @@ export function track(name: string, params: Record<string, string | number> = {}
   }
 }
 
-/** Report clicks on [data-hero-cta] links by name. */
+/** Report clicks on [data-hero-cta] links by name, with the ride when the link is about one. */
 export function trackCtas(root: ParentNode): void {
   root.querySelectorAll<HTMLAnchorElement>("[data-hero-cta]").forEach((a) => {
-    a.addEventListener("click", () => track("hero_cta_click", { cta: a.dataset.heroCta ?? "unknown" }));
+    a.addEventListener("click", () => {
+      const { heroCta = "unknown", ride } = a.dataset;
+      track("hero_cta_click", { cta: heroCta, ...(ride && { ride }) });
+    });
   });
 }

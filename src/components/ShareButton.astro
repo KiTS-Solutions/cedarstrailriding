@@ -12,11 +12,13 @@ interface Props {
   /** The message; `{url}` becomes the page's public address in this language. */
   message: string;
   class?: string;
+  /** The ride being shared, for analytics. */
+  ride?: string;
 }
 
-const { locale, route, label, message, class: className } = Astro.props;
+const { locale, route, label, message, class: className, ride } = Astro.props;
 const url = new URL(path(route, locale), Astro.site).href;
 const href = `https://wa.me/?text=${encodeURIComponent(fill(message, { url }))}`;
 ---
 
-<a href={href} target="_blank" rel="noopener noreferrer" class={className} data-hero-cta="share">{label}</a>
+<a href={href} target="_blank" rel="noopener noreferrer" class={className} data-hero-cta="share" data-ride={ride}><slot>{label}</slot></a>

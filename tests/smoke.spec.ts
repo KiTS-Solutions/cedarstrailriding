@@ -1,6 +1,11 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type Route } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+
+// The owner's rides, by id.
+const RIDES = (JSON.parse(readFileSync("brief/05_site_facts.json", "utf8")) as { offerings: { trail_rides: { name: string }[] } }).offerings.trail_rides.map(
+  ({ name }) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+);
 
 test.describe("Home page", () => {
 
@@ -115,7 +120,7 @@ test.describe("Header", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/trails/");
+    await page.goto("/groups/");
     await expect(header(page)).not.toHaveAttribute("data-overlay", "");
     await expect(header(page)).not.toHaveAttribute("data-state", /.*/);
     const strip = page.locator("[data-topbar]");
@@ -128,7 +133,7 @@ test.describe("Header", () => {
 
   test("the logo lockup does not mirror on /ar/", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/ar/trails/");
+    await page.goto("/ar/groups/");
     const mark = (await page.locator(".logo-mark").boundingBox())!;
     const word = (await page.locator(".logo-word").boundingBox())!;
     expect(mark.x).toBeLessThan(word.x);
@@ -178,10 +183,6 @@ test.describe("Booking form", () => {
       "required",
       "",
     );
-    await expect(form.locator('select[name="interest"]')).toHaveAttribute(
-      "required",
-      "",
-    );
     await expect(form.locator('input[name="botcheck"]')).toBeHidden();
     await expect(form.locator('button[type="submit"]')).toBeVisible();
   });
@@ -216,20 +217,235 @@ test.describe("Booking form", () => {
     });
   }
 
-  test("the trail picker lists every trail plus Lebanon By Saddle", async ({ page }) => {
+  test("the ride picker lists every ride, Lebanon By Saddle and groups", async ({ page }) => {
     await page.goto("/contact/");
     const options = page.locator('select[name="trail"] option');
-    // "—" placeholder + 12 trails + Lebanon By Saddle
-    await expect(options).toHaveCount(14);
+    // "Not sure yet" + 12 rides + Lebanon By Saddle + a group ride or event
+    await expect(options).toHaveCount(15);
     await expect(options.filter({ hasText: "Mini Trail" })).toHaveCount(1);
     await expect(options.filter({ hasText: "Lebanon By Saddle" })).toHaveCount(1);
+    await expect(options.first()).toHaveText("Not sure yet, help me choose");
+    await expect(options.first()).toHaveAttribute("value", "");
+  });
+
+  const field = (page: Page, name: string) => page.locator(`#booking-form [name="${name}"]`);
+  const send = (page: Page) => page.locator('#booking-form button[type="submit"]');
+  const later = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+  /** Never the real Web3Forms: every test that sends answers for it. Returns the bodies sent. */
+  const answer = async (page: Page, reply: (route: Route) => unknown) => {
+    const sent: string[] = [];
+    await page.route("https://api.web3forms.com/**", (route) => {
+      sent.push(route.request().postData() ?? "");
+      return reply(route);
+    });
+    return sent;
+  };
+  const ok = (route: Route) => route.fulfill({ json: { success: true, message: "Email sent" } });
+  /** One field of a multipart body. */
+  const value = (body: string, name: string) => body.match(new RegExp(`name="${name}"\\r\\n\\r\\n([^\\r]*)`))?.[1];
+  const fillIn = async (page: Page) => {
+    await field(page, "name").fill("Test Rider");
+    await field(page, "phone").fill("+961 70 000 000");
+    await field(page, "date").fill(later);
+    await field(page, "riders").fill("3");
+    await field(page, "consent").check();
+  };
+
+  test("asks for six things; the rest waits under Add details", async ({ page }) => {
+    await page.goto("/contact/");
+    for (const name of ["name", "phone", "trail", "date", "riders", "consent"]) await expect(field(page, name), name).toBeVisible();
+    const more = ["email", "experience", "language_preference", "message"];
+    for (const name of more) await expect(field(page, name), name).toBeHidden();
+    await page.getByText("Add details (optional)").click();
+    for (const name of more) await expect(field(page, name), name).toBeVisible();
+  });
+
+  for (const prefix of ["", "/ar", "/fr"]) {
+    test(`the ride in the address is already chosen (${prefix || "/en"})`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      for (const ride of RIDES) {
+        await page.goto(`${prefix}/contact/?ride=${ride}#booking-form`);
+        await expect(field(page, "trail").locator("option:checked")).toHaveAttribute("data-ride", ride);
+      }
+      await page.goto(`${prefix}/contact/?ride=group`);
+      await expect(field(page, "trail").locator("option:checked")).toHaveAttribute("data-interest", "group");
+      for (const odd of ["nope", "%22%5D", ""]) {
+        await page.goto(`${prefix}/contact/?ride=${odd}`);
+        await expect(field(page, "trail")).toHaveValue("");
+      }
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test("sends every field the owner is used to, with the kind of ride filled in", async ({ page }) => {
+    const sent = await answer(page, ok);
+    for (const [ride, trail, interest] of [
+      ["marj-bisri-trail", "Marj Bisri Trail", "trek"],
+      ["private-tours", "Private Tours", "custom"],
+      ["wild-pines", "Wild Pines", "trail"],
+      ["group", "Group ride or event", "group"],
+      ["", "", "unsure"],
+    ]) {
+      await page.goto(`/fr/contact/?ride=${ride}`);
+      await fillIn(page);
+      await send(page).click();
+      await expect(page.locator("#booking-form [data-sent]")).toBeVisible();
+      const body = sent.at(-1)!;
+      expect(value(body, "trail")).toBe(trail);
+      expect(value(body, "interest")).toBe(interest);
+      expect(value(body, "language_preference")).toBe("fr");
+      expect(value(body, "riders")).toBe("3");
+      expect(value(body, "date")).toBe(later);
+      // Not asked, so not answered for them: this used to say "none" (no experience).
+      expect(value(body, "experience")).toBe("");
+      for (const name of ["access_key", "subject", "from_name", "name", "phone", "email", "message", "consent"]) expect(body, name).toContain(`name="${name}"`);
+    }
+  });
+
+  test("success: the thank-you replaces the form and takes focus", async ({ page }) => {
+    await answer(page, ok);
+    await page.goto("/contact/");
+    await fillIn(page);
+    await send(page).click();
+    const thanks = page.locator("#booking-form [data-sent]");
+    await expect(thanks).toHaveText("Thanks! We'll be in touch soon to confirm your ride.");
+    await expect(thanks).toBeFocused();
+    await expect(thanks).toBeInViewport();
+    await expect(send(page)).toBeHidden();
+    await expect(field(page, "name")).toBeHidden();
+  });
+
+  for (const [what, reply] of [
+    ["a server error", (r: Route) => r.fulfill({ status: 500, body: "oops" })],
+    ["a refusal", (r: Route) => r.fulfill({ json: { success: false, message: "Invalid access key" } })],
+    ["no connection", (r: Route) => r.abort("internetdisconnected")],
+    ["no answer in 20 seconds", () => undefined],
+  ] as const) {
+    test(`when sending fails (${what}), it says so, keeps everything and offers WhatsApp`, async ({ page }) => {
+      if (what.startsWith("no answer")) await page.clock.install();
+      const sent = await answer(page, reply);
+      await page.goto("/contact/?ride=wild-pines");
+      await fillIn(page);
+      // From here only this test moves the clock, however slow the machine is.
+      if (what.startsWith("no answer")) await page.clock.pauseAt(Date.now() + 60_000);
+      await send(page).click();
+      const failed = page.locator("#booking-form [data-failed]");
+      if (what.startsWith("no answer")) {
+        await expect(send(page)).toHaveText("Sending…");
+        await expect.poll(() => sent.length).toBe(1);
+        await page.clock.runFor(19_000);
+        await expect(failed).toBeHidden();
+        await page.clock.runFor(1_500);
+      }
+      await expect(failed).toContainText("Your request didn't go through. Everything you typed is still here.");
+      await expect(failed).toBeFocused();
+      await expect(send(page)).toHaveText("Send request");
+      await expect(field(page, "name")).toHaveValue("Test Rider");
+      await expect(field(page, "phone")).toHaveValue("+961 70 000 000");
+      await expect(field(page, "date")).toHaveValue(later);
+      await expect(field(page, "consent")).toBeChecked();
+      await field(page, "riders").fill("4"); // changed after the failure: the message follows
+      const url = new URL((await failed.getByRole("link", { name: "Send it on WhatsApp" }).getAttribute("href"))!);
+      expect(url.origin + url.pathname).toBe("https://wa.me/96170211041");
+      const text = url.searchParams.get("text")!;
+      expect(text).toBe(`Hello Cedars Trail Riding! I'd like to book a ride.\nWhich ride? Wild Pines\nDesired date: ${later}\nNumber of riders: 4\nName: Test Rider`);
+      await page.getByText("Add details (optional)").click();
+      await field(page, "experience").selectOption("beginner");
+      await field(page, "message").fill("Two children, first time");
+      const more = new URL((await failed.getByRole("link").getAttribute("href"))!).searchParams.get("text")!;
+      expect(more.replace(text, "")).toBe("\nExperience level: Beginner\nMessage: Two children, first time");
+      // Trying again works.
+      await page.unroute("https://api.web3forms.com/**");
+      await answer(page, ok);
+      await send(page).click();
+      await expect(page.locator("#booking-form [data-sent]")).toBeVisible();
+      await expect(failed).toBeHidden();
+    });
+  }
+
+  test("a wrong email in the closed block opens it and is pointed at", async ({ page }) => {
+    const sent = await answer(page, ok);
+    await page.goto("/contact/");
+    await fillIn(page);
+    await page.getByText("Add details (optional)").click();
+    await field(page, "email").fill("not-an-email");
+    await page.getByText("Add details (optional)").click();
+    await expect(field(page, "email")).toBeHidden();
+    await send(page).click();
+    await expect(field(page, "email")).toBeVisible();
+    await expect(field(page, "email")).toBeFocused();
+    expect(sent).toHaveLength(0);
+  });
+
+  test("sent is sent, also in browsers without the newest abort signals", async ({ page }) => {
+    await answer(page, ok);
+    await page.addInitScript(() => {
+      delete (AbortSignal.prototype as { throwIfAborted?: unknown }).throwIfAborted;
+    });
+    await page.goto("/contact/");
+    await fillIn(page);
+    await send(page).click();
+    await expect(page.locator("#booking-form [data-sent]")).toBeVisible();
+  });
+
+  test.describe("without JavaScript", () => {
+    test.use({ javaScriptEnabled: false });
+    test("the kind of ride is left open, not sent as \"unsure\"", async ({ page }) => {
+      await page.goto("/contact/");
+      await expect(field(page, "interest")).toHaveValue("");
+      await expect(page.locator("#booking-form")).toHaveAttribute("action", "https://api.web3forms.com/submit");
+    });
+  });
+
+  test("a double click sends once", async ({ page }) => {
+    const sent = await answer(page, async (route) => {
+      await new Promise((r) => setTimeout(r, 400));
+      await ok(route);
+    });
+    await page.goto("/contact/");
+    await fillIn(page);
+    await send(page).dblclick();
+    await expect(page.locator("#booking-form [data-sent]")).toBeVisible();
+    expect(sent).toHaveLength(1);
+  });
+
+  test("the date cannot be in the past", async ({ page }) => {
+    await page.goto("/contact/");
+    await field(page, "date").fill("2020-01-01");
+    expect(await field(page, "date").evaluate((el: HTMLInputElement) => el.validity.rangeUnderflow)).toBe(true);
+  });
+
+  test("changing language keeps the chosen ride, and the list its filters", async ({ page }) => {
+    const change = (lang: string) => page.locator(`header a[hreflang="${lang}"]:visible`).click();
+    await page.goto("/contact/?ride=wild-pines#booking-form");
+    await change("ar");
+    await expect(page).toHaveURL(/\/ar\/contact\/\?ride=wild-pines#booking-form$/);
+    await expect(field(page, "trail")).toHaveValue("Wild Pines");
+    // A ride picked on the form counts as much as one from the address.
+    await field(page, "trail").selectOption("Rocky Trail");
+    await change("fr");
+    await expect(page).toHaveURL(/\/fr\/contact\/\?ride=rocky-trail#booking-form$/);
+    await expect(field(page, "trail")).toHaveValue("Rocky Trail");
+    await field(page, "trail").selectOption("Lebanon By Saddle");
+    await change("en");
+    await expect(field(page, "trail")).toHaveValue("Lebanon By Saddle");
+    await field(page, "trail").selectOption("");
+    await change("ar");
+    await expect(page).toHaveURL(/\/ar\/contact\/#booking-form$/);
+    await expect(field(page, "trail")).toHaveValue("");
+    await page.goto("/trails/");
+    await page.getByRole("radio", { name: "Several days" }).check();
+    await change("fr");
+    await expect(page).toHaveURL(/\/fr\/trails\/\?time=days$/);
+    await expect(page.locator('input[value="days"]')).toBeChecked();
   });
 });
 
 test.describe("Prices (owner's list, USD per person)", () => {
-  test("trail cards show the owner's prices and durations", async ({ page }) => {
+  test("the ride list shows the owner's prices and durations", async ({ page }) => {
     await page.goto("/trails/");
-    const card = (name: string) => page.locator("[data-trail-card]").filter({ has: page.getByRole("heading", { name, exact: true }) });
+    const card = (name: string) => page.locator("[data-ride]").filter({ has: page.getByRole("heading", { name, exact: true }) });
     await expect(card("Mini Trail")).toContainText("$30");
     await expect(card("Mini Trail")).toContainText("40 min");
     await expect(card("Wild Pines")).toContainText("$40");
@@ -240,7 +456,7 @@ test.describe("Prices (owner's list, USD per person)", () => {
     await expect(card("Barouk Cedars Trail")).toContainText("Price on request");
     await expect(card("Mini Trail")).toContainText("per person");
     await expect(page.locator("[data-price-rule]").first()).toContainText("First hour $40 · $15 per extra 30 minutes");
-    await expect(page.locator('[data-trail-group="national"]')).toContainText("First hour $50 · $35 per extra hour");
+    await expect(page.locator('[data-saddle]')).toContainText("First hour $50 · $35 per extra hour");
   });
 
   test("the treks page shows only multi-day offerings, not short rides", async ({ page }) => {
@@ -263,11 +479,11 @@ test.describe("Prices (owner's list, USD per person)", () => {
 
   test("Arabic prices keep Latin digits and read LTR", async ({ page }) => {
     await page.goto("/ar/trails/");
-    const price = page.locator("[data-trail-card]").first().locator("[data-trail-price] bdi");
+    const price = page.locator("[data-ride]").first().locator(".price bdi");
     await expect(price).toHaveText("$30");
     await expect(price).toHaveAttribute("dir", "ltr");
-    await expect(page.locator("[data-trail-card]").first()).toContainText("للشخص");
-    await expect(page.locator("[data-trail-card]").first()).toContainText("40 دقيقة");
+    await expect(page.locator("[data-ride]").first()).toContainText("للشخص");
+    await expect(page.locator("[data-ride]").first()).toContainText("40 دقيقة");
   });
 
   test("Arabic sentences render the $ on the left of the digits", async ({ page }) => {
@@ -375,7 +591,7 @@ test.describe("Mobile layout", () => {
   test("sticky Book/WhatsApp bar shows on content pages and yields to the booking form", async ({
     page,
   }) => {
-    await page.goto("/trails/");
+    await page.goto("/groups/");
     const bar = page.locator("#sticky-cta");
     await expect(bar).toBeVisible();
     await expect(bar).not.toHaveAttribute("data-hidden", "true");
@@ -472,7 +688,7 @@ test.describe("Design foundation", () => {
   });
 
   test("brand fonts are self-hosted and load (Latin)", async ({ page }) => {
-    await page.goto("/trails/");
+    await page.goto("/groups/");
     await page.evaluate(() => document.fonts.ready);
     const loaded = await page.evaluate(() =>
       [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family),
@@ -486,7 +702,7 @@ test.describe("Design foundation", () => {
   });
 
   test("Arabic pages use El Messiri headings and IBM Plex Sans Arabic body", async ({ page }) => {
-    await page.goto("/ar/trails/");
+    await page.goto("/ar/groups/");
     await page.evaluate(() => document.fonts.ready);
     const h1Font = await page
       .getByRole("heading", { level: 1 })
@@ -598,7 +814,7 @@ test.describe("Site credit", () => {
 });
 
 test.describe("Page bands and cards", () => {
-  const innerPages = ["/trails/", "/treks/", "/groups/", "/horses/", "/about/", "/gallery/", "/faq/", "/contact/", "/privacy/"];
+  const innerPages = ["/treks/", "/groups/", "/horses/", "/about/", "/gallery/", "/faq/", "/contact/", "/privacy/"];
 
   for (const route of innerPages) {
     test(`${route} opens with a page band: breadcrumb + h1`, async ({ page }) => {
@@ -620,13 +836,13 @@ test.describe("Page bands and cards", () => {
     expect(videos).toEqual([]);
   });
 
-  test("trail cards: one per trail, each with a prefilled WhatsApp ask link", async ({ page }) => {
-    await page.goto("/trails/");
+  test("trail cards: one per multi-day or private ride, each with a prefilled WhatsApp ask link", async ({ page }) => {
+    await page.goto("/treks/");
     const cards = page.locator("[data-trail-card]");
-    await expect(cards).toHaveCount(12);
-    const href = await cards.filter({ hasText: "Wild Pines" }).first().getByRole("link", { name: "Ask about this trail" }).getAttribute("href");
+    await expect(cards).toHaveCount(3);
+    const href = await cards.filter({ hasText: "Marj Bisri Trail" }).first().getByRole("link", { name: "Ask about this trail" }).getAttribute("href");
     expect(href).toMatch(/^https:\/\/wa\.me\/96170211041\?text=/);
-    expect(decodeURIComponent(href!.split("text=")[1])).toContain("Wild Pines");
+    expect(decodeURIComponent(href!.split("text=")[1])).toContain("Marj Bisri Trail");
   });
 
   test("no client- or developer-facing copy leaks onto pages", async ({ page }) => {
@@ -1004,9 +1220,15 @@ test.describe("Phase 6 QA: metadata, 404, i18n chrome, a11y", () => {
     };
   };
 
+  const jpegSize = (jpg: Buffer): [number, number] => {
+    let i = 2;
+    while (i < jpg.length && !(jpg[i] === 0xff && jpg[i + 1]! >= 0xc0 && jpg[i + 1]! <= 0xc2)) i += 2 + jpg.readUInt16BE(i + 2);
+    return [jpg.readUInt16BE(i + 7), jpg.readUInt16BE(i + 5)];
+  };
+
   test("every page has its own title and description, translated, EN titles ≤ 60 chars", async ({ request }) => {
     const seenDesc = new Map<string, string>();
-    for (const route of ROUTES) {
+    for (const route of [...ROUTES, ...RIDES.map((id) => `/trails/${id}/`)]) {
       const en = await headOf(request, route);
       for (const { code, prefix } of LOCS) {
         const url = `${prefix}${route}`;
@@ -1045,10 +1267,25 @@ test.describe("Phase 6 QA: metadata, 404, i18n chrome, a11y", () => {
       expect((meta("property", "og:image:alt")[0] ?? "").length, url).toBeGreaterThan(20);
     }
     // The declared size is the real one.
-    const jpg = readFileSync(fileURLToPath(new URL("../public/og-image.jpg", import.meta.url)));
-    let i = 2;
-    while (i < jpg.length && !(jpg[i] === 0xff && jpg[i + 1]! >= 0xc0 && jpg[i + 1]! <= 0xc2)) i += 2 + jpg.readUInt16BE(i + 2);
-    expect([jpg.readUInt16BE(i + 7), jpg.readUInt16BE(i + 5)]).toEqual([1200, 630]);
+    expect(jpegSize(readFileSync(fileURLToPath(new URL("../public/og-image.jpg", import.meta.url))))).toEqual([1200, 630]);
+  });
+
+  test("every ride page has its own share image, 1200×630, described in the page's language", async ({ request }) => {
+    for (const id of RIDES) {
+      for (const { code, prefix } of LOCS) {
+        const url = `${prefix}/trails/${id}/`;
+        const { meta } = await headOf(request, url);
+        const image = meta("property", "og:image")[0]!;
+        expect(new URL(image).pathname, url).toBe(`/images/share/${id}.jpg`);
+        const alt = meta("property", "og:image:alt")[0]!;
+        expect(meta("name", "twitter:image:alt"), url).toEqual([alt]);
+        if (code === "ar") expect(alt, url).toMatch(/[؀-ۿ]/);
+        if (code !== "en") continue;
+        const res = await request.get(new URL(image).pathname);
+        expect(res.status(), image).toBe(200);
+        expect(jpegSize(await res.body()), image).toEqual([1200, 630]);
+      }
+    }
   });
 
   test("missing pages get a noindex 404 in the visitor's language", async ({ page, request }) => {
@@ -1129,17 +1366,17 @@ test.describe("Phase 6 QA: metadata, 404, i18n chrome, a11y", () => {
   });
 
   test("each 'Ask about this trail' link names its trail", async ({ page }) => {
-    await page.goto("/trails/");
+    await page.goto("/treks/");
     const asks = page.locator(".trail-card__ask");
     const names = await asks.evaluateAll((els) => els.map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim()));
-    expect(names.length).toBeGreaterThan(3);
+    expect(names.length).toBe(3);
     expect(new Set(names).size).toBe(names.length);
     await expect(asks.first()).toHaveAccessibleName(/^Ask about this trail \(.+\)$/);
   });
 
   test("top bar and phone action bar sit inside landmarks", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/trails/");
+    await page.goto("/groups/");
     await expect(page.getByRole("complementary", { name: "Quick facts and contact" })).toContainText("info@cedarstrailriding.com");
     await page.setViewportSize({ width: 375, height: 667 });
     await expect(page.getByRole("navigation", { name: "Quick contact" })).toHaveAttribute("id", "sticky-cta");
@@ -1163,7 +1400,7 @@ test.describe("Phase 8: performance and CSP", () => {
     expect(csp).toContain("frame-ancestors 'self'");
     expect(csp).toContain("object-src 'none'");
     await collectCsp(page);
-    for (const url of ["/", "/contact/", "/trails/", "/gallery/", "/about/", "/ar/", "/fr/faq/", "/privacy/", "/no-such-page/"]) {
+    for (const url of ["/", "/contact/", "/trails/", "/trails/panoramic-trail/", "/gallery/", "/about/", "/ar/", "/fr/faq/", "/privacy/", "/no-such-page/"]) {
       await page.goto(url);
       await page.evaluate(async () => {
         for (let y = 0; y < document.documentElement.scrollHeight; y += 700) {
@@ -1227,10 +1464,10 @@ test.describe("Phase 8: performance and CSP", () => {
   });
 
   test("trail and experience cards show footage stills; horses stay placeholders", async ({ page }) => {
-    await page.goto("/trails/");
+    await page.goto("/treks/");
     const cards = page.locator("[data-trail-card]");
     const n = await cards.count();
-    expect(n).toBeGreaterThan(10);
+    expect(n).toBe(3);
     // Every card carries a decorative still with a 640/960 srcset, and the files exist.
     const imgs = page.locator("[data-trail-card] .trail-card__media img");
     await expect(imgs).toHaveCount(n);
@@ -1321,7 +1558,7 @@ test.describe("Trail cards", () => {
   test.describe("trail card tilt on inner pages", () => {
     test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
 
-    for (const route of ["/trails/", "/ar/trails/", "/treks/"]) {
+    for (const route of ["/treks/", "/ar/treks/"]) {
       test(`trail cards tilt toward a fine pointer (${route})`, async ({ page }) => {
         await page.goto(route);
         const card = page.locator("[data-trail-card][data-tilt]").first();
@@ -1346,7 +1583,7 @@ test.describe("Tilt cards", () => {
     test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
 
     test("tilt cards keep their own transitions and add transform", async ({ page }) => {
-      await page.goto("/trails/");
+      await page.goto("/treks/");
       const card = page.locator("[data-trail-card][data-tilt]").first();
       expect(await card.count(), "a trail card is a tilt card").toBeGreaterThan(0);
       const props = await card.evaluate((el) => getComputedStyle(el).transitionProperty.split(",").map((p) => p.trim()));
@@ -1359,7 +1596,7 @@ test.describe("Tilt cards", () => {
     test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } });
 
     test("coarse pointers get no tilt", async ({ page }) => {
-      await page.goto("/trails/");
+      await page.goto("/treks/");
       const card = page.locator("[data-trail-card][data-tilt]").first();
       expect(await card.count(), "a trail card is a tilt card").toBeGreaterThan(0);
       await card.scrollIntoViewIfNeeded();

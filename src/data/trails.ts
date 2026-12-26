@@ -99,6 +99,43 @@ export function formatDuration(minutes: number, t: (key: string) => string): str
   return fill(t(key), { h: String(h), m: String(m), total: String(minutes) });
 }
 
+type T = (key: string) => string;
+
+/** A ride's length in words, or null when the owner has not given one. */
+export function lengthText(trail: Trail, t: T): string | null {
+  if (trail.durationMinutes !== null) return formatDuration(trail.durationMinutes, t);
+  if (!trail.duration) return null;
+  const key = `trail.${trail.id}.duration`;
+  return t(key) === key ? trail.duration : t(key);
+}
+
+const levelKey: Record<NonNullable<Difficulty>, string> = {
+  "Beginner-Friendly": "chip.beginner",
+  "Scenic Ride": "chip.scenic",
+  "Adventure/Challenging": "chip.adventure",
+};
+
+/** A ride's level in words, or null when the owner has not given one. */
+export function levelText(trail: Trail, t: T): string | null {
+  return trail.difficulty && t(levelKey[trail.difficulty]);
+}
+
+/** One or two sentences about the ride. */
+export function describe(trail: Trail, t: T): string {
+  const key = `trail.${trail.id}.descriptor`;
+  return t(key) === key ? trail.summary : t(key);
+}
+
+/** The ride's own page, without the locale prefix. */
+export function rideHref(trail: Trail): string {
+  return `/trails/${trail.id}/`;
+}
+
+/** The booking form, with this ride (or "group") already chosen when given. */
+export function bookHref(choice?: string): string {
+  return choice ? `/contact/?ride=${choice}#booking-form` : "/contact/";
+}
+
 const knownPrices = trails.flatMap((trail) => (trail.priceUsd === null ? [] : [trail.priceUsd]));
 
 /** Values any price/policy string may reference: `{dailyFirstHour}`, `{maxWeight}`, … */
@@ -119,6 +156,11 @@ const PDI = "\u2069";
 const rtlPriceTokens: Record<string, string> = Object.fromEntries(
   Object.entries(priceTokens).map(([name, value]) => [name, `${LRI}${value}${PDI}`]),
 );
+
+/** A Latin run (a ride's name, an address) for a plain-text sentence in this language. */
+export function latinRun(text: string, locale: Locale): string {
+  return DIR[locale] === "rtl" ? `${LRI}${text}${PDI}` : text;
+}
 
 /** Translate `key` and fill any price/policy tokens in it (isolated as LTR runs on RTL locales). */
 export function withPrices(t: (key: string) => string, locale: Locale = "en"): (key: string) => string {

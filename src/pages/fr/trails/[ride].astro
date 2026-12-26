@@ -1,0 +1,11 @@
+---
+import RideLayout from "../../../layouts/RideLayout.astro";
+import { ridePaths } from "../../../data/ridePage";
+import type { Trail } from "../../../data/trails";
+
+export const getStaticPaths = ridePaths;
+
+const { trail } = Astro.props as { trail: Trail };
+---
+
+<RideLayout trail={trail} locale="fr" />

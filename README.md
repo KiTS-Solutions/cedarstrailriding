@@ -48,8 +48,8 @@ integration below is optional at build time — the site works correctly with no
 | `PUBLIC_META_PIXEL_ID` | Meta Pixel | Meta Events Manager |
 | `PUBLIC_TURNSTILE_SITE_KEY` | Cloudflare Turnstile bot protection on the booking form | Cloudflare dashboard |
 
-Without `PUBLIC_WEB3FORMS_ACCESS_KEY`, the booking form renders a visible dev-mode notice
-instead of silently failing to deliver submissions.
+Without `PUBLIC_WEB3FORMS_ACCESS_KEY`, the booking form shows a notice in dev mode; in a build, sending
+fails with the normal message and the visitor is offered WhatsApp.
 
 ## Project structure
 
@@ -64,7 +64,8 @@ src/
                  files so content logic lives in one place per page.
   pages/         Thin per-locale route files: src/pages/trails/index.astro (en),
                  src/pages/ar/trails/index.astro, src/pages/fr/trails/index.astro, etc.
-  scripts/       Client scripts. ride/ drives the homepage (see below).
+  scripts/       Client scripts. ride/ drives the homepage, ride pages and ride list (see below);
+                 booking.ts drives the form.
 ```
 
 ## Homepage
@@ -93,6 +94,16 @@ src/
   Playwright reuses whatever already answers on its port.
 - **Measured 2026-12-26** (Lighthouse, mobile profile, local build, median of 3): performance 100,
   LCP 1.05 s, CLS 0.000. Not yet measured on a real phone.
+
+## Ride pages and booking
+
+- `/trails/` lists every ride, with filters for time and level. A ride whose length or level the owner has
+  not given moves to an "ask us" list when a filter needs it.
+- `/trails/<ride-id>/` is one ride: picture, facts, price, what is included, rules, other rides, and buttons
+  to book, ask on WhatsApp or send to a friend. Facts come from `brief/05_site_facts.json`.
+- Pictures: `scripts/encode-ride-pages.sh <folder with the masters> [name…]` writes `public/images/rides/`.
+  Share images (what WhatsApp shows): `npm run build && npm run share-images`.
+- `/contact/?ride=<ride-id>` (or `?ride=group`) opens the booking form with the ride chosen.
 
 ## Deployment (HostGator)
 
