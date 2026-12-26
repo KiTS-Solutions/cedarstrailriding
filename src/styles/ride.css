@@ -1,0 +1,239 @@
+/* ===================================================================================== */
+/* "Ride with us" look: huge condensed lettering over sharp footage, dark olive and snow. */
+/* Scoped to html[data-look="ride"] (BaseLayout `look` prop): the homepage for now.       */
+/* Spec: docs/superpowers/specs/2026-12-26-ride-with-us-design.md § 8                     */
+/* ===================================================================================== */
+
+html[data-look="ride"] {
+  --night: #232b0c;
+  --olive: #59652f;
+  --snow: #f6f8f4;
+  --route: #e0662f; /* the route line and small accents only */
+  --ride-ink: #1b2109;
+
+  --font-display: var(--font-sofia-cond);
+  --font-body: var(--font-sofia);
+  /* svh caps keep the lettering clear of the riders on short, wide screens. */
+  --type-xl: clamp(6.6rem, min(22.5vw, 44svh), 27rem);
+  --type-lg: clamp(4.2rem, min(11.5vw, 24svh), 13rem);
+  --type-md: clamp(3.2rem, min(7.4vw, 16svh), 8.4rem);
+  --type-leading: 0.82;
+  --type-tracking: -0.012em;
+  --type-weight: 900;
+  --gutter: clamp(1.25rem, 4vw, 4.5rem);
+  --phone-bar: 0rem; /* height of the Book / WhatsApp / Call bar where it shows (StickyCta.astro) */
+
+  background-color: var(--night);
+  font-synthesis: none;
+  scroll-behavior: auto; /* links jump: gliding past a dozen screens is a blur, and loads their films */
+  scroll-padding-top: 0; /* chapters fill the screen, and the header is away while scrolling down */
+}
+/* Lalezar comes in one weight that is already heavy, and runs wider than the condensed Latin. */
+html[data-look="ride"][dir="rtl"] {
+  --font-display: var(--font-lalezar);
+  --font-body: var(--font-plex-arabic);
+  --type-xl: clamp(4.75rem, min(16.2vw, 32svh), 19.4rem);
+  --type-lg: clamp(3rem, min(8.3vw, 17svh), 9.4rem);
+  --type-md: clamp(2.3rem, min(5.3vw, 11.5svh), 6rem);
+  --type-leading: 1.15;
+  --type-tracking: 0;
+  --type-weight: 400;
+}
+
+/* "Montez avec nous." is a third longer than "Ride with us." */
+html[data-look="ride"][lang="fr"] {
+  --type-xl: clamp(5rem, min(14.8vw, 40svh), 19rem);
+}
+/* Phones upright: the opening line breaks in two and fills the width. */
+@media (max-width: 767px) and (orientation: portrait) {
+  html[data-look="ride"] {
+    --type-xl: min(34vw, 13rem);
+    --type-lg: min(17.2vw, 8rem);
+    --type-md: min(13.1vw, 6rem);
+  }
+  html[data-look="ride"][lang="fr"] {
+    --type-xl: min(26vw, 10rem);
+  }
+  html[data-look="ride"][dir="rtl"] {
+    --type-xl: min(29vw, 11rem);
+    --type-lg: min(12.3vw, 6rem);
+    --type-md: min(9.6vw, 4.5rem);
+  }
+}
+@media (max-width: 639px) {
+  html[data-look="ride"] {
+    --phone-bar: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+}
+/* Phones on their side. */
+@media (max-height: 480px) {
+  html[data-look="ride"] {
+    --type-xl: 40svh;
+    --type-lg: 26svh;
+    --type-md: 18svh;
+  }
+  html[data-look="ride"][dir="rtl"] {
+    --type-xl: 27svh;
+    --type-lg: 18svh;
+    --type-md: 13svh;
+  }
+}
+
+html[data-look="ride"] body {
+  background-color: var(--night);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Lettering. html-prefixed so the RTL heading rules in global.css can't outrank it. */
+html[data-look="ride"] :is(.ride-xl, .ride-lg, .ride-md) {
+  font-family: var(--font-display);
+  font-weight: var(--type-weight);
+  letter-spacing: var(--type-tracking);
+  line-height: var(--type-leading);
+  text-wrap-style: balance; /* the shorthand would undo a nowrap */
+}
+html[data-look="ride"] .ride-xl {
+  font-size: var(--type-xl);
+}
+html[data-look="ride"] .ride-lg {
+  font-size: var(--type-lg);
+}
+html[data-look="ride"] .ride-md {
+  font-size: var(--type-md);
+}
+/* A line left in English on an Arabic page. */
+html[data-look="ride"][dir="rtl"] .ride-latin {
+  font-family: var(--font-sofia-cond);
+  font-size: calc(var(--type-md) * 1.35);
+  font-weight: 900;
+  letter-spacing: -0.012em;
+  line-height: 0.82;
+}
+html[data-look="ride"] .ride-body {
+  font-size: clamp(1.1rem, 1.4vw, 1.5rem);
+  line-height: 1.45;
+}
+html[data-look="ride"][dir="rtl"] .ride-body {
+  line-height: 1.7;
+}
+
+/* One screen (or more) of the story. overflow-clip, never hidden: hidden would make a scroll
+   container and break the sticky children. */
+.ride-chapter {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow: clip;
+  color: var(--snow);
+  background-color: var(--night);
+}
+/* A screen that stays put while the next chapter slides over it. The track is one screen longer than
+   its chapter, and the next sibling starts on that extra screen (later positioned siblings paint on
+   top). Only the covered screen and the covering one are ever on screen together. */
+.ride-cover {
+  position: relative;
+  height: 200vh;
+  height: 200svh;
+  margin-bottom: -100vh;
+  margin-bottom: -100svh;
+}
+.ride-cover > .ride-chapter {
+  position: sticky;
+  top: 0;
+}
+
+.ride-pad {
+  padding-inline: var(--gutter);
+}
+
+.ride-btn {
+  display: inline-flex;
+  min-height: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.8em 1.5em;
+  border-radius: 0.35rem;
+  background-color: var(--snow);
+  color: var(--ride-ink);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  transition: background-color var(--dur-1) ease;
+}
+.ride-btn:hover {
+  background-color: #fff;
+}
+html[data-look="ride"] :is(a, button, summary):focus-visible {
+  outline: 3px solid var(--route);
+  outline-offset: 3px;
+}
+
+/* Shared chrome in this look: the gold pills become plain olive and snow buttons. */
+html[data-look="ride"] :is(.btn-primary, .btn-secondary) {
+  border-radius: 0.35rem;
+}
+html[data-look="ride"] .btn-primary {
+  background-color: var(--olive);
+  color: var(--snow);
+}
+html[data-look="ride"] .btn-primary:hover {
+  background-color: var(--night);
+}
+
+html[data-look="ride"] .site-header__bar {
+  background-color: var(--night);
+  border-color: transparent;
+  color: var(--snow);
+}
+html[data-look="ride"] .site-header .site-header__bar :is(.site-logo, .nav-link, .icon-btn) {
+  color: inherit;
+}
+html[data-look="ride"] .site-header .nav-link::after {
+  background: var(--snow);
+}
+/* The bar runs to the same edges as the lettering, except where seven links need the room. */
+html[data-look="ride"] .site-header__bar > div {
+  max-width: none;
+  padding-inline: var(--gutter);
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  html[data-look="ride"] .site-header__bar > div {
+    padding-inline: 1.5rem;
+  }
+}
+html[data-look="ride"] .site-header__bar::before {
+  background: linear-gradient(to bottom, rgb(20 26 6 / 0.55), rgb(20 26 6 / 0));
+}
+html[data-look="ride"] .site-header[data-state="top"][data-scrolled] .site-header__bar {
+  background-color: transparent;
+}
+html[data-look="ride"] .site-header[data-state="top"][data-scrolled] .site-header__bar::before {
+  opacity: 1;
+}
+html[data-look="ride"] .site-header[data-hidden][data-scrolled] .site-header__bar {
+  box-shadow: none; /* or its shadow falls on the top of the chapter */
+}
+html[data-look="ride"] .site-header .book-cta {
+  background-color: var(--snow);
+  color: var(--ride-ink);
+}
+html[data-look="ride"] .site-header .book-cta:hover {
+  background-color: #fff;
+}
+
+/* The phone action bar, in the look's colours. No blur: it sits over moving footage. */
+html[data-look="ride"] .sticky-cta {
+  border-color: rgb(246 248 244 / 0.15);
+  background-color: var(--night);
+  backdrop-filter: none;
+}
+html[data-look="ride"] .sticky-cta a {
+  border: 1px solid rgb(246 248 244 / 0.4);
+  background-color: transparent !important;
+  color: var(--snow) !important;
+}
+html[data-look="ride"] .sticky-cta a:first-child {
+  border-color: var(--snow);
+  background-color: var(--snow) !important;
+  color: var(--ride-ink) !important;
+}

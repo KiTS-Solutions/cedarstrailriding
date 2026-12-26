@@ -1,0 +1,92 @@
+---
+// Chapter 3: the ride itself. Full-screen shots, each sliding over the last (.ride-cover), one line
+// each. `place` is where that shot has empty space, on wide screens and on upright phones. The shots
+// say what was filmed, never where.
+import { useTranslations, type Locale } from "../../i18n";
+import { rideClips } from "../../data/rideMedia";
+import Film from "./Film.astro";
+import FilmToggle from "./FilmToggle.astro";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = useTranslations(locale);
+
+const shots = [
+  { name: "pines", place: "bottom", phone: "top" },
+  { name: "river", place: "top", phone: "top" },
+  { name: "ridge", place: "bottom", phone: "bottom" },
+  { name: "snow", place: "top", phone: "top" },
+] as const;
+---
+
+<section class="ride" data-chapter="ride">
+  {
+    shots.map(({ name, place, phone }) => (
+      <div class="ride-cover">
+        <div class="ride-chapter shot" data-shot={name} data-place={place} data-phone-place={phone}>
+          <Film clip={rideClips[name]} />
+          <h2 class="ride-lg ride-pad">{t(`ride.shot.${name}`)}</h2>
+          <FilmToggle locale={locale} />
+        </div>
+      </div>
+    ))
+  }
+</section>
+
+<style>
+  .ride {
+    position: relative;
+  }
+  .shot {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100svh;
+    padding-block: clamp(3rem, 9svh, 6rem);
+  }
+  .shot h2 {
+    position: relative;
+    z-index: 2;
+  }
+  /* Shade only behind the words. */
+  .shot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--shade);
+  }
+  .shot {
+    --shade: linear-gradient(rgb(20 26 6 / 0.68), transparent 45%);
+  }
+  .shot[data-place="bottom"] {
+    --shade: linear-gradient(transparent 50%, rgb(20 26 6 / 0.78));
+    justify-content: flex-end;
+  }
+  /* The riders come up from the left, so on wide screens this line sits at the right in every language. */
+  .shot[data-shot="ridge"] h2 {
+    text-align: right;
+  }
+  @media (max-height: 480px) {
+    .shot {
+      padding-block: 1.25rem;
+    }
+    :global(html[data-look="ride"]) .shot[data-shot="ridge"] h2 {
+      font-size: 17svh;
+    }
+  }
+  @media (max-width: 767px) and (orientation: portrait) {
+    .shot[data-phone-place="top"] {
+      --shade: linear-gradient(rgb(20 26 6 / 0.68), transparent 45%);
+      justify-content: flex-start;
+    }
+    .shot[data-phone-place="bottom"] {
+      padding-bottom: calc(4.5rem + var(--phone-bar));
+    }
+    .shot[data-shot="ridge"] h2 {
+      text-align: start;
+    }
+  }
+</style>

@@ -1,29 +1,19 @@
 ---
-// Softened full-bleed copy of a v2 clip, the section-level twin of the hero's panel backdrop
-// (ScrollHero.astro .ctr-hero__backdrop): same filter, same 1/3-resolution canvas.
-//
-// Two modes:
-// - mirror (no `video`): mirrors frames from the AmbientVideo inside the nearest
-//   [data-ambient-scope] ancestor, so the sharp panel and its backdrop stay in sync and the
-//   clip is fetched and decoded once.
-// - standalone (`video` set): for sections with no sharp panel, plays a pre-softened 180x320
-//   copy of the clip ("<name>-soft.mp4", scripts/encode-soft-loops.sh: blur and grade baked in,
-//   so no CSS filter runs per frame) through the same lazy, visibility-gated playback.
-// Until a frame shows (or ever, under reduced motion / Save-Data) the blurred poster stands
-// in (src/scripts/ambient-video.ts).
+// Softened full-bleed copy of a clip for the inner page bands. Mirrors frames from the AmbientVideo
+// inside the nearest [data-ambient-scope] ancestor, so the sharp panel and its backdrop stay in sync
+// and the clip is fetched and decoded once. Until a frame shows (or ever, under reduced motion /
+// Save-Data) the blurred poster stands in (src/scripts/ambient-video.ts).
 import { withBase } from "../i18n";
 
 interface Props {
   poster: string;
-  /** Standalone mode: the clip to play. Omit to mirror the section's AmbientVideo. */
-  video?: string;
   /** "side" darkens the inline-start text column most; "even" suits centered copy. */
   scrim?: "side" | "even";
   /** Above the fold (page bands): the blurred poster is a large image, so it's an LCP candidate. */
   eager?: boolean;
 }
 
-const { poster, video, scrim = "side", eager = false } = Astro.props;
+const { poster, scrim = "side", eager = false } = Astro.props;
 ---
 
 <div class="ambient-backdrop" aria-hidden="true">
@@ -36,24 +26,7 @@ const { poster, video, scrim = "side", eager = false } = Astro.props;
     fetchpriority={eager ? "high" : undefined}
     decoding="async"
   />
-  {
-    video ? (
-      <video
-        class="ambient-backdrop__media"
-        muted
-        loop
-        playsinline
-        preload="none"
-        width="180"
-        height="320"
-        data-src={withBase(video.replace(/\.mp4$/, "-soft.mp4"))}
-        data-ambient-video
-        tabindex="-1"
-      />
-    ) : (
-      <canvas class="ambient-backdrop__media" width="1" height="1" data-ambient-backdrop />
-    )
-  }
+  <canvas class="ambient-backdrop__media" width="1" height="1" data-ambient-backdrop></canvas>
   <div class:list={["ambient-backdrop__scrim", `ambient-backdrop__scrim--${scrim}`]}></div>
 </div>
 
@@ -80,14 +53,12 @@ const { poster, video, scrim = "side", eager = false } = Astro.props;
     opacity: 0;
     transition: opacity 0.4s ease;
   }
-  /* Filter already applied while drawing (src/scripts/ambient-video.ts), or baked into the
-     "-soft" clip (scripts/encode-soft-loops.sh): nothing left for the compositor to redo. */
-  canvas.ambient-backdrop__media[data-soft],
-  video.ambient-backdrop__media {
+  /* Filter already applied while drawing (src/scripts/ambient-video.ts): nothing left for the
+     compositor to redo. */
+  .ambient-backdrop__media[data-soft] {
     filter: none;
   }
-  canvas.ambient-backdrop__media[data-drawn],
-  video.ambient-backdrop__media[data-playing] {
+  .ambient-backdrop__media[data-drawn] {
     opacity: 1;
   }
   .ambient-backdrop__scrim {

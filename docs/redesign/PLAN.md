@@ -181,6 +181,24 @@ frame fell from 83-117 ms to 50-67 ms.
 (4.22); the sign-off pack PDF must be re-sent (the old one, 2026-12-09, no longer matches the home page or
 the Arabic spacing); KiTS' real-phone smoothness check.
 
+## Ride with us (2026-12-26, branch `feat/ride-with-us`)
+
+The visual overhaul after launch, in three stages: homepage, then ride pages and booking, then the other
+pages and the live upload. Design: `docs/superpowers/specs/2026-12-26-ride-with-us-design.md`; stage 1 plan:
+`docs/superpowers/plans/2026-12-26-ride-with-us-stage-1-homepage.md`.
+
+**Stage 1 (homepage) is built.** It replaces the Phase 3 and Phase 10 homepage: the hero, stats, ride steps,
+3D scenes and OGL are gone (tag `v2-launch` keeps the launched version). The live site is unchanged until
+a new build is uploaded after stage 3.
+
+- **Lighthouse (mobile profile, local server, 3 runs of `/`):** performance 100 / 100 / 100, LCP 1.05 s each,
+  CLS 0.000, blocking time 0 ms. `/ar/` and `/fr/`, one run each: the same. Accessibility, best practices
+  and SEO 100 in all three languages.
+- **Film downloaded on a full scroll:** 8.2 MB at 1440 px (limit 12), 4.5 MB at 390 px (limit 5).
+- **Not checked yet:** a real iPhone and a real mid-range Android.
+- **Before it goes live:** the owner's approval of the recognisable people (the waving rider, the riders
+  and guides in the pine clip), and a native read of the new Arabic and French.
+
 ## Where we stopped (2026-12-10)
 
 Redesign preview is complete: Phase 10 merged into `redesign/v2` (PR #39) and `/v2/` is redeployed with it.

@@ -1,0 +1,312 @@
+---
+// Chapter 4: the north-to-south crossing. The server draws the finished map; crossing.ts then rides the
+// route as the pinned screen is scrolled. The dashed part of the line is the plan, not a report (facts
+// and source: src/data/crossing.ts). A real map, so it is never mirrored for Arabic.
+import { path, useTranslations, type Locale } from "../../i18n";
+import { crossing } from "../../data/crossing";
+import { fill } from "../../data/trails";
+import { pointAt, routePath, splitRoute, stopShare } from "../../scripts/ride/route-math";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = useTranslations(locale);
+
+const line = splitRoute(1);
+// Without the script the five riders wait at the last stop that was reported.
+const lastReported = stopShare(crossing.stops.filter((s) => s.confirmed).length - 1);
+const riders = Array.from({ length: crossing.riders }, (_, i) => pointAt(lastReported - i * 0.02));
+/** Which side of its dot a name sits on, and a nudge in pixels where names crowd. */
+const label: Record<string, { left?: boolean; dy?: number; major?: boolean }> = {
+  "wadi-khaled": { major: true },
+  shadra: { left: true, dy: -9 },
+  andaket: { left: true, dy: 1 },
+  akroum: { dy: 3 },
+  qammouaa: { left: true, dy: 5 },
+  cedars: { major: true },
+  tyre: { left: true, major: true },
+};
+const stops = crossing.stops.flatMap((stop, index) =>
+  stop.key ? [{ ...stop, index, name: t(`ride.town.${stop.key}`), ...label[stop.key] }] : [],
+);
+const plan = fill(t("ride.cross.plan"), { km: String(crossing.plannedKm), days: String(crossing.plannedDays) });
+---
+
+<section id="treks" class="crossing" data-chapter="crossing" data-crossing>
+  <div class="ride-chapter stage">
+    <svg viewBox="-20 -20 1290 1310" aria-hidden="true">
+      <path class="land" d={crossing.outline}></path>
+      <path class="ahead" d={routePath(crossing.stops)}></path>
+      <path class="ridden" data-route d={line.confirmed}></path>
+      <path class="ridden planned" data-route d={line.planned}></path>
+      {
+        stops.map(({ key, x, y, index, name, left, dy = 0, major }) => (
+          <g data-stop={key} data-index={index} class:list={[left && "left", major && "major"]} transform={`translate(${x} ${y})`}>
+            <g class="px">
+              <circle r="5.5" />
+              <text x={left ? -14 : 14} y={dy + 6}>
+                {name}
+              </text>
+            </g>
+          </g>
+        ))
+      }
+      {
+        riders.map(({ x, y }) => (
+          <g data-rider transform={`translate(${x} ${y})`}>
+            <circle class="px rider" r="7" />
+          </g>
+        ))
+      }
+    </svg>
+
+    {/* data-cap: the part of the scene (0 to 1) this is shown for, crossing.ts */}
+    <h2 class="ride-lg cap" data-cap="0 0.13">{t("ride.cross.title")}</h2>
+    <div class="count">
+      <div class="tally" data-cap="0 0.84" aria-hidden="true">
+        <span class="ride-xl" data-km>0</span>
+        <span class="ride-body" data-day={t("ride.cross.day")}></span>
+      </div>
+      <p class="ride-body">{plan}</p>
+    </div>
+    <p class="ride-lg cap join" data-cap="0.42 0.62">{t("ride.cross.join")}</p>
+    <div class="cap end" data-cap="0.93 1">
+      <p class="ride-lg">{t("ride.cross.title2")}</p>
+      <a class="ride-btn" href={path("/treks/", locale)}>{t("ride.cross.cta")}</a>
+    </div>
+  </div>
+</section>
+
+<style>
+  .crossing {
+    position: relative;
+    background-color: var(--night);
+  }
+
+  /* --u: map units per pixel. Things in .px are drawn in pixels whatever the zoom. */
+  svg {
+    --u: 1.7;
+    direction: ltr;
+    overflow: visible;
+  }
+  .px {
+    transform: scale(var(--u));
+  }
+  .land {
+    fill: var(--olive);
+  }
+  .ahead,
+  .ridden {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .ahead {
+    stroke: var(--snow);
+    stroke-opacity: 0.35;
+    stroke-width: calc(2px * var(--u));
+    stroke-dasharray: 0.1px calc(8px * var(--u));
+  }
+  .ridden {
+    stroke: var(--route);
+    stroke-width: calc(6px * var(--u));
+  }
+  .planned {
+    /* Map units, so the dashes stay put as the camera follows; longer once it is far away. */
+    stroke-dasharray: max(7px, 4px * var(--u)) max(13px, 12px * var(--u));
+  }
+  [data-stop] circle {
+    fill: var(--snow);
+  }
+  [data-stop] text {
+    fill: var(--snow);
+    font-family: var(--font-body);
+    font-size: 17px;
+    font-weight: 700;
+    paint-order: stroke;
+    stroke: var(--night);
+    stroke-opacity: 0.55;
+    stroke-width: 4px;
+    stroke-linejoin: round;
+  }
+  @media (min-width: 1024px) {
+    [data-stop] text {
+      font-size: 21px;
+    }
+  }
+  .left text {
+    text-anchor: end;
+  }
+  .rider {
+    fill: var(--snow);
+    stroke: var(--route);
+    stroke-width: 4px;
+  }
+
+  /* The finished map, for visitors without scripts or with reduced motion: words beside it, or
+     around it on upright screens. */
+  .stage {
+    display: grid;
+    align-content: center;
+    gap: 1.75rem var(--gutter);
+    padding: clamp(3rem, 9svh, 6rem) var(--gutter);
+  }
+  .tally {
+    display: none;
+  }
+  .stage .ride-lg {
+    font-size: var(--type-md);
+  }
+  .end {
+    display: grid;
+    justify-items: start;
+    gap: 2rem;
+  }
+  svg {
+    width: 100%;
+  }
+  @media (orientation: landscape) {
+    .stage {
+      grid-template-columns: 1fr 1fr;
+    }
+    svg {
+      grid-area: 1 / 2 / span 4;
+      align-self: center;
+      max-height: 90svh;
+    }
+  }
+  @media (max-width: 767px) {
+    svg {
+      --u: 3.6;
+    }
+    [data-stop] text {
+      font-size: 13px;
+    }
+  }
+
+  /* Live: one pinned screen, everything on top of the map. The height is set here and not by the
+     script, so nothing below moves when the script starts. */
+  @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    .crossing {
+      height: 600vh;
+      height: 600svh;
+    }
+    .stage {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      height: 100svh;
+    }
+    @media (max-width: 767px) {
+      .crossing {
+        height: 500vh;
+        height: 500svh;
+      }
+    }
+  }
+  .crossing[data-live] .stage {
+    display: block;
+    padding: 0;
+  }
+  .crossing[data-live] .stage .ride-lg {
+    font-size: var(--type-lg);
+  }
+  /* Shares the screen with the counter and the riders. */
+  .crossing[data-live] .stage .join {
+    font-size: var(--type-md);
+  }
+  .crossing[data-live] svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+  }
+  .crossing[data-live] .cap {
+    position: absolute;
+    inset: clamp(3rem, 9svh, 6rem) var(--gutter) auto;
+    max-width: 7.6em;
+  }
+  /* French needs the longer lines to stay above the riders. */
+  @media (orientation: landscape) {
+    :global(html[lang="fr"]) .crossing[data-live] .cap:not(.end) {
+      max-width: 11em;
+    }
+    :global(html[dir="rtl"]) .crossing[data-live] .join {
+      max-width: 10em;
+    }
+  }
+  .crossing[data-live] .cap[data-off] {
+    pointer-events: none;
+  }
+  .crossing[data-live] .end {
+    max-width: none;
+  }
+  .crossing[data-live] .end p {
+    max-width: 5em;
+  }
+  @media (orientation: portrait) {
+    .crossing[data-live] .stage :is(.join, .end p) {
+      max-width: 8em;
+      font-size: var(--type-md);
+    }
+  }
+  .crossing[data-live] .count {
+    position: absolute;
+    inset: auto var(--gutter) calc(clamp(1.75rem, 6svh, 4rem) + var(--phone-bar));
+  }
+  .crossing[data-live] .tally {
+    display: grid;
+    justify-items: start;
+    gap: 0.4rem;
+  }
+  /* Phones on their side: everything shares a very low screen. */
+  @media (max-height: 480px) {
+    .crossing[data-live] .stage :is(.ride-lg, .end p) {
+      font-size: 15svh;
+    }
+    :global(html[dir="rtl"]) .crossing[data-live] .stage .join {
+      font-size: 10svh;
+    }
+    .crossing[data-live] .stage .ride-xl {
+      font-size: 24svh;
+    }
+    .crossing[data-live] .cap {
+      top: 1.25rem;
+    }
+    .crossing[data-live] .count {
+      bottom: 1rem;
+    }
+    .end {
+      gap: 1rem;
+    }
+  }
+  .tally [data-km] {
+    direction: ltr;
+    font-variant-numeric: tabular-nums;
+  }
+  .crossing[data-live] [data-stop] {
+    opacity: 0;
+    transition: opacity 0.35s;
+  }
+  .crossing[data-live] [data-stop][data-reached] {
+    opacity: 1;
+  }
+  /* Whole country in view: only the start, the Cedars and Tyre keep their names. */
+  .crossing[data-live] [data-far] [data-stop]:not(.major) {
+    opacity: 0;
+  }
+  @media (max-aspect-ratio: 3 / 2) {
+    .crossing[data-live] [data-far] [data-stop="wadi-khaled"] text {
+      text-anchor: end;
+      transform: translateX(-28px);
+    }
+  }
+</style>
+
+<script>
+  import { initCrossing } from "../../scripts/ride/crossing";
+  document.querySelectorAll<HTMLElement>("[data-crossing]").forEach(initCrossing);
+</script>

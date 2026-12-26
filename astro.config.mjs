@@ -62,6 +62,34 @@ export default defineConfig({
       subsets: ['arabic', 'latin'],
       fallbacks: ['sans-serif'],
     },
+    // The "Ride with us" look (homepage first, then every page): src/styles/ride.css.
+    {
+      name: 'Sofia Sans Extra Condensed',
+      cssVariable: '--font-sofia-cond',
+      provider: fontProviders.google(),
+      weights: [900],
+      styles: ['normal'],
+      subsets: ['latin', 'latin-ext'],
+      fallbacks: ['Impact', 'sans-serif'],
+    },
+    {
+      name: 'Sofia Sans',
+      cssVariable: '--font-sofia',
+      provider: fontProviders.google(),
+      weights: ['400 700'],
+      styles: ['normal'],
+      subsets: ['latin', 'latin-ext'],
+      fallbacks: ['system-ui', 'sans-serif'],
+    },
+    {
+      name: 'Lalezar',
+      cssVariable: '--font-lalezar',
+      provider: fontProviders.google(),
+      weights: [400],
+      styles: ['normal'],
+      subsets: ['arabic', 'latin'],
+      fallbacks: ['sans-serif'],
+    },
   ],
 
   vite: {

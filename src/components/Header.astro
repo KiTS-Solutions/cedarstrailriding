@@ -34,12 +34,12 @@ const current = (itemRoute: string) => (route === itemRoute ? "page" : undefined
 const telHref = (phone: string) => `tel:${phone.replace(/\s+/g, "")}`;
 ---
 
-<TopBar locale={locale} variant={isHome ? "announcement" : "utility"} />
+{!isHome && <TopBar locale={locale} />}
 
 {/* The <header> box keeps a constant layout height (--site-header-h); scroll states only change
     the visible bar inside it, so shrinking/hiding never shifts the page. States, set by the
     script below: data-scrolled (stuck: shadow + compact on desktop), data-state="top" (home,
-    hero behind: transparent with light text), data-hidden (phones, scrolling down). */}
+    hero behind: transparent with light text), data-hidden (scrolling down). */}
 <header id="site-header" class="site-header" data-overlay={isHome ? "" : undefined}>
   <div class="site-header__bar">
     <div class="mx-auto flex h-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
@@ -192,7 +192,7 @@ const telHref = (phone: string) => `tel:${phone.replace(/\s+/g, "")}`;
     pointer-events: none;
     transition: transform 0.3s ease;
   }
-  /* Home: overlay the hero instead of pushing it down. ScrollHero pads its content by the same
+  /* Home: overlay the hero instead of pushing it down. Opening.astro pads its content by the same
      --site-header-h so nothing sits under the header. */
   .site-header[data-overlay] {
     margin-bottom: calc(-1 * var(--site-header-h));

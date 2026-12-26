@@ -83,12 +83,10 @@ backend, hosted on HostGator. Full context: `brief/README.md` and `brief/HANDOFF
 - **Header** (`src/components/Header.astro` + `src/scripts/header-scroll.ts`): logo is the
   mark + wordmark split from the original (`siteSettings.logoMarkSrc` / `logoWordmarkSrc`, CSS
   masks tinted by `currentColor`; `dir="ltr"` so the Latin lockup never mirrors). `TopBar.astro`
-  sits above it: the brief's trust bar on home, a location/phone/email strip on inner pages
-  (desktop only). On home the header overlays the hero (`data-overlay`) — transparent, then
-  frosted while scrolling through the hero, solid past it; the hero pads itself by
-  `--site-header-h` (global.css), the header's constant layout height. Compact on scroll (desktop
-  only, visual only, no layout shift); auto-hides on scroll down below `lg` (off under reduced
-  motion). Current page = `aria-current="page"`.
+  (location/phone/email strip) sits above it on inner pages, desktop only; home has none. On home the
+  header overlays the opening film (`data-overlay`) and hides on scroll down at every width; on inner
+  pages it auto-hides only below `lg`. Compact on scroll (desktop only, no layout shift). Off under
+  reduced motion. Current page = `aria-current="page"`.
 - **Footer** (`src/components/Footer.astro`): inline SVG outline of Lebanon
   (`src/components/LebanonMap.astro` — stylized/hand-approximated, not survey-accurate) with a
   pin at the base coords, plus a brand-family strip rendering real logos for 4 confirmed brands
@@ -119,7 +117,8 @@ backend, hosted on HostGator. Full context: `brief/README.md` and `brief/HANDOFF
   `BaseLayout.astro`, each locale preloads only its own script). Latin: Fraunces (display) + Inter
   (body). Arabic: El Messiri (display) + IBM Plex Sans Arabic (body) — `html[dir="rtl"]` swaps the
   `--font-display` / `--font-body` tokens in `global.css`, so components never need per-locale font
-  rules; always write against those tokens.
+  rules; always write against those tokens. The homepage has its own pair, set in `ride.css`:
+  Sofia Sans Extra Condensed + Sofia Sans (Latin), Lalezar + IBM Plex Sans Arabic (Arabic).
 - **Redesign branch:** the 2026-10 UI/UX redesign lives on `redesign/v2` (phase branches PR into
   it, never into `main`); `main` is still the v1 site (tag `v1-baseline`), although production
   has run the redesign since 2026-12-15; merging v2 into `main` is still open. Client preview: GitHub Pages at `/cedarstrailriding/v2/` — `pages.yml` builds `main`
@@ -136,49 +135,36 @@ backend, hosted on HostGator. Full context: `brief/README.md` and `brief/HANDOFF
   place (no town, landmark or mountain vista; a distant ridge behind riders is fine). A trail not in `cardStills`
   falls back to a ridge silhouette drawn from its id. Groups experience cards use the same stills
   (`exp-*`). Horses keep their placeholders until the owner sends horse photos.
-- **Hero:** src/components/ScrollHero.astro + src/scripts/{scroll-hero,hero-fx,hero-math}.ts — one-screen autoplaying video loop (acts cross-fade with the footage, pause button, rail jumps) with static fallback; the names predate the switch from scroll-scrubbing. Footage variant is `HERO_VARIANT` in `src/data/heroMedia.ts` (live: **v3**, since phase 4): **v3** = CTR's landscape drone footage as a full-bleed 13 s loop on wide screens (`layout: "bleed"`), with phones in portrait reusing the vertical v2 loop (`/images/hero/v2/play-mobile.mp4`) on the same act timing; **v2** = CTR's vertical footage in a portrait panel on wide screens (`layout: "panel"`, the layout the hero panel tilt/depth code was written for — dormant under v3); **v1** = the old AI-generated landscape clip, kept as a fallback (git tag `hero-v1`). The v2 master (`horse-hero-v2/*.MOV`, git-ignored, ~150 MB) also feeds the `AmbientVideo.astro` / `AmbientBackdrop.astro` loops (the first-visit WelcomeLoader was removed in the redesign) — regenerate everything with `scripts/encode-hero-v2.sh` (v3 clips: `scripts/encode-footage.sh`). See README.md § Hero.
-- **Home motion & 3D (Phase 10, `redesign/p10-motion`):** scroll-driven CSS depth/motion
-  primitives (`src/scripts/{motion-math,tilt,count-up,ride-steps}.ts`, `TrailThread`, `StarRow`,
-  tilt cards, word reveals, count-up stats) plus two decorative WebGL scenes (a cedar and a trail
-  ridge) on the home page only. Rules:
-  - **Engine:** OGL, lazy chunk `scene3d-engine` (`src/scripts/three-d/`). One `<canvas>` for the
-    whole page, reparented between `Scene3D.astro` mounts (`[data-scene3d]`); never one context per
-    mount. `Scene3D` server-renders a finished inline SVG (seeded from the same `terrain.ts` /
-    `cedar.ts` data the engine uses) — that is the fallback and the no-JS state; it fades out under
-    `[data-ready]` once the canvas has drawn, and returns if the engine drops.
-  - **Loader gate (`loader.ts`):** nothing 3D is fetched before the hero reaches `data-mode="play"`
-    (or 4 s after `load`), and only once a mount's section is within half a viewport. No 3D at all
-    for reduced motion, Save-Data, `deviceMemory <= 2`, no WebGL (probed after hero play, not at
-    script start), or the session flag below.
-  - **Tiers + governor (`quality.ts`):** tier 2 desktop (dpr 1.5, 96x48 terrain, 4,000 cedar points),
-    tier 1 coarse pointer or narrow (dpr 1.0, 48x24, 1,500), tier 0 = fallbacks. A frame-time governor
-    drops 2 -> 1 -> 0 on sustained slow frames. Every path that ends at tier 0 after a tier was
-    assigned (governor bail, context loss, Renderer failure, engine chunk failing to load) sets
-    `sessionStorage["ctr-3d-off"]` through `src/scripts/three-d/session-off.ts`, so 3D stays off for
-    the rest of the tab session (a chunk-fetch failure included: a deliberate judgement call).
-  - **Scene progress is measured on the mount box**, not the closest section (a deliberate deviation
-    from the original plan: section progress left the ridge lines at most ~77% drawn and the cedar ~60%
-    assembled when centred on a phone).
-  - **Idle-sliced builds:** from `start()` the engine builds both scenes in `requestIdleCallback`
-    slices (6 ms; `setTimeout` where rIC is missing), nearest mount first, then warms each with a
-    1-pixel scissored draw off screen. A mount draws and gets `data-ready` only once its scene is
-    complete. Builders are `Steps<T>` generators (`steps.ts`); their output is frozen by sha1 hashes in
-    `tests/unit/three-d.test.ts`, so changing seeded geometry means updating those on purpose.
-  - **Placement rule:** a canvas is never transparent over a playing `<video>`. It lives only in an
-    opaque panel (the cedar panel in About, `bg-cedar-deep`) or in the ridge band (Trails), which has
-    no video behind it; no `filter`, `backdrop-filter`, `mix-blend-mode` or pointer-driven gradients
-    over video.
-  - **Never `overflow-hidden` around `animation-timeline: view()` elements** — it makes a scroll
-    container and freezes the timeline at a static mid-state. Use `overflow-clip` (see #treks, #about,
-    #horses, testimonials in `HomeSection.astro`).
-  - **Animate only** `transform` / `translate` / `scale` / `rotate` / `opacity` (and SVG
-    `stroke-dashoffset`); reduced motion shows the finished state and requests no 3D chunk.
-  - **Gates:** `npm run check:3d-budget` (after `npm run build`; the lazy chunk must be <= 51,200 B gz,
-    currently ~19.6 KB) and `npm run measure:frames` (`scripts/measure-frames.mjs`: scroll smoothness
-    at 1440x900 / 375x812 under 4x CPU; fails if no 3D mount ever drew). Measured numbers and the
-    open retina/phone caveats are in `docs/redesign/PLAN.md` § Phase 10.
-  - **Numbers on screen** (stats row, ride steps) come from `src/data/homeStats.ts`, never from
+- **Homepage "Ride with us" (2026-12-26, stage 1 of 3):** design
+  `docs/superpowers/specs/2026-12-26-ride-with-us-design.md`. Six full-screen chapters listed in
+  `HomeSection.astro`, one component each in `src/components/ride/`: `Opening`, `Crew` (`#about`),
+  `Ride`, `Crossing` (`#treks`), `YourTurn` (`#trails`), `Sunset` (`#contact`). The inner pages keep the
+  earlier look until stages 2 and 3; `<html data-look="ride">` switches `src/styles/ride.css` on.
+  Rules:
+  - **Type:** `ride-xl/lg/md/body` classes only; sizes are capped by screen height as well as width and
+    set per language in `ride.css`. Words never cover a rider, horse, face, town name or the pause
+    button: `tests/ride.spec.ts` checks this at 17 sizes in 3 languages. Change copy, then run it.
+  - **Films:** `Film.astro` + `scripts/ride/film.ts`. Every film has a poster that is the finished
+    fallback (reduced motion, Save-Data, refused autoplay, failed download). At most two play at once,
+    nothing below the opening is fetched before the first scroll, and one pause button stills them all.
+    Clips come from `scripts/encode-ride.sh`; `npm run check:media` holds the totals (12 MB wide,
+    5 MB phone). The crew clips are stored backwards on purpose (see `scrub.ts`).
+  - **Pinned scenes** (`scrub.ts`, `crossing.ts`) use `position: sticky` and `scroll-math.ts`; the page
+    never takes over scrolling. Their heights live in CSS, so nothing moves when a script starts. Never
+    put `overflow: hidden` on an ancestor (use `clip`).
+  - **The crossing** (`src/data/crossing.ts`): the line is solid to the Cedars and dashed after, because
+    only the first half has been reported. 320 km / 41 days is the plan. Do not redraw it as finished
+    without word from the owner. The map is never mirrored in Arabic.
+  - **Your turn** (`src/data/yourTurn.ts`) only groups rides; names, lengths, levels and prices come from
+    `trails.ts`. `rideHref()` decides where a ride is described; stage 2 changes only that.
+  - **Numbers on screen** come from data (`homeStats.ts`, `crossing.ts`, `trails.ts`), never from
     locale strings.
+- **Inner-page footage:** `src/data/heroMedia.ts` lists the clips and photos used by `PageBand`,
+  `AmbientVideo` and `AmbientBackdrop`. `scripts/encode-hero-v2.sh` (vertical master
+  `horse-hero-v2/*.MOV`, git-ignored, ~150 MB) and `scripts/encode-footage.sh` rebuild them; both also
+  write `play-*.mp4` files that nothing ships any more (their first frames are the posters), so delete
+  those after a run. The old homepage (hero, 3D scenes, OGL) is in git at tag `v2-launch`, local to the
+  KiTS machine until pushed.
 
 ## Non-negotiables
 
@@ -198,8 +184,9 @@ npm install
 npm run dev          # local dev server (astro dev — see note below)
 npm run build        # static build to dist/, all 3 locales
 npm run check        # astro check (TS strict)
-npm run test:unit    # node:test unit tests for hero-math (tests/unit/)
-npm run test:e2e     # Playwright smoke tests (tests/smoke.spec.ts)
+npm run test:unit    # node:test unit tests (tests/unit/)
+npm run test:e2e     # Playwright tests (tests/smoke.spec.ts, tests/ride.spec.ts)
+npm run check:media  # homepage films and posters exist and fit the size limits
 ```
 
 **`astro dev` / `astro preview` detach into a managed background process** in this Astro
@@ -215,11 +202,8 @@ otherwise keep holding port 4321.
 `tests/smoke.spec.ts` covers: home renders, primary nav resolves, no Tennessee text leaks onto
 the page, the owner's prices/durations render correctly per locale, `/ar/` is RTL with Arabic nav, `/fr/` renders French nav, the language
 switcher preserves the current route across locales, and the booking form has its required
-fields + honeypot. Extend this file rather than starting a second suite for new smoke checks.
-Since Phase 10 it also covers the motion/depth layer and the 3D engine: reveals, count-up, tilt cards,
-the trail thread, ride steps, the loader gate (no 3D chunk request before hero play or under
-reduced motion / Save-Data / `ctr-3d-off`), tier and governor behaviour, fallback fade under
-`data-ready`, build-ahead of scenes, plus RTL/overflow checks across the `/ar/` pages. 3D tests run
-against software WebGL; under heavy host load a few non-3D reveal/FAQ tests can flake, so rerun the
-failing tests alone before treating one as real. `npm run test:unit` also holds the `motion-math`,
-terrain/cedar/governor and frozen-geometry-hash tests (`tests/unit/`).
+fields + honeypot, the header, consent banner, SEO tags, CSP, and RTL/overflow checks across the
+pages. `tests/ride.spec.ts` covers the homepage chapter by chapter (films, pinned scenes, crossing,
+ride list, sharing) and as a whole (overlaps, sideways scroll, headings, film weight). Extend these two
+files rather than starting a third. A test that measures something moving must poll until it settles.
+`npm run test:unit` holds the scroll, route and tilt maths (`tests/unit/`).
