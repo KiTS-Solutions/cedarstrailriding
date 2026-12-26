@@ -327,6 +327,8 @@ test.describe("Booking form", () => {
       const sent = await answer(page, reply);
       await page.goto("/contact/?ride=wild-pines");
       await fillIn(page);
+      // From here only this test moves the clock, however slow the machine is.
+      if (what.startsWith("no answer")) await page.clock.pauseAt(Date.now() + 60_000);
       await send(page).click();
       const failed = page.locator("#booking-form [data-failed]");
       if (what.startsWith("no answer")) {
