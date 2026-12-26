@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository state
 
-A runnable Astro project now lives at the repo root (scaffolded this session — see
-`README.md` for setup/scripts and `PRELAUNCH_CHECKLIST.md` for what the client still owes).
-Git is initialized.
+The redesign is **live on `cedarstrailriding.com`** since 2026-12-15 (HostGator, built from
+`redesign/v2`; see `docs/launch-log.md`). `README.md` covers setup and scripts,
+`PRELAUNCH_CHECKLIST.md` what the client still owes.
 
 Contents:
 - `src/` — the Astro app (data layer, i18n, layouts, components, sections, pages). See
@@ -17,14 +17,15 @@ Contents:
   `src/i18n/locales/*.json`, which are transcribed from it.
 - `image-search/` — raw scraped competitor/reference photos (research artifacts, rights
   unconfirmed — do not ship these in the site; visual reference only).
-- `ctr_home.html` — a captured Cloudflare "Just a moment..." challenge page from trying to
-  scrape `cedarstrailriding.com`; not real site content. Safe to ignore/delete.
+- `horse-hero/` — the original hero prototype and the 4K master of the v1 fallback clip; not shipped.
+- `horse-hero-v2/`, `client/` — git-ignored, on this disk only (150 MB v2 video master; client
+  documents). There is no other copy in the repo, so never delete them in a cleanup.
 
 ## What this project is
 
 A trilingual (EN / AR-RTL / FR), 9-page static **Astro** site for Cedars Trail Riding (CTR), an
 eco-equestrian tourism operator in Samqaniyeh, Beiteddine (Shouf, Lebanon). Tailwind CSS, no
-backend, deployed to Vercel. Full context: `brief/README.md` and `brief/HANDOFF.md`.
+backend, hosted on HostGator. Full context: `brief/README.md` and `brief/HANDOFF.md`.
 
 ## Where content/facts come from
 
@@ -120,8 +121,8 @@ backend, deployed to Vercel. Full context: `brief/README.md` and `brief/HANDOFF.
   `--font-display` / `--font-body` tokens in `global.css`, so components never need per-locale font
   rules; always write against those tokens.
 - **Redesign branch:** the 2026-10 UI/UX redesign lives on `redesign/v2` (phase branches PR into
-  it, never into `main`); `main` stays the approved v1 site (tag `v1-baseline`) until client
-  sign-off. Client preview: GitHub Pages at `/cedarstrailriding/v2/` — `pages.yml` builds `main`
+  it, never into `main`); `main` is still the v1 site (tag `v1-baseline`), although production
+  has run the redesign since 2026-12-15; merging v2 into `main` is still open. Client preview: GitHub Pages at `/cedarstrailriding/v2/` — `pages.yml` builds `main`
   at the root and `redesign/v2` under `/v2/` on every push to either (keep that workflow identical
   on both branches). Production is HostGator, not Vercel (see Hosting above).
 - **Inner page tops:** `src/components/PageBand.astro` on every inner page (breadcrumb, h1, gold rule,

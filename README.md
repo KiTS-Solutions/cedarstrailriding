@@ -2,8 +2,8 @@
 
 Trilingual (EN default · AR RTL at `/ar/` · FR at `/fr/`) static marketing site for Cedars
 Trail Riding (CTR), an eco-equestrian tourism operator in Samqaniyeh, Beiteddine (Shouf,
-Lebanon). Built with [Astro](https://astro.build) + Tailwind CSS, no backend, deployed as a
-static site to Vercel.
+Lebanon). Built with [Astro](https://astro.build) + Tailwind CSS, no backend, hosted as a
+static site on HostGator (live at https://cedarstrailriding.com since 2026-12-15).
 
 The full research/content brief this site is built from lives in [`brief/`](./brief) — see
 `brief/README.md` and `brief/HANDOFF.md` for the original spec, and
@@ -146,15 +146,18 @@ maths `src/scripts/hero-math.ts`; the file names predate the switch from scroll-
   made to fill the viewport (it was 0.087 before; see `PRELAUNCH_CHECKLIST.md`). Budgets
   (LCP < 2.5 s) are **not** yet met under simulated mobile throttling.
 
-## Deployment (Vercel)
+## Deployment (HostGator)
 
-1. Import this repo into Vercel — framework preset "Astro" is auto-detected.
-2. Set the environment variables above in the Vercel project settings.
-3. `vercel.json` carries the redirects for retired WordPress URLs
-   (`/sample-page/`, `/hello-world/`, `/category/uncategorized/`).
-4. `sitemap.xml`/`sitemap-index.xml` and `robots.txt` are generated automatically on build.
+Full runbook: [`docs/HOSTING_HOSTGATOR.md`](./docs/HOSTING_HOSTGATOR.md).
 
-## Before this goes live
+1. Build with the production IDs set (values in `docs/launch-log.md`):
+   `PUBLIC_GA4_ID=G-Z9HSJQKJYR npm run build:hostgator`. If the GA4 ID is missing, the build still
+   succeeds but ships without analytics or the consent banner.
+2. Upload `dist/` to `public_html/` and run the checks in the runbook (§ 3 and § 5).
+3. `vercel.json` is the single source for headers, CSP and redirects; `scripts/htaccess.mjs` turns it
+   into `.htaccess` during the build.
+
+## Still open with the client
 
 See [`PRELAUNCH_CHECKLIST.md`](./PRELAUNCH_CHECKLIST.md) — content, translations, and
 credentials still owed by the client, per `brief/06_open_questions.md`.

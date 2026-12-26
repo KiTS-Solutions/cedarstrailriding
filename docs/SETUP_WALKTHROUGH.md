@@ -14,6 +14,7 @@ could disagree. Facts that could not be confirmed from official sources are coll
 > **Hosting changed on 2026-12-15:** the site is hosted on the owner's existing HostGator plan, not on
 > Vercel. § 4 (Vercel) and the Vercel steps in § 10 are superseded by `docs/HOSTING_HOSTGATOR.md`.
 > Analytics, Search Console and the account IDs are logged in `docs/launch-log.md`.
+> **The site went live that day**, so the "not live yet" wording below is historical.
 
 ## 1. Executive summary
 
