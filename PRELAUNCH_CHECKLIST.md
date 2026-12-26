@@ -73,11 +73,20 @@ it should be resolved before the site goes live publicly.
       `src/i18n/REVIEW_NOTES.md`. Any key not present in `src/i18n/locales/{ar,fr}.json`
       currently falls back to English by design — extend those files as translations are approved.
 
+## Homepage "Ride with us" (before the new homepage goes live)
+
+- [ ] Owner approves the recognisable people: the waving rider (crew chapter) and the riders and guides
+      on the pine path.
+- [ ] Owner confirms whether the north-to-south crossing was finished, and its route south of the Cedars.
+      Until then the map draws that half as a plan (dashed).
+- [ ] A native speaker reads the new Arabic and French (`src/i18n/REVIEW_NOTES.md`).
+- [ ] Check on a real iPhone (including low-power mode) and a mid-range Android.
+
 ## Hero video
 - [x] Real CTR footage — 2026-10-01: the v2 hero and ambient loops now use the
       client's own vertical footage (`horse-hero-v2/horse-lebflag.MOV`, encoded by
-      `scripts/encode-hero-v2.sh`). The AI clip below is kept as the v1 fallback only
-      (`HERO_VARIANT` in `src/data/heroMedia.ts`, git tag `hero-v1`).
+      `scripts/encode-hero-v2.sh`). The AI clip is no longer in the site
+      (git tag `hero-v1`). The homepage films are now `src/data/rideMedia.ts` (2026-12-26).
 - [x] Footage rights: settled 2026-12-09, all footage and photos are CTR's own and free to use (no
       written rider consent required; a courtesy word with recognisable riders is optional, see
       `docs/SETUP_WALKTHROUGH.md` § 11 item 17).
