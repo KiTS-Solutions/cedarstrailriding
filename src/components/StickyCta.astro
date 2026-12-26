@@ -12,8 +12,8 @@ const t = useTranslations(locale);
 const telHref = `tel:${contact.phones[0]?.replace(/\s+/g, "")}`;
 ---
 
-{/* Phone-only persistent booking actions: Book, WhatsApp, Call. Hidden while the hero
-    (whose intro carries its own Book CTA) or a booking form is on screen — see the observer below. */}
+{/* Phone-only persistent booking actions: Book, WhatsApp, Call. Hidden while a
+    chapter with its own button ([data-sticky-yield]) or a booking form is on screen — see the observer below. */}
 <nav
   id="sticky-cta"
   aria-label={t("a11y.quickContact")}
@@ -46,7 +46,7 @@ const telHref = `tel:${contact.phones[0]?.replace(/\s+/g, "")}`;
 
 <script>
   const bar = document.getElementById("sticky-cta");
-  const targets = document.querySelectorAll(".ctr-hero, #booking-form");
+  const targets = document.querySelectorAll("[data-sticky-yield], #booking-form");
 
   if (bar && targets.length > 0 && "IntersectionObserver" in window) {
     const visible = new Set<Element>();

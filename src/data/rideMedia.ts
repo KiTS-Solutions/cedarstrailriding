@@ -20,3 +20,12 @@ export const rideClips = {
   snow: clip("snow"),
   sunset: clip("sunset"),
 } as const satisfies Record<string, RideClip>;
+
+/** Screens that get the vertical cut (Film.astro, film.ts and the poster preloads must agree). */
+export const PHONE_MEDIA = "(max-width: 767px) and (orientation: portrait)";
+
+/** Head preloads for the opening poster, the home page's LCP image. */
+export const openingPosterPreloads = [
+  { href: rideClips.open.posterPhone, media: PHONE_MEDIA },
+  { href: rideClips.open.posterWide, media: `not all and ${PHONE_MEDIA}` },
+];

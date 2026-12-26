@@ -22,13 +22,10 @@ interface Props {
   crumb: string;
   lead?: string;
   media: { poster: string; video?: string };
-  /** Phase 3 card→page morph: shared with the matching home pathway card's image. */
-  transitionName?: string;
 }
 
-const { locale, title, crumb, lead, media, transitionName } = Astro.props;
+const { locale, title, crumb, lead, media } = Astro.props;
 const t = useTranslations(locale);
-const panelStyle = transitionName ? `view-transition-name: ${transitionName}` : undefined;
 // Some headings are "Name · descriptor" (e.g. home.trailsHeading). On a band the name carries
 // the h1 and the descriptor drops to a lighter line inside it, instead of a 4-line headline.
 const [titleMain, ...titleRest] = title.split(" · ");
@@ -73,7 +70,7 @@ const titleSub = titleRest.join(" · ");
       <slot />
     </div>
 
-    <div class="hidden md:block" style={panelStyle}>
+    <div class="hidden md:block">
       {
         media.video ? (
           <AmbientVideo

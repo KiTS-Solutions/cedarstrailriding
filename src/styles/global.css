@@ -173,19 +173,6 @@
     @apply flex min-h-11 items-center hover:underline;
   }
 
-  /* Phone: swipeable row with the next card peeking in (signals scrollability); sm+: a normal grid
-     whose column count the section sets. Snap points are logical, so RTL just works. */
-  .snap-row {
-    @apply -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-4 px-4 pb-3 sm:mx-0 sm:grid sm:snap-none sm:overflow-visible sm:px-0 sm:pb-0;
-    scrollbar-width: none;
-  }
-  .snap-row > * {
-    @apply w-[82%] shrink-0 snap-start sm:w-auto;
-  }
-  .snap-row:focus-visible {
-    @apply outline-2 outline-offset-2 outline-cedar-deep;
-  }
-
   /* Small uppercase label above section titles. Arabic has no case and suffers from
      tracking, so RTL drops both. */
   .eyebrow {
@@ -279,51 +266,6 @@
     translate: 0 10%;
   }
 }
-@keyframes ctr-drift {
-  to {
-    translate: -14% 0;
-  }
-}
-@keyframes ctr-drift-rtl {
-  to {
-    translate: 14% 0;
-  }
-}
-/* Reverse twins for the second ribbon row: it starts shifted and settles, so it travels the other way. */
-@keyframes ctr-drift-rev {
-  from {
-    translate: -14% 0;
-  }
-  to {
-    translate: 0 0;
-  }
-}
-@keyframes ctr-drift-rev-rtl {
-  from {
-    translate: 14% 0;
-  }
-  to {
-    translate: 0 0;
-  }
-}
-/* Treks: the clip panel and the text column pass each other at different speeds. */
-@keyframes ctr-treks-clip {
-  from {
-    translate: 0 6%;
-  }
-  to {
-    translate: 0 -6%;
-  }
-}
-@keyframes ctr-treks-text {
-  from {
-    translate: 0 -3%;
-  }
-  to {
-    translate: 0 3%;
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) {
   /* Cross-document page transitions (Chrome/Edge 126+, Safari 18.2+; others navigate as
      usual). The header keeps its own group so it doesn't flash between pages. */
@@ -355,12 +297,6 @@ animation-name: ctr-reveal;
          long as the element is tall, so a 36px heading would finish within ~30px of scroll. */
       animation-range: entry 0% cover 30%;
     }
-    /* Inside a horizontal phone carousel the block-axis timeline is meaningless: show cards as-is. */
-    @media (max-width: 639px) {
-      .snap-row [data-reveal] {
-        animation: none;
-      }
-    }
 
     /* Gold hairlines draw in from the inline start. */
     .gold-rule {
@@ -382,81 +318,14 @@ animation-name: ctr-parallax;
       animation-timeline: view();
       animation-range: exit 0% exit 100%;
     }
-
-    /* Trail-name ribbon: moves only while the page scrolls (no autoplay, so no pause control
-       is needed under WCAG 2.2.2). */
-    [data-marquee-track] {
-animation-name: ctr-drift;
-      animation-timing-function: linear;
-      animation-fill-mode: both;
-      animation-duration: auto;
-      animation-timeline: view();
-      animation-range: cover 0% cover 100%;
-    }
-    [dir="rtl"] [data-marquee-track] {
-      animation-name: ctr-drift-rtl;
-    }
-    [data-marquee-track-reverse] {
-      animation-name: ctr-drift-rev;
-      animation-timing-function: linear;
-      animation-fill-mode: both;
-      animation-duration: auto;
-      animation-timeline: view();
-      animation-range: cover 0% cover 100%;
-    }
-    [dir="rtl"] [data-marquee-track-reverse] {
-      animation-name: ctr-drift-rev-rtl;
-    }
-
-    /* Treks parallax (translate only; the clip is a playing video, so nothing else may touch it). */
-    [data-treks-clip],
-    [data-treks-text] {
-      animation-timing-function: linear;
-      animation-fill-mode: both;
-      animation-duration: auto;
-      animation-timeline: view();
-      animation-range: cover 0% cover 100%;
-    }
-    [data-treks-clip] {
-      animation-name: ctr-treks-clip;
-    }
-    [data-treks-text] {
-      animation-name: ctr-treks-text;
-    }
-
-    /* Trek day scale: each day's gold segment draws in turn from the inline start. */
-    [data-trek-seg] {
-      transform-origin: left;
-      animation-name: ctr-draw;
-      animation-timing-function: linear;
-      animation-fill-mode: both;
-      animation-duration: auto;
-      animation-timeline: view();
-      animation-range: entry calc(var(--i, 0) * 4%) entry calc(60% + var(--i, 0) * 4%);
-    }
-    [dir="rtl"] [data-trek-seg] {
-      transform-origin: right;
-    }
   }
 }
 
-/* Phase 10 depth primitives: tilt, stagger, word reveal, trail thread, star row. */
+/* Depth primitives for the inner pages. */
 @import "./depth.css";
 @import "./ride.css";
 
 @layer components {
-  /* Focus cards (home pathways): pointing at one card softly recedes the others. */
-  .focus-cards > li > .card {
-    transition:
-      opacity var(--dur-2) var(--ease-out-soft),
-      box-shadow var(--dur-2) var(--ease-out-soft);
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .focus-cards:has(> li:hover) > li:not(:hover) > .card {
-      opacity: 0.55;
-    }
-  }
-
   /* FAQ accordion: animate the answer's height where the browser can interpolate to `auto`
      (Chrome 131+); elsewhere it opens instantly as before. */
   @supports (interpolate-size: allow-keywords) {

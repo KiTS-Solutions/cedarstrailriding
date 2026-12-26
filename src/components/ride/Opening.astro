@@ -1,0 +1,92 @@
+---
+// Chapter 1: the film, the sky, "Ride with us." The screen stays put while the next chapter slides
+// over it (.ride-cover, src/styles/ride.css).
+import { useTranslations, type Locale } from "../../i18n";
+import { homeStats } from "../../data/homeStats";
+import { rideClips } from "../../data/rideMedia";
+import { fill } from "../../data/trails";
+import Film from "./Film.astro";
+import FilmToggle from "./FilmToggle.astro";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = useTranslations(locale);
+const sub = fill(t("ride.open.sub"), {
+  min: String(homeStats.shortestRideMinutes),
+  days: String(homeStats.longestTrekDays),
+});
+---
+
+<div class="ride-cover">
+  {/* One screen tall: tells the header and the phone action bar when the opening is behind them. */}
+  <span class="open-extent" data-hero data-sticky-yield aria-hidden="true"></span>
+  <section class="ride-chapter open" data-chapter="open">
+    <Film clip={rideClips.open} eager />
+    <h1 class="ride-xl ride-pad open-title">{t("ride.open.title")}</h1>
+    <div class="ride-pad open-foot">
+      <a href="#trails" class="ride-btn" data-hero-cta="explore">{t("ride.open.cta")}</a>
+      <p class="ride-body">{sub}</p>
+    </div>
+    <FilmToggle locale={locale} />
+  </section>
+</div>
+
+<style>
+  .open-extent {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 100vh;
+    height: 100svh;
+    pointer-events: none;
+  }
+  .open {
+    --film-at: 74% 50%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100vh;
+    height: 100svh;
+    padding-block: calc(var(--site-header-h) + clamp(0rem, 3svh, 2.5rem)) clamp(1.25rem, 7svh, 4.5rem);
+  }
+  /* Deeper sky under the lettering, darker ground under the sentence; the riders stay untouched. */
+  .open::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(rgb(14 38 70 / 0.42), transparent 46%, transparent 55%, rgb(20 22 8 / 0.88));
+  }
+  .open-title,
+  .open-foot {
+    position: relative;
+    z-index: 2;
+  }
+  .open-title {
+    white-space: nowrap;
+  }
+  .open-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: clamp(0.75rem, 2.5svh, 1.4rem) 2.5rem;
+    padding-inline-end: calc(var(--gutter) + 3rem); /* clear of the pause button */
+  }
+  .open-foot p {
+    max-width: 34ch;
+  }
+  @media (max-width: 767px) and (orientation: portrait) {
+    .open {
+      --film-at: 50% 50%;
+    }
+    .open-title {
+      white-space: normal;
+    }
+  }
+</style>
+
+<script>
+  import { trackCtas } from "../../scripts/ride/track";
+  trackCtas(document);
+</script>

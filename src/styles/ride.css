@@ -13,9 +13,10 @@ html[data-look="ride"] {
 
   --font-display: var(--font-sofia-cond);
   --font-body: var(--font-sofia);
-  --type-xl: clamp(6.6rem, 22.5vw, 27rem);
-  --type-lg: clamp(4.2rem, 11.5vw, 13rem);
-  --type-md: clamp(3.2rem, 7.4vw, 8.4rem);
+  /* svh caps keep the lettering clear of the riders on short, wide screens. */
+  --type-xl: clamp(6.6rem, min(22.5vw, 44svh), 27rem);
+  --type-lg: clamp(4.2rem, min(11.5vw, 24svh), 13rem);
+  --type-md: clamp(3.2rem, min(7.4vw, 16svh), 8.4rem);
   --type-leading: 0.82;
   --type-tracking: -0.012em;
   --type-weight: 900;
@@ -28,12 +29,42 @@ html[data-look="ride"] {
 html[data-look="ride"][dir="rtl"] {
   --font-display: var(--font-lalezar);
   --font-body: var(--font-plex-arabic);
-  --type-xl: clamp(4.75rem, 16.2vw, 19.4rem);
-  --type-lg: clamp(3rem, 8.3vw, 9.4rem);
-  --type-md: clamp(2.3rem, 5.3vw, 6rem);
+  --type-xl: clamp(4.75rem, min(16.2vw, 32svh), 19.4rem);
+  --type-lg: clamp(3rem, min(8.3vw, 17svh), 9.4rem);
+  --type-md: clamp(2.3rem, min(5.3vw, 11.5svh), 6rem);
   --type-leading: 1.15;
   --type-tracking: 0;
   --type-weight: 400;
+}
+
+/* "Montez avec nous." is a third longer than "Ride with us." */
+html[data-look="ride"][lang="fr"] {
+  --type-xl: clamp(5rem, min(14.8vw, 40svh), 19rem);
+}
+/* Phones upright: the opening line breaks in two and fills the width. */
+@media (max-width: 767px) and (orientation: portrait) {
+  html[data-look="ride"] {
+    --type-xl: min(34vw, 13rem);
+  }
+  html[data-look="ride"][lang="fr"] {
+    --type-xl: min(26vw, 10rem);
+  }
+  html[data-look="ride"][dir="rtl"] {
+    --type-xl: min(29vw, 11rem);
+  }
+}
+/* Phones on their side. */
+@media (max-height: 480px) {
+  html[data-look="ride"] {
+    --type-xl: 40svh;
+    --type-lg: 26svh;
+    --type-md: 18svh;
+  }
+  html[data-look="ride"][dir="rtl"] {
+    --type-xl: 27svh;
+    --type-lg: 18svh;
+    --type-md: 13svh;
+  }
 }
 
 html[data-look="ride"] body {
@@ -47,7 +78,7 @@ html[data-look="ride"] :is(.ride-xl, .ride-lg, .ride-md) {
   font-weight: var(--type-weight);
   letter-spacing: var(--type-tracking);
   line-height: var(--type-leading);
-  text-wrap: balance;
+  text-wrap-style: balance; /* the shorthand would undo a nowrap */
 }
 html[data-look="ride"] .ride-xl {
   font-size: var(--type-xl);
@@ -76,6 +107,21 @@ html[data-look="ride"][dir="rtl"] .ride-body {
   color: var(--snow);
   background-color: var(--night);
 }
+/* A screen that stays put while the next chapter slides over it. The track is one screen longer than
+   its chapter, and the next sibling starts on that extra screen (later positioned siblings paint on
+   top). Only the covered screen and the covering one are ever on screen together. */
+.ride-cover {
+  position: relative;
+  height: 200vh;
+  height: 200svh;
+  margin-bottom: -100vh;
+  margin-bottom: -100svh;
+}
+.ride-cover > .ride-chapter {
+  position: sticky;
+  top: 0;
+}
+
 .ride-pad {
   padding-inline: var(--gutter);
 }
@@ -124,6 +170,16 @@ html[data-look="ride"] .site-header .site-header__bar :is(.site-logo, .nav-link,
 }
 html[data-look="ride"] .site-header .nav-link::after {
   background: var(--snow);
+}
+/* The bar runs to the same edges as the lettering, except where seven links need the room. */
+html[data-look="ride"] .site-header__bar > div {
+  max-width: none;
+  padding-inline: var(--gutter);
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  html[data-look="ride"] .site-header__bar > div {
+    padding-inline: 1.5rem;
+  }
 }
 html[data-look="ride"] .site-header__bar::before {
   background: linear-gradient(to bottom, rgb(20 26 6 / 0.55), rgb(20 26 6 / 0));

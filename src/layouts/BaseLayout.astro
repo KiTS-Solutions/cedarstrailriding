@@ -9,7 +9,7 @@ import StickyCta from "../components/StickyCta.astro";
 import JsonLd from "../components/JsonLd.astro";
 import { breadcrumbSchema } from "../data/jsonld";
 import ConsentBanner from "../components/ConsentBanner.astro";
-import { heroPosterPreloads } from "../data/heroMedia";
+import { openingPosterPreloads } from "../data/rideMedia";
 import { analyticsEnabled, ga4Id } from "../data/analytics";
 import { CONSENT_KEY, GTAG_SRC, googleConsentState } from "../scripts/consent";
 
@@ -101,7 +101,7 @@ if (/tennessee/i.test(pageTitle) || /tennessee/i.test(pageDescription)) {
     <title>{pageTitle}</title>
     {
       heroPreload &&
-        heroPosterPreloads.map((p) => (
+        openingPosterPreloads.map((p) => (
           <link rel="preload" as="image" type="image/webp" href={withBase(p.href)} media={p.media} fetchpriority="high" />
         ))
     }

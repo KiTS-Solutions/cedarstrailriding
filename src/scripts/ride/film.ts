@@ -1,0 +1,124 @@
+// Plays the homepage's looping films (Film.astro) and keeps every pause button (FilmToggle.astro)
+// in step. Posters are enough on their own: nothing here runs without motion, on Save-Data or 2G.
+import { PHONE_MEDIA } from "../../data/rideMedia";
+import { track } from "./track";
+
+interface NetworkInfo {
+  effectiveType?: string;
+  saveData?: boolean;
+}
+
+const LOAD_MARGIN = "300px 0px";
+const PLAY_THRESHOLD = 0.25;
+
+export function motionAllowed(): boolean {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+  const c = (navigator as Navigator & { connection?: NetworkInfo }).connection;
+  return !(c?.saveData || /2g/.test(c?.effectiveType ?? ""));
+}
+
+/** Run once the visitor has moved: `load` alone would pull in the chapter just under the fold. */
+function afterFirstScroll(run: () => void): void {
+  if (window.scrollY > 0) run();
+  else window.addEventListener("scroll", run, { once: true, passive: true });
+}
+
+let started = false;
+
+export function initFilms(root: ParentNode): void {
+  if (started || !motionAllowed() || !("IntersectionObserver" in window)) return;
+  const films = [...root.querySelectorAll<HTMLVideoElement>("video[data-film]")];
+  if (films.length === 0) return;
+  started = true; // Astro runs a component script once per page, but be safe on re-entry.
+
+  const toggles = [...root.querySelectorAll<HTMLButtonElement>("[data-film-toggle]")];
+  const phone = matchMedia(PHONE_MEDIA);
+  const visible = new Set<HTMLVideoElement>();
+  let paused = false;
+
+  const attach = (v: HTMLVideoElement): void => {
+    const src = phone.matches ? v.dataset.phone : v.dataset.wide;
+    if (!src || v.getAttribute("src") === src) return;
+    delete v.dataset.playing; // back to the poster until the new cut has frames
+    v.preload = "auto";
+    v.src = src;
+  };
+
+  const play = (v: HTMLVideoElement): void => {
+    if (paused || document.hidden) return;
+    attach(v);
+    v.play().catch((err: unknown) => {
+      // Low-power mode and strict autoplay policies refuse: offer the play button instead. Anything
+      // else (interrupted by a pause, failed download) just leaves the poster up.
+      if (err instanceof DOMException && err.name === "NotAllowedError") setPaused(true);
+    });
+  };
+
+  function setPaused(next: boolean): void {
+    paused = next;
+    for (const b of toggles) {
+      b.toggleAttribute("data-paused", next);
+      b.setAttribute("aria-label", (next ? b.dataset.labelPlay : b.dataset.labelPause) ?? "");
+    }
+    if (next) films.forEach((v) => v.pause());
+    else visible.forEach(play);
+  }
+
+  for (const b of toggles) {
+    b.hidden = false;
+    b.addEventListener("click", () => {
+      setPaused(!paused);
+      track("hero_video_toggle", { state: paused ? "paused" : "playing" });
+    });
+  }
+
+  const loader = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        loader.unobserve(e.target);
+        if (!paused) attach(e.target as HTMLVideoElement);
+      }
+    },
+    { rootMargin: LOAD_MARGIN },
+  );
+  const player = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        const v = e.target as HTMLVideoElement;
+        if (e.isIntersecting) {
+          visible.add(v);
+          play(v);
+        } else {
+          visible.delete(v);
+          v.pause();
+        }
+      }
+    },
+    { threshold: PLAY_THRESHOLD },
+  );
+  const watch = (v: HTMLVideoElement): void => {
+    v.addEventListener("playing", () => (v.dataset.playing = "true"));
+    loader.observe(v);
+    player.observe(v);
+  };
+
+  const start = (): void => {
+    films.filter((v) => v.dataset.film === "eager").forEach(watch);
+    afterFirstScroll(() => films.filter((v) => v.dataset.film !== "eager").forEach(watch));
+  };
+  // After `load`, so the poster (LCP), fonts and styles never share bandwidth with a film.
+  if (document.readyState === "complete") start();
+  else window.addEventListener("load", start, { once: true });
+
+  document.addEventListener("visibilitychange", () => {
+    visible.forEach((v) => (document.hidden ? v.pause() : play(v)));
+  });
+  // Turning a phone swaps the vertical cut for the wide one, and back.
+  phone.addEventListener("change", () => {
+    films.filter((v) => v.getAttribute("src")).forEach((v) => {
+      attach(v);
+      if (visible.has(v)) play(v);
+    });
+  });
+}

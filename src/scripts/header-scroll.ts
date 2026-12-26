@@ -1,7 +1,8 @@
 // Scroll states for the sticky site header (src/components/Header.astro). Attributes only — all
 // visuals live in the component's CSS:
 //   data-scrolled  header is stuck (the top strip has scrolled away): shadow, compact on desktop
-//   data-hidden    phones/tablets, scrolling down: slides away, returns on any scroll up
+//   data-hidden    scrolling down (phones/tablets everywhere, the homepage at any width): slides
+//                  away, returns on any scroll up
 //   data-state     overlay pages only: "top" while the hero is behind the header, else "solid"
 
 const HIDE_DELTA = 6; // px of travel before a direction change counts (ignores jitter)
@@ -18,8 +19,11 @@ export function initHeaderScroll(header: HTMLElement): void {
     // offsetHeight is 0 while the strip is display:none (the utility strip below lg).
     const stuckAt = (): number => topbar?.offsetHeight ?? 0;
 
+    // The homepage's full-screen chapters need the whole screen, so there it hides on desktop too.
+    const overlay = header.hasAttribute("data-overlay");
+
     const canHide = (): boolean =>
-      !desktop.matches &&
+      (overlay || !desktop.matches) &&
       !reducedMotion.matches &&
       !header.contains(document.activeElement) &&
       !document.querySelector("dialog[open]");
@@ -59,7 +63,7 @@ export function initHeaderScroll(header: HTMLElement): void {
     desktop.addEventListener("change", update);
     update();
 
-    if (header.hasAttribute("data-overlay")) watchHero(header, desktop);
+    if (overlay) watchHero(header, desktop);
   } catch (error: unknown) {
     // Progressive enhancement: without these states the header is still a plain sticky bar.
     header.removeAttribute("data-state");

@@ -1,0 +1,55 @@
+---
+// Pause / play for the page's looping films (WCAG 2.2.2). Every toggle controls all of them, so one
+// press stills the whole page. Hidden until film.ts knows films will play.
+import { useTranslations, type Locale } from "../../i18n";
+
+interface Props {
+  locale: Locale;
+}
+
+const t = useTranslations(Astro.props.locale);
+---
+
+<button
+  type="button"
+  class="film-toggle"
+  data-film-toggle
+  data-label-pause={t("film.pause")}
+  data-label-play={t("film.play")}
+  aria-label={t("film.pause")}
+  hidden
+>
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+    <path class="film-toggle__pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"></path>
+    <path class="film-toggle__play" d="M8 5l11 7-11 7z"></path>
+  </svg>
+</button>
+
+<style is:global>
+  .film-toggle {
+    position: absolute;
+    z-index: 3;
+    inset-block-end: clamp(1rem, 3svh, 2rem);
+    inset-inline-end: calc(var(--gutter) - 0.6875rem);
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 0.35rem;
+    color: var(--snow);
+    cursor: pointer;
+  }
+  .film-toggle[hidden] {
+    display: none;
+  }
+  .film-toggle:hover {
+    background-color: rgb(20 26 6 / 0.45);
+  }
+  .film-toggle__play,
+  .film-toggle[data-paused] .film-toggle__pause {
+    display: none;
+  }
+  .film-toggle[data-paused] .film-toggle__play {
+    display: inline;
+  }
+</style>

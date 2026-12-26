@@ -158,3 +158,13 @@ files as the client approves more translated copy.
     "(selon Berytech)": it was the brief's source note, not copy. The fact itself is unchanged.
   - `form.experience.none` EN "None" → "No experience yet", FR "Aucune" → "Aucune expérience",
     to match AR "لا خبرة" (the bare "None" read as "nothing selected"). FR change needs review.
+
+- **2026-12-26 ("Ride with us" homepage).** New `ride.*` strings (EN/AR/FR), wording approved by KiTS on
+  2026-12-26 with the stage 1 plan; **AR/FR still to be read by a native speaker before launch.**
+  - Numbers are `{tokens}`: `{min}`/`{days}` from `src/data/homeStats.ts`, the crossing's `{km}`/`{days}`
+    from `src/data/crossing.ts`. `{days}` is preceded by a no-break space so the number and its unit never split.
+  - `ride.share.message` in Arabic is Lebanese dialect on purpose (it is sent from one friend to another).
+  - The guest quote in the crew chapter stays in English on AR/FR pages (`lang="en" dir="ltr"`).
+  - `hero.pause` / `hero.play` renamed `film.pause` / `film.play`. All other `hero.*` strings, and the
+    `home.*` strings only the previous homepage used, are gone; so are `cta.explore`, `cta.exploreTreks`,
+    `cta.readStory` and `cta.viewFullFaq`.
