@@ -1,5 +1,5 @@
-// Plays the looping films of the homepage and the ride pages (Film.astro) and keeps every pause button (FilmToggle.astro)
-// in step. Posters are enough on their own: nothing here runs without motion, on Save-Data or 2G.
+// Plays the looping films of the homepage and the ride pages (Film.astro) and keeps
+// every pause button (FilmToggle.astro) in step. Posters are enough on their own: nothing here runs without motion, on Save-Data or 2G.
 import { PHONE_MEDIA, SCRUB_MEDIA } from "../../data/rideMedia";
 import { track } from "./track";
 
@@ -10,6 +10,7 @@ interface NetworkInfo {
 
 const LOAD_MARGIN = "300px 0px";
 const STAY = 200; // ms a film must stay near before it downloads, so flinging past costs nothing
+const FAST = 0.25; // screens scrolled in that time: still flinging (a busy phone may be late to notice), wait again
 const PLAY_THRESHOLD = 0.25;
 
 export function motionAllowed(): boolean {
@@ -107,8 +108,12 @@ export function initFilms(root: ParentNode): void {
           attach(v);
           if (visible.has(v)) play(v);
         };
+        const settle = (from: number): void => {
+          const next = (): void => (Math.abs(window.scrollY - from) > FAST * innerHeight ? settle(window.scrollY) : load());
+          waiting.set(v, window.setTimeout(next, STAY));
+        };
         if (v.dataset.film === "eager") load();
-        else waiting.set(v, window.setTimeout(load, STAY));
+        else settle(window.scrollY);
       }
     },
     { rootMargin: LOAD_MARGIN },
