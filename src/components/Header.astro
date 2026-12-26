@@ -34,7 +34,7 @@ const current = (itemRoute: string) => (route === itemRoute ? "page" : undefined
 const telHref = (phone: string) => `tel:${phone.replace(/\s+/g, "")}`;
 ---
 
-<TopBar locale={locale} variant={isHome ? "announcement" : "utility"} />
+{!isHome && <TopBar locale={locale} />}
 
 {/* The <header> box keeps a constant layout height (--site-header-h); scroll states only change
     the visible bar inside it, so shrinking/hiding never shifts the page. States, set by the

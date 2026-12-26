@@ -2140,9 +2140,10 @@ test.describe("Phase 6 QA: metadata, 404, i18n chrome, a11y", () => {
   });
 
   test("top bar and phone action bar sit inside landmarks", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/trails/");
+    await expect(page.getByRole("complementary", { name: "Quick facts and contact" })).toContainText("info@cedarstrailriding.com");
     await page.setViewportSize({ width: 375, height: 667 });
-    await page.goto("/");
-    await expect(page.getByRole("complementary", { name: "Quick facts and contact" })).toContainText("Google");
     await expect(page.getByRole("navigation", { name: "Quick contact" })).toHaveAttribute("id", "sticky-cta");
   });
 });

@@ -20,6 +20,8 @@ interface Props {
   breadcrumbs?: { name: string; url: string }[];
   /** Home pages: preload the hero poster (LCP). */
   heroPreload?: boolean;
+  /** "ride": the bold look (src/styles/ride.css). Homepage only until stage 3 makes it site-wide. */
+  look?: "ride";
   /** 404 pages: noindex, no canonical/hreflang, switcher points at locale homes. */
   notFound?: boolean;
 }
@@ -31,10 +33,12 @@ const {
   breadcrumbs,
   heroPreload = false,
   notFound = false,
+  look,
 } = Astro.props;
 
 const t = useTranslations(locale);
 const isArabic = locale === "ar";
+const isRide = look === "ride";
 // Every page has its own title and description (src/data/pageMeta.ts); a missing entry or an
 // untranslated key fails the build rather than falling back to the home copy or to English.
 const meta = PAGE_META[route];
@@ -72,11 +76,11 @@ if (/tennessee/i.test(pageTitle) || /tennessee/i.test(pageDescription)) {
 ---
 
 <!doctype html>
-<html lang={locale} dir={DIR[locale]}>
+<html lang={locale} dir={DIR[locale]} data-look={look}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#3c4710" />
+    <meta name="theme-color" content={isRide ? "#232b0c" : "#3c4710"} />
     {noindex && <meta name="robots" content="noindex, nofollow" />}
     {/* Hosts serve only the root 404.html for any missing URL; send /ar/… and /fr/… misses on
         to their own locale's not-found page (same base path, so it works under /v2/ too). */}
@@ -101,11 +105,14 @@ if (/tennessee/i.test(pageTitle) || /tennessee/i.test(pageDescription)) {
           <link rel="preload" as="image" type="image/webp" href={withBase(p.href)} media={p.media} fetchpriority="high" />
         ))
     }
-    {/* Every page gets all four @font-face sets (unicode-range keeps unused ones from
-        downloading); only the current script's display + body faces are preloaded. */}
-    <Font cssVariable="--font-fraunces" preload={isArabic ? false : [{ subset: "latin", style: "normal" }]} />
-    <Font cssVariable="--font-inter" preload={isArabic ? false : [{ subset: "latin" }]} />
-    <Font cssVariable="--font-el-messiri" preload={isArabic ? [{ subset: "arabic" }] : false} />
+    {/* Every page gets all the @font-face sets (unused ones never download); only the faces this
+        page's look and script use are preloaded. */}
+    <Font cssVariable="--font-fraunces" preload={isArabic || isRide ? false : [{ subset: "latin", style: "normal" }]} />
+    <Font cssVariable="--font-inter" preload={isArabic || isRide ? false : [{ subset: "latin" }]} />
+    <Font cssVariable="--font-el-messiri" preload={isArabic && !isRide ? [{ subset: "arabic" }] : false} />
+    <Font cssVariable="--font-sofia-cond" preload={isRide && !isArabic ? [{ subset: "latin" }] : false} />
+    <Font cssVariable="--font-sofia" preload={isRide && !isArabic ? [{ subset: "latin" }] : false} />
+    <Font cssVariable="--font-lalezar" preload={isRide && isArabic ? [{ subset: "arabic" }] : false} />
     <Font cssVariable="--font-plex-arabic" preload={isArabic ? [{ subset: "arabic", weight: "400" }] : false} />
     <meta name="description" content={pageDescription} />
 

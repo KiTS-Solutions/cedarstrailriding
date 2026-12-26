@@ -1,0 +1,143 @@
+/* ===================================================================================== */
+/* "Ride with us" look: huge condensed lettering over sharp footage, dark olive and snow. */
+/* Scoped to html[data-look="ride"] (BaseLayout `look` prop): the homepage for now.       */
+/* Spec: docs/superpowers/specs/2026-12-26-ride-with-us-design.md § 8                     */
+/* ===================================================================================== */
+
+html[data-look="ride"] {
+  --night: #232b0c;
+  --olive: #59652f;
+  --snow: #f6f8f4;
+  --route: #e0662f; /* the route line and small accents only */
+  --ride-ink: #1b2109;
+
+  --font-display: var(--font-sofia-cond);
+  --font-body: var(--font-sofia);
+  --type-xl: clamp(6.6rem, 22.5vw, 27rem);
+  --type-lg: clamp(4.2rem, 11.5vw, 13rem);
+  --type-md: clamp(3.2rem, 7.4vw, 8.4rem);
+  --type-leading: 0.82;
+  --type-tracking: -0.012em;
+  --type-weight: 900;
+  --gutter: clamp(1.25rem, 4vw, 4.5rem);
+
+  background-color: var(--night);
+  font-synthesis: none;
+}
+/* Lalezar comes in one weight that is already heavy, and runs wider than the condensed Latin. */
+html[data-look="ride"][dir="rtl"] {
+  --font-display: var(--font-lalezar);
+  --font-body: var(--font-plex-arabic);
+  --type-xl: clamp(4.75rem, 16.2vw, 19.4rem);
+  --type-lg: clamp(3rem, 8.3vw, 9.4rem);
+  --type-md: clamp(2.3rem, 5.3vw, 6rem);
+  --type-leading: 1.15;
+  --type-tracking: 0;
+  --type-weight: 400;
+}
+
+html[data-look="ride"] body {
+  background-color: var(--night);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Lettering. html-prefixed so the RTL heading rules in global.css can't outrank it. */
+html[data-look="ride"] :is(.ride-xl, .ride-lg, .ride-md) {
+  font-family: var(--font-display);
+  font-weight: var(--type-weight);
+  letter-spacing: var(--type-tracking);
+  line-height: var(--type-leading);
+  text-wrap: balance;
+}
+html[data-look="ride"] .ride-xl {
+  font-size: var(--type-xl);
+}
+html[data-look="ride"] .ride-lg {
+  font-size: var(--type-lg);
+}
+html[data-look="ride"] .ride-md {
+  font-size: var(--type-md);
+}
+html[data-look="ride"] .ride-body {
+  font-size: clamp(1.1rem, 1.4vw, 1.5rem);
+  line-height: 1.45;
+}
+html[data-look="ride"][dir="rtl"] .ride-body {
+  line-height: 1.7;
+}
+
+/* One screen (or more) of the story. overflow-clip, never hidden: hidden would make a scroll
+   container and break the sticky children. */
+.ride-chapter {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow: clip;
+  color: var(--snow);
+  background-color: var(--night);
+}
+.ride-pad {
+  padding-inline: var(--gutter);
+}
+
+.ride-btn {
+  display: inline-flex;
+  min-height: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.8em 1.5em;
+  border-radius: 0.35rem;
+  background-color: var(--snow);
+  color: var(--ride-ink);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  transition: background-color var(--dur-1) ease;
+}
+.ride-btn:hover {
+  background-color: #fff;
+}
+html[data-look="ride"] :is(a, button, summary):focus-visible {
+  outline: 3px solid var(--route);
+  outline-offset: 3px;
+}
+
+/* Shared chrome in this look: the gold pills become plain olive and snow buttons. */
+html[data-look="ride"] :is(.btn-primary, .btn-secondary) {
+  border-radius: 0.35rem;
+}
+html[data-look="ride"] .btn-primary {
+  background-color: var(--olive);
+  color: var(--snow);
+}
+html[data-look="ride"] .btn-primary:hover {
+  background-color: var(--night);
+}
+
+html[data-look="ride"] .site-header__bar {
+  background-color: var(--night);
+  border-color: transparent;
+  color: var(--snow);
+}
+html[data-look="ride"] .site-header .site-header__bar :is(.site-logo, .nav-link, .icon-btn) {
+  color: inherit;
+}
+html[data-look="ride"] .site-header .nav-link::after {
+  background: var(--snow);
+}
+html[data-look="ride"] .site-header__bar::before {
+  background: linear-gradient(to bottom, rgb(20 26 6 / 0.55), rgb(20 26 6 / 0));
+}
+html[data-look="ride"] .site-header[data-state="top"][data-scrolled] .site-header__bar {
+  background-color: transparent;
+}
+html[data-look="ride"] .site-header[data-state="top"][data-scrolled] .site-header__bar::before {
+  opacity: 1;
+}
+html[data-look="ride"] .site-header .book-cta {
+  background-color: var(--snow);
+  color: var(--ride-ink);
+}
+html[data-look="ride"] .site-header .book-cta:hover {
+  background-color: #fff;
+}
