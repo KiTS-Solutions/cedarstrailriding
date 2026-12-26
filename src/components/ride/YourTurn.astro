@@ -1,0 +1,229 @@
+---
+// Chapter 5: the visitor's turn. Three plain questions, each opening a short price list. Native
+// <details name>, so one is open at a time and everything works without scripts. A fact the owner has
+// not given (level, length, price) is left out or "on request", never guessed.
+import { path, useTranslations, type Locale } from "../../i18n";
+import { formatDuration, usd, type Trail } from "../../data/trails";
+import { rideHref, yourTurn } from "../../data/yourTurn";
+
+interface Props {
+  locale: Locale;
+}
+
+type Row = { name: string; english: boolean; length: string | null; note: string | null; price: number | null; href: string };
+
+const { locale } = Astro.props;
+const t = useTranslations(locale);
+
+const level: Record<NonNullable<Trail["difficulty"]>, string> = {
+  "Beginner-Friendly": t("chip.beginner"),
+  "Scenic Ride": t("chip.scenic"),
+  "Adventure/Challenging": t("chip.adventure"),
+};
+
+const lengthOf = (trail: Trail): string | null => {
+  if (trail.durationMinutes !== null) return formatDuration(trail.durationMinutes, t);
+  if (!trail.duration) return null;
+  const key = `trail.${trail.id}.duration`;
+  return t(key) === key ? trail.duration : t(key);
+};
+const rideRow = (trail: Trail): Row => ({
+  name: trail.name,
+  english: true,
+  length: lengthOf(trail),
+  note: trail.difficulty && level[trail.difficulty],
+  price: trail.priceUsd,
+  href: rideHref(trail),
+});
+const groupRow = (offer: (typeof yourTurn.group)[number]): Row => {
+  const base = { english: false, price: offer.priceUsd, href: offer.href };
+  if (offer.name) return { ...base, name: offer.name, english: true, length: null, note: null };
+  if (offer.key === "hiking") return { ...base, name: t("groups.hiking"), length: null, note: t("groups.hikingNote") };
+  return {
+    ...base,
+    name: offer.minutes === null ? t(`groups.events.${offer.key}`) : t("ride.turn.groupRide"),
+    length: offer.minutes === null ? null : formatDuration(offer.minutes, t),
+    note: offer.includesMeals ? t("groups.events.includes") : null,
+  };
+};
+
+const choices = [
+  { question: t("ride.turn.first"), rows: yourTurn.first.map(rideRow) },
+  { question: t("ride.turn.ride"), rows: yourTurn.ride.map(rideRow) },
+  { question: t("ride.turn.group"), rows: yourTurn.group.map(groupRow) },
+];
+---
+
+<section id="trails" class="turn ride-pad" data-chapter="turn">
+  <h2 class="ride-md">{t("ride.turn.title")}</h2>
+  {
+    choices.map(({ question, rows }, i) => (
+      <details name="your-turn" open={i === 0}>
+        <summary class="ride-lg">{question}</summary>
+        <ul class="ride-body">
+          {rows.map((row) => (
+            <li>
+              <a href={path(row.href, locale)}>
+                <span class="name">{row.english ? <bdi dir="ltr">{row.name}</bdi> : row.name}</span>
+                {row.length && <span class="length">{row.length}</span>}
+                {row.note && <span class="note">{row.note}</span>}
+                <span class="price">
+                  {row.price === null ? (
+                    t("price.onRequest")
+                  ) : (
+                    <>
+                      <bdi dir="ltr">{usd(row.price)}</bdi> <small>{t("price.perPerson")}</small>
+                    </>
+                  )}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </details>
+    ))
+  }
+  <a href={path("/trails/", locale)} class="ride-btn all">{t("ride.turn.all")}</a>
+</section>
+
+<style>
+  .turn {
+    position: relative;
+    min-height: 100vh;
+    min-height: 100svh;
+    padding-block: clamp(4rem, 12svh, 8rem);
+    background-color: var(--snow);
+    color: var(--ride-ink);
+  }
+  h2 {
+    margin-bottom: clamp(1rem, 3svh, 2rem);
+    color: var(--olive);
+  }
+
+  details {
+    border-top: 2px solid var(--ride-ink);
+  }
+  details:last-of-type {
+    border-bottom: 2px solid var(--ride-ink);
+  }
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: 0.14em 0.2em;
+    cursor: pointer;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  /* A plus that turns into a minus. */
+  summary::after {
+    content: "";
+    flex: none;
+    width: 0.36em;
+    height: 0.36em;
+    background:
+      linear-gradient(currentColor 0 0) center / 100% 0.07em no-repeat,
+      linear-gradient(currentColor 0 0) center / 0.07em 100% no-repeat;
+  }
+  details[open] > summary::after {
+    background-size: 100% 0.07em, 0 0;
+  }
+  details:not([open]) > summary:hover {
+    color: var(--olive);
+  }
+  summary:focus-visible,
+  li a:focus-visible {
+    outline: 3px solid var(--ride-ink);
+    outline-offset: 2px;
+  }
+
+  ul {
+    padding-bottom: clamp(1.25rem, 4svh, 2.5rem);
+  }
+  li {
+    border-top: 1px solid rgb(27 33 9 / 0.22);
+  }
+  li a {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 2.4fr) minmax(0, 4fr) minmax(0, 3fr);
+    align-items: baseline;
+    gap: 0.1rem 1.25rem;
+    padding-block: 0.85rem;
+  }
+  li a:hover {
+    background-color: rgb(89 101 47 / 0.12);
+  }
+  .name {
+    grid-column: 1;
+    font-size: 1.2em;
+    font-weight: 700;
+  }
+  .length {
+    grid-column: 2;
+  }
+  .note {
+    grid-column: 3;
+  }
+  .price {
+    grid-column: 4;
+    grid-row: 1;
+    text-align: end;
+    font-weight: 700;
+  }
+  .price small {
+    font-size: 0.8em;
+    font-weight: 400;
+  }
+  .all {
+    margin-top: clamp(2rem, 6svh, 3.5rem);
+    background-color: var(--night);
+    color: var(--snow);
+  }
+  .all:hover {
+    background-color: var(--olive);
+  }
+  /* Phones: name and price first, the rest under them. */
+  @media (max-width: 767px) {
+    li a {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+    .name {
+      grid-column: 1 / 3;
+    }
+    .length {
+      grid-column: 1;
+      grid-row: 2;
+    }
+    .note {
+      grid-column: auto / span 2;
+      grid-row: 2;
+    }
+    .price {
+      grid-area: 1 / 3 / span 2;
+    }
+    .price small {
+      display: block;
+    }
+  }
+
+  @supports (interpolate-size: allow-keywords) {
+    @media (prefers-reduced-motion: no-preference) {
+      details {
+        interpolate-size: allow-keywords;
+      }
+      details::details-content {
+        block-size: 0;
+        overflow: clip;
+        transition:
+          block-size var(--dur-2) var(--ease-out-soft),
+          content-visibility var(--dur-2) allow-discrete;
+      }
+      details[open]::details-content {
+        block-size: auto;
+      }
+    }
+  }
+</style>

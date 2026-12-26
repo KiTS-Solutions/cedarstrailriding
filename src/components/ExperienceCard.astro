@@ -2,6 +2,8 @@
 import { withBase } from "../i18n";
 
 interface Props {
+  /** Anchor for links from the homepage. */
+  id?: string;
   name: string;
   audience?: string;
   /** Position in its list, shown as a small "01" index above the title. */
@@ -12,11 +14,11 @@ interface Props {
   image?: string;
 }
 
-const { name, audience, index, headingLevel = 2, image } = Astro.props;
+const { id, name, audience, index, headingLevel = 2, image } = Astro.props;
 const Heading = headingLevel === 2 ? "h2" : "h3";
 ---
 
-<article class="card flex h-full flex-col overflow-hidden" data-reveal>
+<article id={id} class="card flex h-full flex-col overflow-hidden" data-reveal>
   {
     image && (
       <div class="aspect-[16/10] overflow-hidden bg-cedar-deep">

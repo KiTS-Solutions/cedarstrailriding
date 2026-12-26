@@ -25,6 +25,7 @@ html[data-look="ride"] {
 
   background-color: var(--night);
   font-synthesis: none;
+  scroll-padding-top: 0; /* chapters fill the screen, and the header is away while scrolling down */
 }
 /* Lalezar comes in one weight that is already heavy, and runs wider than the condensed Latin. */
 html[data-look="ride"][dir="rtl"] {
@@ -203,6 +204,9 @@ html[data-look="ride"] .site-header[data-state="top"][data-scrolled] .site-heade
 }
 html[data-look="ride"] .site-header[data-state="top"][data-scrolled] .site-header__bar::before {
   opacity: 1;
+}
+html[data-look="ride"] .site-header[data-hidden] .site-header__bar {
+  box-shadow: none; /* or its shadow falls on the top of the chapter */
 }
 html[data-look="ride"] .site-header .book-cta {
   background-color: var(--snow);

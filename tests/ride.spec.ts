@@ -393,3 +393,73 @@ test.describe("Crossing", () => {
     await expect(chapter(page, "crossing").locator("[data-stop=tyre] text")).toHaveText("صور");
   });
 });
+
+test.describe("Your turn", () => {
+  const turn = (page: Page) => chapter(page, "turn");
+  const row = (page: Page, name: string) => turn(page).locator("a", { hasText: name });
+
+  test("three choices, the first one open, one at a time", async ({ page }) => {
+    await page.goto("/");
+    const choices = turn(page).locator("details");
+    await expect(choices.locator("summary")).toHaveText(["First time?", "I ride.", "We're a group."]);
+    const open = () => choices.evaluateAll((els) => els.map((e) => (e as HTMLDetailsElement).open));
+    expect(await open()).toEqual([true, false, false]);
+    await choices.nth(2).locator("summary").click();
+    await expect.poll(open).toEqual([false, false, true]);
+    await choices.nth(1).locator("summary").focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(open).toEqual([false, true, false]);
+  });
+
+  test("each ride shows its length, level and price, and nothing the owner has not given", async ({ page }) => {
+    await page.goto("/");
+    const text = async (name: string) => (await row(page, name).innerText()).replace(/\s+/g, " ").trim();
+    expect(await text("Wild Pines")).toBe("Wild Pines 1 h Beginner-Friendly $40 per person");
+    expect(await text("Mini Trail")).toBe("Mini Trail 40 min $30 per person");
+    await turn(page).locator("summary", { hasText: "I ride." }).click();
+    await expect(row(page, "Rocky Trail")).toContainText("Adventure / Challenging");
+    expect(await text("Barouk Cedars Trail")).toBe("Barouk Cedars Trail Price on request");
+    expect(await text("Marj Bisri Trail")).toBe("Marj Bisri Trail 1 to 3 days Price on request");
+    await turn(page).locator("summary", { hasText: "We're a group." }).click();
+    await expect(turn(page).locator("details[open] a")).toHaveCount(8);
+    expect(await text("Half day")).toBe("Half day Includes meals & transportation $140 per person");
+    await expect(row(page, "Hiking with horses")).toContainText("Price on request");
+  });
+
+  for (const base of ["/", "/ar/", "/fr/"]) {
+    test(`every link lands on its own ride (${base})`, async ({ page, request }) => {
+      await page.goto(base);
+      const hrefs = await turn(page).locator("a").evaluateAll((as) => as.map((a) => a.getAttribute("href")!));
+      expect(hrefs.length).toBe(3 + 4 + 8 + 1);
+      const pages = new Map<string, string>();
+      for (const href of hrefs) {
+        const [route, id] = href.split("#") as [string, string?];
+        expect(route.startsWith(base), href).toBe(true);
+        if (!pages.has(route)) {
+          const res = await request.get(route);
+          expect(res.status(), route).toBeLessThan(400);
+          pages.set(route, await res.text());
+        }
+        if (id) expect(pages.get(route)!, href).toContain(`id="${id}"`);
+      }
+    });
+  }
+
+  test("Arabic prices keep the dollar sign on its side", async ({ page }) => {
+    await page.goto("/ar/");
+    await expect(row(page, "Wild Pines").locator('bdi[dir="ltr"]', { hasText: "$40" })).toHaveCount(1);
+    await expect(row(page, "Wild Pines").locator('bdi[dir="ltr"]', { hasText: "Wild Pines" })).toHaveCount(1);
+  });
+
+  test.describe("without JavaScript", () => {
+    test.use({ javaScriptEnabled: false });
+    test("every choice still opens", async ({ page }) => {
+      await page.goto("/");
+      for (const [choice, ride] of [["I ride.", "Rocky Trail"], ["We're a group.", "Full day"]] as const) {
+        // By keyboard: Playwright's click waits for animation frames, which stall with scripts off.
+        await turn(page).locator("summary", { hasText: choice }).press("Enter");
+        await expect(row(page, ride)).toBeVisible();
+      }
+    });
+  });
+});
