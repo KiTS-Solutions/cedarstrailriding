@@ -10,7 +10,7 @@ interface NetworkInfo {
 
 const LOAD_MARGIN = "300px 0px";
 const STAY = 200; // ms a film must stay near before it downloads, so flinging past costs nothing
-const FAST = 0.25; // screens scrolled in that time: still flinging (a busy phone may be late to notice), wait again
+const FAST = 1; // screens scrolled in that time: still flinging (a busy phone may be late to notice), wait again
 const PLAY_THRESHOLD = 0.25;
 
 export function motionAllowed(): boolean {

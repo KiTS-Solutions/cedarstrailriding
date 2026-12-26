@@ -986,6 +986,9 @@ test.describe("Analytics consent @consent", () => {
 
 test.describe("Phase 6 QA: metadata, 404, i18n chrome, a11y", () => {
   const ROUTES = ["/", "/trails/", "/treks/", "/groups/", "/horses/", "/about/", "/gallery/", "/faq/", "/contact/", "/privacy/"];
+  const RIDES = (JSON.parse(readFileSync("brief/05_site_facts.json", "utf8")) as { offerings: { trail_rides: { name: string }[] } }).offerings.trail_rides.map(
+    ({ name }) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+  );
   const LOCS = [
     { code: "en", prefix: "" },
     { code: "ar", prefix: "/ar" },
@@ -1004,9 +1007,15 @@ test.describe("Phase 6 QA: metadata, 404, i18n chrome, a11y", () => {
     };
   };
 
+  const jpegSize = (jpg: Buffer): [number, number] => {
+    let i = 2;
+    while (i < jpg.length && !(jpg[i] === 0xff && jpg[i + 1]! >= 0xc0 && jpg[i + 1]! <= 0xc2)) i += 2 + jpg.readUInt16BE(i + 2);
+    return [jpg.readUInt16BE(i + 7), jpg.readUInt16BE(i + 5)];
+  };
+
   test("every page has its own title and description, translated, EN titles ≤ 60 chars", async ({ request }) => {
     const seenDesc = new Map<string, string>();
-    for (const route of ROUTES) {
+    for (const route of [...ROUTES, ...RIDES.map((id) => `/trails/${id}/`)]) {
       const en = await headOf(request, route);
       for (const { code, prefix } of LOCS) {
         const url = `${prefix}${route}`;
@@ -1045,10 +1054,25 @@ test.describe("Phase 6 QA: metadata, 404, i18n chrome, a11y", () => {
       expect((meta("property", "og:image:alt")[0] ?? "").length, url).toBeGreaterThan(20);
     }
     // The declared size is the real one.
-    const jpg = readFileSync(fileURLToPath(new URL("../public/og-image.jpg", import.meta.url)));
-    let i = 2;
-    while (i < jpg.length && !(jpg[i] === 0xff && jpg[i + 1]! >= 0xc0 && jpg[i + 1]! <= 0xc2)) i += 2 + jpg.readUInt16BE(i + 2);
-    expect([jpg.readUInt16BE(i + 7), jpg.readUInt16BE(i + 5)]).toEqual([1200, 630]);
+    expect(jpegSize(readFileSync(fileURLToPath(new URL("../public/og-image.jpg", import.meta.url))))).toEqual([1200, 630]);
+  });
+
+  test("every ride page has its own share image, 1200×630, described in the page's language", async ({ request }) => {
+    for (const id of RIDES) {
+      for (const { code, prefix } of LOCS) {
+        const url = `${prefix}/trails/${id}/`;
+        const { meta } = await headOf(request, url);
+        const image = meta("property", "og:image")[0]!;
+        expect(new URL(image).pathname, url).toBe(`/images/share/${id}.jpg`);
+        const alt = meta("property", "og:image:alt")[0]!;
+        expect(meta("name", "twitter:image:alt"), url).toEqual([alt]);
+        if (code === "ar") expect(alt, url).toMatch(/[؀-ۿ]/);
+        if (code !== "en") continue;
+        const res = await request.get(new URL(image).pathname);
+        expect(res.status(), image).toBe(200);
+        expect(jpegSize(await res.body()), image).toEqual([1200, 630]);
+      }
+    }
   });
 
   test("missing pages get a noindex 404 in the visitor's language", async ({ page, request }) => {
