@@ -29,13 +29,14 @@ const t = useTranslations(Astro.props.locale);
   .film-toggle {
     position: absolute;
     z-index: 3;
-    inset-block-end: clamp(1rem, 3svh, 2rem);
+    inset-block-end: calc(clamp(1rem, 3svh, 2rem) + var(--phone-bar, 0rem));
     inset-inline-end: calc(var(--gutter) - 0.6875rem);
     display: grid;
     place-items: center;
     width: 2.75rem;
     height: 2.75rem;
     border-radius: 0.35rem;
+    background-color: rgb(20 26 6 / 0.45);
     color: var(--snow);
     cursor: pointer;
   }
@@ -43,7 +44,7 @@ const t = useTranslations(Astro.props.locale);
     display: none;
   }
   .film-toggle:hover {
-    background-color: rgb(20 26 6 / 0.45);
+    background-color: rgb(20 26 6 / 0.8);
   }
   .film-toggle__play,
   .film-toggle[data-paused] .film-toggle__pause {

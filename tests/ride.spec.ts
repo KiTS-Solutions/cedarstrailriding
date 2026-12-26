@@ -243,3 +243,43 @@ test.describe("Crew", () => {
     await expect(chapter(page, "crew").locator("cite")).toHaveText("تقييم على Google، تموز 2025");
   });
 });
+
+test.describe("Ride", () => {
+  const shots = [
+    ["pines", "Into the pines."],
+    ["river", "Along the river."],
+    ["ridge", "Up on the ridge."],
+    ["snow", "Even in the snow."],
+  ];
+  for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    test(`four full-screen shots in order, each with its line and film (${size.width})`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.goto("/");
+      const found = await chapter(page, "ride").locator("[data-shot]").evaluateAll((els) =>
+        els.map((e) => ({
+          name: (e as HTMLElement).dataset.shot,
+          line: e.querySelector("h2")?.textContent?.trim(),
+          films: e.querySelectorAll("video[data-film]").length,
+          height: e.getBoundingClientRect().height,
+        })),
+      );
+      expect(found.map((f) => [f.name, f.line])).toEqual(shots);
+      for (const f of found) {
+        expect(f.films).toBe(1);
+        expect(f.height).toBeGreaterThanOrEqual(size.height);
+      }
+    });
+  }
+
+  test("the next shot slides over the last, and never more than two films play", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    await scrollScene(page, "[data-shot=river]", 0);
+    const top = (shot: string) => page.locator(`[data-shot=${shot}]`).evaluate((e) => Math.round(e.getBoundingClientRect().top));
+    await page.evaluate(() => scrollBy({ top: innerHeight / 2, behavior: "instant" }));
+    await expect.poll(() => top("river")).toBe(0); // still pinned
+    expect(await top("ridge")).toBe(450); // half way over it
+    const playing = () => page.locator("video[data-film]").evaluateAll((vs) => vs.filter((v) => !(v as HTMLVideoElement).paused).length);
+    await expect.poll(playing).toBeLessThanOrEqual(2);
+  });
+});

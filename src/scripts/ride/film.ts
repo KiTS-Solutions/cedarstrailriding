@@ -93,25 +93,35 @@ export function initFilms(root: ParentNode): void {
     },
     { rootMargin: LOAD_MARGIN },
   );
+  const seen = (v: HTMLVideoElement, onScreen: boolean): void => {
+    if (onScreen) {
+      visible.add(v);
+      play(v);
+    } else {
+      visible.delete(v);
+      v.pause();
+    }
+  };
   const player = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries) {
-        const v = e.target as HTMLVideoElement;
-        if (e.isIntersecting) {
-          visible.add(v);
-          play(v);
-        } else {
-          visible.delete(v);
-          v.pause();
-        }
-      }
-    },
+    (entries) => entries.forEach((e) => seen(e.target as HTMLVideoElement, e.isIntersecting)),
     { threshold: PLAY_THRESHOLD },
+  );
+  // A pinned screen (.ride-cover) stays in place under the chapter sliding over it, so "on screen" is
+  // no test for "seen". Its track crosses the bottom edge of the window exactly until it is covered.
+  const coverPlayer = new IntersectionObserver(
+    (entries) =>
+      entries.forEach((e) => {
+        const v = e.target.querySelector<HTMLVideoElement>("video[data-film]");
+        if (v) seen(v, e.isIntersecting);
+      }),
+    { rootMargin: "-99% 0px 0px 0px" },
   );
   const watch = (v: HTMLVideoElement): void => {
     v.addEventListener("playing", () => (v.dataset.playing = "true"));
     loader.observe(v);
-    player.observe(v);
+    const cover = v.closest(".ride-cover");
+    if (cover) coverPlayer.observe(cover);
+    else player.observe(v);
   };
 
   afterLoad(() => films.filter((v) => v.dataset.film === "eager").forEach(watch));

@@ -21,6 +21,7 @@ html[data-look="ride"] {
   --type-tracking: -0.012em;
   --type-weight: 900;
   --gutter: clamp(1.25rem, 4vw, 4.5rem);
+  --phone-bar: 0rem; /* height of the Book / WhatsApp / Call bar where it shows (StickyCta.astro) */
 
   background-color: var(--night);
   font-synthesis: none;
@@ -51,6 +52,11 @@ html[data-look="ride"][lang="fr"] {
   }
   html[data-look="ride"][dir="rtl"] {
     --type-xl: min(29vw, 11rem);
+  }
+}
+@media (max-width: 639px) {
+  html[data-look="ride"] {
+    --phone-bar: calc(4.5rem + env(safe-area-inset-bottom));
   }
 }
 /* Phones on their side. */
@@ -204,4 +210,21 @@ html[data-look="ride"] .site-header .book-cta {
 }
 html[data-look="ride"] .site-header .book-cta:hover {
   background-color: #fff;
+}
+
+/* The phone action bar, in the look's colours. No blur: it sits over moving footage. */
+html[data-look="ride"] .sticky-cta {
+  border-color: rgb(246 248 244 / 0.15);
+  background-color: var(--night);
+  backdrop-filter: none;
+}
+html[data-look="ride"] .sticky-cta a {
+  border: 1px solid rgb(246 248 244 / 0.4);
+  background-color: transparent !important;
+  color: var(--snow) !important;
+}
+html[data-look="ride"] .sticky-cta a:first-child {
+  border-color: var(--snow);
+  background-color: var(--snow) !important;
+  color: var(--ride-ink) !important;
 }
