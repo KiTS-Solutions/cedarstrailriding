@@ -143,7 +143,7 @@ backend, hosted on HostGator. Full context: `brief/README.md` and `brief/HANDOFF
   Rules:
   - **Type:** `ride-xl/lg/md/body` classes only; sizes are capped by screen height as well as width and
     set per language in `ride.css`. Words never cover a rider, horse, face, town name or the pause
-    button: `tests/ride.spec.ts` checks this at 8 sizes in 3 languages. Change copy, then run it.
+    button: `tests/ride.spec.ts` checks this at 17 sizes in 3 languages. Change copy, then run it.
   - **Films:** `Film.astro` + `scripts/ride/film.ts`. Every film has a poster that is the finished
     fallback (reduced motion, Save-Data, refused autoplay, failed download). At most two play at once,
     nothing below the opening is fetched before the first scroll, and one pause button stills them all.

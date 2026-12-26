@@ -32,7 +32,7 @@ const dir = locale === "ar" ? "rtl" : "ltr";
     <img
       src={withBase(`${photo.src}-1600.webp`)}
       srcset={`${withBase(`${photo.src}-800.webp`)} 800w, ${withBase(`${photo.src}-1600.webp`)} 1600w`}
-      sizes="(max-width: 767px) 170vw, 100vw"
+      sizes="(max-width: 767px) and (orientation: portrait) 170vw, 100vw"
       width={photo.width}
       height={photo.height}
       alt={t("gallery.alt.photo-three-riders")}
@@ -92,6 +92,21 @@ const dir = locale === "ar" ? "rtl" : "ltr";
       padding-inline-end: calc(var(--gutter) + 2.75rem); /* the pause button */
     }
   }
+  /* Phones on their side: one line above the rider, one below. */
+  @media (max-height: 480px) {
+    .wave-screen {
+      padding-block: 1rem;
+    }
+    .wave-screen h2 {
+      font-size: min(24svh, var(--type-lg));
+    }
+    .wave-screen p {
+      font-size: 11svh;
+    }
+    :global([dir="rtl"]) .wave-screen p {
+      font-size: 9svh;
+    }
+  }
   .wave-toggle {
     display: contents;
   }
@@ -115,7 +130,7 @@ const dir = locale === "ar" ? "rtl" : "ltr";
   .friends {
     height: 100vh;
     height: 100svh;
-    padding-top: clamp(2.6rem, 7svh, 4.5rem);
+    padding-top: clamp(1rem, 7svh, 4.5rem);
     background-color: #92b1df;
   }
   .friends::after {
@@ -128,6 +143,10 @@ const dir = locale === "ar" ? "rtl" : "ltr";
     position: relative;
     z-index: 2;
     max-width: 11em;
+    font-size: min(var(--type-md), 13.5svh);
+  }
+  :global([dir="rtl"]) .friends h2 {
+    font-size: min(var(--type-md), 9.5svh);
   }
   /* The tallest rider is on the right, where Arabic starts: those words go over the low left side. */
   @media (orientation: landscape) {
@@ -138,14 +157,15 @@ const dir = locale === "ar" ? "rtl" : "ltr";
   }
   .friends img {
     position: absolute;
-    /* Lower on wider screens, where the photo would otherwise reach up into the words. */
-    inset: auto 0 calc(-6vw - max(0px, 100vw - 160svh) * 0.3);
+    /* Lower on wider screens: the middle rider's helmet (46.6% up the photo) stays below 32% of the
+       screen, under the words. */
+    inset: auto 0 min(-6vw, 68svh - 46.6vw);
     width: 100%;
     max-width: none;
     height: auto;
     mask-image: linear-gradient(transparent, #000 14%);
   }
-  @media (max-width: 767px) {
+  @media (max-width: 767px) and (orientation: portrait) {
     .friends img {
       inset: 0;
       height: 100%;

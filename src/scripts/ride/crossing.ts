@@ -8,6 +8,9 @@ const FADE = 0.04; // share of the scene a caption fades over
 
 export function initCrossing(section: HTMLElement): void {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  // The tall section behind the ride sits in a `scripting` media query (Crossing.astro). Browsers that
+  // don't know it (Safari 16) have nothing to scroll through, so they keep the finished map.
+  if (!matchMedia("(scripting: enabled)").matches) return;
   const svg = section.querySelector<SVGSVGElement>("svg");
   const [confirmed, planned] = section.querySelectorAll<SVGPathElement>("[data-route]");
   const km = section.querySelector<HTMLElement>("[data-km]");

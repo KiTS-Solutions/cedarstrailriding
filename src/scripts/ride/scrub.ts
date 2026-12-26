@@ -21,6 +21,8 @@ export function initScrub(scene: HTMLElement): void {
 
   // The file runs backwards (scripts/encode-ride.sh), so scrolling down counts down.
   const wanted = (v: HTMLVideoElement): number => (1 - clamp((progress - HOLD) / MOVE)) * (v.duration - FRAME);
+  // WebKit can report the first frame before the length: a wrong target then would seek for ever.
+  const lengthKnown = (v: HTMLVideoElement): boolean => Number.isFinite(v.duration) && v.duration > FRAME;
   // One seek at a time: asking again before `seeked` makes browsers drop frames.
   const step = (): void => {
     if (!video || !ready || video.seeking) return;
@@ -36,14 +38,23 @@ export function initScrub(scene: HTMLElement): void {
   });
 
   if (!video || !media.matches || !motionAllowed()) return;
+  const settle = (): void => {
+    // `seeked` can arrive while the video still calls itself seeking (WebKit): look again next frame.
+    if (video.seeking) requestAnimationFrame(settle);
+    else step();
+  };
   video.addEventListener("seeked", () => {
+    if (!ready) return;
     video.dataset.playing = "true"; // frame 0 is the far end of the shot, so only show it from here
-    step();
+    settle();
   });
-  video.addEventListener("loadeddata", () => {
+  const start = (): void => {
+    if (ready || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !lengthKnown(video)) return;
     ready = true;
     video.currentTime = wanted(video);
-  });
+  };
+  video.addEventListener("loadeddata", start);
+  video.addEventListener("durationchange", start);
   // Fetched whole, so every frame is at hand: seeking a streamed clip waits on the network.
   const load = async (): Promise<void> => {
     try {

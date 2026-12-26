@@ -26,7 +26,7 @@ export const PHONE_MEDIA = "(max-width: 767px) and (orientation: portrait)";
 
 /** Where scrolling moves the crew film (scrub.ts); everywhere else it plays by itself. Crew.astro's CSS
     pins the scene under the same condition. */
-export const SCRUB_MEDIA = "(min-width: 768px) and (pointer: fine)";
+export const SCRUB_MEDIA = "(min-width: 768px) and (pointer: fine) and (scripting: enabled)";
 
 /** Head preloads for the opening poster, the home page's LCP image. */
 export const openingPosterPreloads = [

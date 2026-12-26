@@ -88,6 +88,8 @@ const sub = fill(t("ride.open.sub"), {
 </style>
 
 <script>
+  import { initCoveredFocus } from "../../scripts/ride/focus";
   import { trackCtas } from "../../scripts/ride/track";
   trackCtas(document);
+  initCoveredFocus(document);
 </script>

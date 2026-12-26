@@ -25,6 +25,7 @@ html[data-look="ride"] {
 
   background-color: var(--night);
   font-synthesis: none;
+  scroll-behavior: auto; /* links jump: gliding past a dozen screens is a blur, and loads their films */
   scroll-padding-top: 0; /* chapters fill the screen, and the header is away while scrolling down */
 }
 /* Lalezar comes in one weight that is already heavy, and runs wider than the condensed Latin. */

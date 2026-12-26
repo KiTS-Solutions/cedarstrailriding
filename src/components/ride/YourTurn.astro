@@ -86,6 +86,20 @@ const choices = [
   <a href={path("/trails/", locale)} class="ride-btn all">{t("ride.turn.all")}</a>
 </section>
 
+<script>
+  // Opening a question closes the one above it, which would pull the tapped one up and off a phone's
+  // screen. Keep it where it was tapped.
+  document.querySelectorAll<HTMLElement>("[data-chapter=turn] summary").forEach((summary) => {
+    summary.addEventListener("click", () => {
+      const before = summary.getBoundingClientRect().top;
+      requestAnimationFrame(() => {
+        const moved = summary.getBoundingClientRect().top - before;
+        if (moved) window.scrollBy({ top: moved, behavior: "instant" });
+      });
+    });
+  });
+</script>
+
 <style>
   .turn {
     position: relative;
@@ -220,12 +234,11 @@ const choices = [
       details::details-content {
         block-size: 0;
         overflow: clip;
-        transition:
-          block-size var(--dur-2) var(--ease-out-soft),
-          content-visibility var(--dur-2) allow-discrete;
       }
+      /* Only opening slides: closing is instant, so the script above can hold the page still. */
       details[open]::details-content {
         block-size: auto;
+        transition: block-size var(--dur-2) var(--ease-out-soft);
       }
     }
   }

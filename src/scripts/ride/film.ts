@@ -9,6 +9,7 @@ interface NetworkInfo {
 }
 
 const LOAD_MARGIN = "300px 0px";
+const STAY = 200; // ms a film must stay near before it downloads, so flinging past costs nothing
 const PLAY_THRESHOLD = 0.25;
 
 export function motionAllowed(): boolean {
@@ -83,12 +84,21 @@ export function initFilms(root: ParentNode): void {
     });
   }
 
+  const waiting = new Map<HTMLVideoElement, number>();
   const loader = new IntersectionObserver(
     (entries) => {
       for (const e of entries) {
+        const v = e.target as HTMLVideoElement;
+        window.clearTimeout(waiting.get(v));
         if (!e.isIntersecting) continue;
-        loader.unobserve(e.target);
-        if (!paused) attach(e.target as HTMLVideoElement);
+        const load = (): void => {
+          loader.unobserve(v);
+          if (paused) return; // the play button attaches it
+          attach(v);
+          if (visible.has(v)) play(v);
+        };
+        if (v.dataset.film === "eager") load();
+        else waiting.set(v, window.setTimeout(load, STAY));
       }
     },
     { rootMargin: LOAD_MARGIN },
@@ -96,7 +106,7 @@ export function initFilms(root: ParentNode): void {
   const seen = (v: HTMLVideoElement, onScreen: boolean): void => {
     if (onScreen) {
       visible.add(v);
-      play(v);
+      if (v.getAttribute("src")) play(v); // otherwise the loader starts it
     } else {
       visible.delete(v);
       v.pause();

@@ -213,6 +213,10 @@ const plan = fill(t("ride.cross.plan"), { km: String(crossing.plannedKm), days: 
   .crossing[data-live] .stage .ride-lg {
     font-size: var(--type-lg);
   }
+  /* Shares the screen with the counter and the riders. */
+  .crossing[data-live] .stage .join {
+    font-size: var(--type-md);
+  }
   .crossing[data-live] svg {
     position: absolute;
     inset: 0;
@@ -227,8 +231,11 @@ const plan = fill(t("ride.cross.plan"), { km: String(crossing.plannedKm), days: 
   }
   /* French needs the longer lines to stay above the riders. */
   @media (orientation: landscape) {
-    :global(html[lang="fr"]) .crossing[data-live] .cap {
+    :global(html[lang="fr"]) .crossing[data-live] .cap:not(.end) {
       max-width: 11em;
+    }
+    :global(html[dir="rtl"]) .crossing[data-live] .join {
+      max-width: 10em;
     }
   }
   .crossing[data-live] .cap[data-off] {
@@ -260,6 +267,9 @@ const plan = fill(t("ride.cross.plan"), { km: String(crossing.plannedKm), days: 
     .crossing[data-live] .stage :is(.ride-lg, .end p) {
       font-size: 15svh;
     }
+    :global(html[dir="rtl"]) .crossing[data-live] .stage .join {
+      font-size: 10svh;
+    }
     .crossing[data-live] .stage .ride-xl {
       font-size: 24svh;
     }
@@ -288,7 +298,7 @@ const plan = fill(t("ride.cross.plan"), { km: String(crossing.plannedKm), days: 
   .crossing[data-live] [data-far] [data-stop]:not(.major) {
     opacity: 0;
   }
-  @media (orientation: portrait) {
+  @media (max-aspect-ratio: 3 / 2) {
     .crossing[data-live] [data-far] [data-stop="wadi-khaled"] text {
       text-anchor: end;
       transform: translateX(-28px);

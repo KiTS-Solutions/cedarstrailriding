@@ -464,6 +464,19 @@ test.describe("Your turn", () => {
   });
 });
 
+test.describe("Your turn, on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test("the question you tap stays under your thumb", async ({ page }) => {
+    await page.goto("/");
+    const question = chapter(page, "turn").locator("summary").nth(2);
+    await question.evaluate((el) => scrollTo({ top: scrollY + el.getBoundingClientRect().top - 208, behavior: "instant" }));
+    await question.tap();
+    await expect(chapter(page, "turn").locator("details").nth(2)).toHaveAttribute("open", "");
+    await page.waitForTimeout(700);
+    expect(Math.abs((await question.boundingBox())!.y - 208)).toBeLessThan(3);
+  });
+});
+
 test.describe("Sunset", () => {
   const sunset = (page: Page) => chapter(page, "sunset");
 
@@ -571,62 +584,149 @@ test.describe("The whole homepage", () => {
     });
   }
 
-  /** The boxes of each line of words in `selector`, tighter than the block they sit in. */
+  type Box = { what: string; left: number; right: number; top: number; bottom: number };
+  /** The lines of words now on screen in `selector`. A line's box is taller than its letters: trim it. */
   const words = (page: Page, selector: string) =>
     page.locator(selector).evaluateAll((els) =>
-      els.filter((el) => el.checkVisibility({ opacityProperty: true })).flatMap((el) => {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        return [...range.getClientRects()].map(({ left, right, top, bottom }) => ({ left, right, top, bottom }));
-      }),
+      els
+        .filter((el) => el.checkVisibility({ opacityProperty: true }) && Number(getComputedStyle(el).opacity) > 0.3)
+        .flatMap((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return [...range.getClientRects()]
+            .filter((r) => r.width > 0)
+            .map((r) => ({ what: el.textContent!.trim(), left: r.left, right: r.right, top: r.top + r.height * 0.16, bottom: r.bottom - r.height * 0.16 }));
+        }),
     );
-  type Box = { left: number; right: number; top: number; bottom: number };
-  const touching = (a: Box[], b: Box[]) => a.filter((x) => b.some((y) => x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom));
   const boxes = (page: Page, selector: string) =>
     page.locator(selector).evaluateAll((els) =>
       els
-        .filter((el) => el.checkVisibility({ opacityProperty: true }))
-        .map((el) => el.getBoundingClientRect())
-        .map(({ left, right, top, bottom }) => ({ left, right, top, bottom })),
+        .filter((el) => el.checkVisibility({ opacityProperty: true }) && Number(getComputedStyle(el).opacity) > 0.3)
+        .map((el) => ({ el, r: el.getBoundingClientRect() }))
+        .map(({ el, r }) => ({ what: el.textContent!.trim() || el.className.toString(), left: r.left, right: r.right, top: r.top, bottom: r.bottom })),
     );
-
-  for (const [width, height] of [[320, 568], [375, 667], [390, 844], [768, 1024], [1024, 768], [1440, 900], [1920, 1080], [2560, 1080]] as const) {
+  const touch = (a: Box, b: Box) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+  const show = (b: Box) => `"${b.what.slice(0, 30)}" x ${Math.round(b.left)}-${Math.round(b.right)} y ${Math.round(b.top)}-${Math.round(b.bottom)}`;
+  /** Everything wrong on this screen: things cut off by its edges, or lying over each other. */
+  function faults(said: Box[], kept: Box[], width: number, height: number): string[] {
+    const cut = [...said, ...kept.filter((b) => b.what !== "rider")].filter((b) => b.left < -1 || b.right > width + 1 || b.top < -1 || b.bottom > height + 1);
+    const over = said.flatMap((a, i) => [
+      ...said.slice(i + 1).filter((b) => b.what !== a.what && touch(a, b)),
+      ...kept.filter((b) => touch(a, b)),
+    ].map((b) => `${show(a)} over ${show(b)}`));
+    return [...cut.map((b) => `cut off: ${show(b)}`), ...over];
+  }
+  // Phones, tablets, and browser windows as laptops really show them (bars and taskbar taken off).
+  const screens = [
+    [320, 568], [375, 667], [390, 844], [768, 1024], [667, 375], [740, 360], [844, 390], [932, 430],
+    [1024, 768], [1280, 600], [1366, 650], [1440, 789], [1440, 900], [1536, 730], [1920, 950], [1920, 1080], [2560, 1080],
+  ] as const;
+  for (const [width, height] of screens) {
     for (const base of bases) {
       const at = `${width}x${height}`;
-      test(`words stay off the riders, the town names and the pause button (${base} ${at})`, async ({ page }) => {
+      test(`every word is on screen and off the riders, names, buttons and other words (${base} ${at})`, async ({ page }) => {
         await page.setViewportSize({ width, height });
         await page.goto(base);
+        const upright = width < 768 && height > width;
 
-        await scrollScene(page, "[data-scrub]", 0.9);
-        expect.soft(touching(await words(page, ".wave-screen p"), await boxes(page, ".wave-screen .film-toggle")), `crew ${at}`).toEqual([]);
+        // The waving rider at the closest, in shares of the wide film (upright phones: own test above).
+        const waving = { what: "rider", left: 0, right: 0, top: 0, bottom: 0 };
+        if (!upright) {
+          const w = Math.max(width, (height * 16) / 9);
+          Object.assign(waving, { left: width / 2 - 0.25 * w, right: width / 2 + 0.2 * w, top: height / 2 - 0.087 * w, bottom: height / 2 + 0.068 * w });
+        }
+        const pinned = await page.locator("[data-scrub]").evaluate((e) => e.clientHeight > innerHeight * 1.5);
+        for (const p of pinned ? [0.1, 0.9] : [0]) {
+          await scrollScene(page, "[data-scrub]", p, 6);
+          const kept = [...(await boxes(page, ".wave-screen .film-toggle")), ...(p < 0.5 ? [waving] : [])];
+          const said = await words(page, ".wave-screen :is(h2, p)");
+          expect(said.length).toBeGreaterThan(0);
+          expect.soft(faults(said, kept, width, height), `crew ${p}`).toEqual([]);
+        }
 
         // Where the three heads are in the photo: across and up from the bottom, in shares of its width.
         await scrollScene(page, ".friends", 0);
-        if (width >= 768) {
-          const heads = await page.locator(".friends img").evaluate((img) => {
-            const r = img.getBoundingClientRect();
-            return [[0.185, 0.215, 0.437], [0.46, 0.5, 0.466], [0.837, 0.88, 0.498]].map(([from, to, up]) => ({
-              left: r.left + from! * r.width,
-              right: r.left + to! * r.width,
-              top: r.bottom - up! * r.width,
-              bottom: r.bottom,
-            }));
-          });
-          expect.soft(touching(await words(page, ".friends h2"), heads), `friends ${at}`).toEqual([]);
-        }
+        const heads = await page.locator(".friends img").evaluate((el) => {
+          const img = el as HTMLImageElement;
+          const r = img.getBoundingClientRect();
+          const cover = getComputedStyle(img).objectFit === "cover";
+          const w = cover ? Math.max(r.width, (r.height * Number(img.getAttribute("width"))) / Number(img.getAttribute("height"))) : r.width;
+          const left = r.left + (r.width - w) * (cover ? parseFloat(getComputedStyle(img).objectPosition) / 100 : 0);
+          return [[0.185, 0.215, 0.437], [0.46, 0.5, 0.466], [0.837, 0.88, 0.498]].map(([from, to, up]) => ({
+            what: "rider", left: left + from! * w, right: left + to! * w, top: r.bottom - up! * w, bottom: r.bottom,
+          }));
+        });
+        expect.soft(faults(await words(page, ".friends h2"), heads, width, height), "friends").toEqual([]);
 
         for (const p of [0.06, 0.52, 1]) {
           await scrollScene(page, "[data-crossing]", p, 6);
           await page.waitForTimeout(450); // names fade in
-          const map = [...(await boxes(page, "[data-rider]")), ...(await boxes(page, "[data-stop][data-reached] text"))];
-          expect(map.length).toBeGreaterThan(4);
-          const said = [...(await words(page, ".crossing .cap:not([data-off]) p, .crossing .cap:is(h2, p):not([data-off])")), ...(await boxes(page, ".crossing .cap:not([data-off]) a"))];
-          expect(said.length).toBeGreaterThan(0);
-          expect.soft(touching(said, map), `crossing ${p} ${at}`).toEqual([]);
+          const riders = (await boxes(page, "[data-rider]")).map((b) => ({ ...b, what: "rider" }));
+          const names = await boxes(page, "[data-stop][data-reached] text");
+          const said = [
+            ...(await words(page, ".crossing .cap:is(h2, p):not([data-off]), .crossing .cap:not([data-off]) p, .crossing .tally:not([data-off]) span, .crossing .count > p")),
+            ...(await boxes(page, ".crossing .cap:not([data-off]) a")),
+          ];
+          expect(said.length).toBeGreaterThan(2);
+          expect(riders).toHaveLength(5);
+          expect.soft(faults(said, [...riders, ...(p === 0.52 ? [] : names)], width, height), `crossing ${p}`).toEqual([]);
         }
       });
     }
   }
+
+  // Every film has its pause button, and a button nobody can see is no use to a keyboard.
+  test("tabbing through the page never leaves the focus under another chapter", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    await scrollScene(page, ".friends", 0); // films, and so their buttons, are awake
+    await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+    const stops = await page.locator("main :is(a, button:not([hidden]), summary)").evaluateAll((els) => els.filter((e) => e.checkVisibility()).length);
+    expect(stops).toBeGreaterThan(12);
+    await page.locator("main :is(a, button)").first().focus();
+    const hidden: string[] = [];
+    for (const key of ["Tab", "Shift+Tab"]) {
+      for (let i = 0; i < stops - 2; i++) {
+        await page.keyboard.press(key);
+        await page.waitForTimeout(120);
+        const covered = await page.evaluate(() => {
+          const el = document.activeElement!;
+          const r = el.getBoundingClientRect();
+          const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+          return top && el.contains(top) ? "" : `${el.closest("[data-chapter]")?.getAttribute("data-chapter")} ${el.closest("[data-shot]")?.getAttribute("data-shot") ?? ""} ${el.className}`;
+        });
+        if (covered) hidden.push(`${key}: ${covered}`);
+      }
+    }
+    expect(hidden).toEqual([]);
+  });
+
+  test("going straight to the prices downloads only the films next to them", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await expect(chapter(page, "open").locator("video")).toHaveAttribute("data-playing", "true");
+    await chapter(page, "open").getByRole("link", { name: "Choose your ride" }).click();
+    await expect.poll(() => chapter(page, "turn").evaluate((e) => Math.abs(Math.round(e.getBoundingClientRect().top)))).toBeLessThanOrEqual(2);
+    await page.waitForTimeout(600);
+    const asked = () => page.locator("video[data-film]").evaluateAll((vs) => vs.map((v) => v.getAttribute("src")).filter(Boolean).map((s) => s!.split("/").pop()));
+    expect((await asked()).filter((s) => !/^(open|sunset)-/.test(s!))).toEqual([]);
+  });
+
+  test("films a visitor only flings past are not downloaded", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await expect(chapter(page, "open").locator("video")).toHaveAttribute("data-playing", "true");
+    await page.evaluate(async () => {
+      const end = document.querySelector("#trails")!.getBoundingClientRect().top;
+      for (let i = 1; i <= 40; i++) {
+        scrollTo({ top: (end * i) / 40, behavior: "instant" });
+        await new Promise((r) => setTimeout(r, 16));
+      }
+    });
+    await page.waitForTimeout(600);
+    const asked = await page.locator("video[data-film]").evaluateAll((vs) => vs.map((v) => v.getAttribute("src")).filter(Boolean));
+    expect(asked.filter((s) => !/\/(open|sunset)-/.test(s!))).toEqual([]);
+  });
 
   for (const [width, height, limit] of [[1440, 900, 12], [390, 844, 5]] as const) {
     test(`a full scroll downloads at most ${limit} MB of film at ${width}px`, async ({ page }) => {
@@ -646,4 +746,63 @@ test.describe("The whole homepage", () => {
       console.log(`film bytes at ${width}px: ${(bytes / 1048576).toFixed(2)} MB in ${films.size} requests`);
     });
   }
+});
+
+test.describe("Browsers that make it harder", () => {
+  test("a browser without the scripting media feature gets the finished map and both crew lines", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    // Such browsers (Safari 16) treat `(scripting: enabled)` as unknown, in CSS and in matchMedia.
+    const forget = (text: string) => text.replace(/\(scripting:\s*enabled\)/g, "(scripting: unheard-of)");
+    await page.route(/(\/|\.css)$/, async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, body: forget(await res.text()) });
+    });
+    await page.addInitScript(() => {
+      const real = window.matchMedia.bind(window);
+      window.matchMedia = (q) => real(q.replace(/\(scripting:\s*enabled\)/g, "(scripting: unheard-of)"));
+    });
+    await page.goto("/");
+    await scrollScene(page, "[data-scrub]", 0);
+    for (const line of ["These are the guys.", "A family, their horses, and whoever rides along."]) expect(await opacity(page, line)).toBe(1);
+    await expect(chapter(page, "crew").locator("[data-scrub] video")).toHaveAttribute("data-playing", "true");
+    await scrollScene(page, "[data-crossing]", 0);
+    await expect(chapter(page, "crossing").getByRole("link", { name: "See the multi-day rides" })).toBeInViewport();
+    await expect(chapter(page, "crossing").getByText("Come ride your part of it.")).toHaveCSS("opacity", "1");
+    await expect(chapter(page, "crossing").locator("[data-stop=tyre]")).toHaveCSS("opacity", "1");
+  });
+
+  // Seen in WebKit: the clip says it is ready before it knows its length, and `seeked` arrives while
+  // the video still calls itself seeking.
+  test("the crew film settles on the right frame when the browser reports things late", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.addInitScript(() => {
+      const w = window as unknown as { seeks: number };
+      w.seeks = 0;
+      const proto = HTMLMediaElement.prototype;
+      const duration = Object.getOwnPropertyDescriptor(proto, "duration")!;
+      const seeking = Object.getOwnPropertyDescriptor(proto, "seeking")!;
+      const known = new WeakSet<HTMLMediaElement>();
+      let late = false;
+      const scrub = (v: HTMLMediaElement) => v.dataset.film === "scrub";
+      Object.defineProperty(proto, "duration", { get(this: HTMLMediaElement) { return scrub(this) && !known.has(this) ? 0 : duration.get!.call(this); } });
+      Object.defineProperty(proto, "seeking", { get(this: HTMLMediaElement) { return (scrub(this) && late) || seeking.get!.call(this); } });
+      document.addEventListener("loadeddata", (e) => {
+        const v = e.target as HTMLMediaElement;
+        if (scrub(v)) setTimeout(() => (known.add(v), v.dispatchEvent(new Event("durationchange"))), 400);
+      }, true);
+      document.addEventListener("seeking", () => w.seeks++, true);
+      document.addEventListener("seeked", () => ((late = true), setTimeout(() => (late = false), 8)), true);
+    });
+    await page.goto("/");
+    await scrollScene(page, "[data-scrub]", 0.5);
+    const video = chapter(page, "crew").locator("[data-scrub] video");
+    await expect(video).toHaveAttribute("data-playing", "true");
+    const off = () => video.evaluate((v: HTMLVideoElement) => Math.abs(v.currentTime - (1 - (0.5 - 0.12) / 0.8) * (v.duration - 1 / 24)));
+    await expect.poll(off).toBeLessThan(0.1);
+    const seeks = () => page.evaluate(() => (window as unknown as { seeks: number }).seeks);
+    const before = await seeks();
+    await page.waitForTimeout(400);
+    expect(await seeks(), "it rests once it is there").toBe(before);
+    expect(before).toBeLessThan(80);
+  });
 });

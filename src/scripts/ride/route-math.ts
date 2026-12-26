@@ -127,7 +127,9 @@ export function camera(p: number, w: number, h: number, rtl = false, room = { to
   const near = close * (1.35 - 0.35 * settle);
   const zoom = near * (whole / near) ** back; // even to the eye, and the riders never leave the screen
 
-  const side = mix(upright ? 0.56 : 0.6, upright ? 0.5 : 0.72);
+  // The whole country sits to one side, with 60 pixels kept for the names at its edge.
+  const farSide = upright ? 0.5 : Math.min(0.72, 1 - (whole * 505 + 60) / w);
+  const side = mix(upright ? 0.56 : 0.6, farSide);
   const screenX = w * (rtl ? 1 - side : side);
   const screenY = mix(h * (upright ? 0.5 : 0.52), upright ? (room.top + room.bottom) / 2 : h * 0.5);
   return {
