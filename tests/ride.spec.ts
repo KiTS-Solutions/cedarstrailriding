@@ -819,7 +819,7 @@ type Fact = { name: string; group: string; duration: string | null; duration_min
 const facts = JSON.parse(readFileSync("brief/05_site_facts.json", "utf8")) as { offerings: { trail_rides: Fact[] } };
 const rides = facts.offerings.trail_rides.map((r) => ({ ...r, id: r.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") }));
 const prefixes = ["", "/ar", "/fr"] as const;
-const screens = [[320, 568], [375, 667], [390, 844], [430, 932], [768, 1024], [667, 375], [844, 390], [1024, 768], [1280, 600], [1440, 900], [1920, 1080], [2560, 1080]] as const;
+const screens = [[320, 568], [360, 640], [375, 667], [390, 844], [430, 932], [768, 1024], [820, 1180], [568, 320], [667, 375], [740, 360], [800, 360], [844, 390], [932, 430], [1024, 600], [1024, 768], [1180, 820], [1280, 600], [1366, 650], [1440, 900], [1920, 1080], [2560, 1080]] as const;
 
 /** Where a picture's riders are on this screen, after it has been cropped to fit. */
 async function ridersOn(img: Locator, picture: Omit<RidePicture, "card" | "cardSmall">, width: number, height: number, upright = height > width): Promise<Box[]> {
@@ -886,6 +886,8 @@ test.describe("Ride pages", () => {
       const ask = await text("whatsapp");
       expect(ask.pathname).toBe("/96170211041");
       expect(ask.searchParams.get("text")).toContain("Wild Pines");
+      const bar = new URL((await page.locator('#sticky-cta a[href^="https://wa.me/"]').getAttribute("href"))!);
+      expect(bar.searchParams.get("text")).toBe(ask.searchParams.get("text"));
       const share = await text("share");
       expect(share.pathname).toBe("/");
       const canonical = (await page.locator("link[rel=canonical]").getAttribute("href"))!;

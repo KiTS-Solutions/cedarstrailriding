@@ -7,7 +7,7 @@ import { useTranslations, type Locale } from "../i18n";
 import { rideSchema } from "../data/jsonld";
 import { picturePreloads, ridePictures } from "../data/rideMedia";
 import { rideMeta } from "../data/ridePage";
-import { bookHref, rideHref, type Trail } from "../data/trails";
+import { bookHref, fill, latinRun, rideHref, type Trail } from "../data/trails";
 
 interface Props {
   trail: Trail;
@@ -32,6 +32,7 @@ if (!picture) throw new Error(`No picture for "${trail.id}": add it to src/data/
   ]}
   preloads={picturePreloads(picture)}
   bookRoute={bookHref(trail.id)}
+  askMessage={fill(t("trail.askMessage"), { trail: latinRun(trail.name, locale) })}
   look="ride"
   overlay
 >

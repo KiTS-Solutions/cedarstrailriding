@@ -22,7 +22,7 @@ async function deliver(form: HTMLFormElement): Promise<void> {
       signal: controller.signal,
     });
     const answer: unknown = await response.json().catch(() => null);
-    controller.signal.throwIfAborted(); // gave up while the answer was still arriving
+    if (controller.signal.aborted) throw new Error("timed out"); // gave up while the answer was still arriving
     const refused = typeof answer === "object" && answer !== null && "success" in answer && answer.success === false;
     if (!response.ok || refused) throw new Error(`Web3Forms answered ${response.status}`);
   } finally {
@@ -45,6 +45,15 @@ export function initBooking(form: HTMLFormElement): void {
   const match = [...trail.options].find((option) => wanted && option.dataset.ride === wanted);
   if (match && !trail.value) match.selected = true;
 
+  // The address follows the choice, so it comes along when the visitor changes language.
+  trail.addEventListener("change", () => {
+    const url = new URL(location.href);
+    const ride = trail.selectedOptions[0]?.dataset.ride;
+    if (ride) url.searchParams.set("ride", ride);
+    else url.searchParams.delete("ride");
+    history.replaceState(history.state, "", url);
+  });
+
   date.min = today();
 
   // "invalid" does not bubble. A field in the closed block cannot be pointed at until it is open.
@@ -53,7 +62,7 @@ export function initBooking(form: HTMLFormElement): void {
   /** The same request as a WhatsApp message, from what is in the form now. */
   const updateWhatsapp = (): void => {
     const isolate = (text: string): string => (document.dir === "rtl" ? `\u2068${text}\u2069` : text);
-    const lines = [...form.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-say]")].flatMap((el) => {
+    const lines = [...form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>("[data-say]")].flatMap((el) => {
       const said = el instanceof HTMLSelectElement ? el.value && el.selectedOptions[0]?.text : el.value.trim();
       const label = el.dataset.say ?? "";
       return said ? [`${label}${/[?؟]$/.test(label) ? "" : ":"} ${isolate(said)}`] : [];

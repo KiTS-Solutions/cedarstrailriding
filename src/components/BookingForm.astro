@@ -50,7 +50,7 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
     )
   }
 
-  <input type="hidden" name="interest" value="unsure" />
+  <input type="hidden" name="interest" value="" />
 
   <label class="col-span-2 flex flex-col gap-1 text-sm font-medium text-ink">
     {t("form.ride")}
@@ -63,7 +63,7 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
           </option>
         ))
       }
-      <option value="Lebanon By Saddle" data-interest="trail">{t("trails.saddle.heading")}</option>
+      <option value="Lebanon By Saddle" data-ride="lebanon-by-saddle" data-interest="trail">{t("trails.saddle.heading")}</option>
       <option value="Group ride or event" data-ride="group" data-interest="group">{t("form.ride.group")}</option>
     </select>
   </label>
@@ -100,7 +100,7 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
 
       <label class="flex flex-col gap-1 text-sm font-medium text-ink">
         {t("form.experience")}
-        <select name="experience" class="field">
+        <select name="experience" class="field" data-say={t("form.experience")}>
           {/* Folded away, so "no experience" must not be sent for someone who never saw the question. */}
           <option value="">—</option>
           <option value="none">{t("form.experience.none")}</option>
@@ -121,7 +121,7 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
 
       <label class="col-span-2 flex flex-col gap-1 text-sm font-medium text-ink">
         {t("form.message")}
-        <textarea name="message" rows="4" class="field"></textarea>
+        <textarea name="message" rows="4" class="field" data-say={t("form.message")}></textarea>
       </label>
     </div>
   </details>

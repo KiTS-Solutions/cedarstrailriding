@@ -350,6 +350,11 @@ test.describe("Booking form", () => {
       expect(url.origin + url.pathname).toBe("https://wa.me/96170211041");
       const text = url.searchParams.get("text")!;
       expect(text).toBe(`Hello Cedars Trail Riding! I'd like to book a ride.\nWhich ride? Wild Pines\nDesired date: ${later}\nNumber of riders: 4\nName: Test Rider`);
+      await page.getByText("Add details (optional)").click();
+      await field(page, "experience").selectOption("beginner");
+      await field(page, "message").fill("Two children, first time");
+      const more = new URL((await failed.getByRole("link").getAttribute("href"))!).searchParams.get("text")!;
+      expect(more.replace(text, "")).toBe("\nExperience level: Beginner\nMessage: Two children, first time");
       // Trying again works.
       await page.unroute("https://api.web3forms.com/**");
       await answer(page, ok);
@@ -371,6 +376,26 @@ test.describe("Booking form", () => {
     await expect(field(page, "email")).toBeVisible();
     await expect(field(page, "email")).toBeFocused();
     expect(sent).toHaveLength(0);
+  });
+
+  test("sent is sent, also in browsers without the newest abort signals", async ({ page }) => {
+    await answer(page, ok);
+    await page.addInitScript(() => {
+      delete (AbortSignal.prototype as { throwIfAborted?: unknown }).throwIfAborted;
+    });
+    await page.goto("/contact/");
+    await fillIn(page);
+    await send(page).click();
+    await expect(page.locator("#booking-form [data-sent]")).toBeVisible();
+  });
+
+  test.describe("without JavaScript", () => {
+    test.use({ javaScriptEnabled: false });
+    test("the kind of ride is left open, not sent as \"unsure\"", async ({ page }) => {
+      await page.goto("/contact/");
+      await expect(field(page, "interest")).toHaveValue("");
+      await expect(page.locator("#booking-form")).toHaveAttribute("action", "https://api.web3forms.com/submit");
+    });
   });
 
   test("a double click sends once", async ({ page }) => {
@@ -397,6 +422,18 @@ test.describe("Booking form", () => {
     await change("ar");
     await expect(page).toHaveURL(/\/ar\/contact\/\?ride=wild-pines#booking-form$/);
     await expect(field(page, "trail")).toHaveValue("Wild Pines");
+    // A ride picked on the form counts as much as one from the address.
+    await field(page, "trail").selectOption("Rocky Trail");
+    await change("fr");
+    await expect(page).toHaveURL(/\/fr\/contact\/\?ride=rocky-trail#booking-form$/);
+    await expect(field(page, "trail")).toHaveValue("Rocky Trail");
+    await field(page, "trail").selectOption("Lebanon By Saddle");
+    await change("en");
+    await expect(field(page, "trail")).toHaveValue("Lebanon By Saddle");
+    await field(page, "trail").selectOption("");
+    await change("ar");
+    await expect(page).toHaveURL(/\/ar\/contact\/#booking-form$/);
+    await expect(field(page, "trail")).toHaveValue("");
     await page.goto("/trails/");
     await page.getByRole("radio", { name: "Several days" }).check();
     await change("fr");
@@ -1363,7 +1400,7 @@ test.describe("Phase 8: performance and CSP", () => {
     expect(csp).toContain("frame-ancestors 'self'");
     expect(csp).toContain("object-src 'none'");
     await collectCsp(page);
-    for (const url of ["/", "/contact/", "/trails/", "/gallery/", "/about/", "/ar/", "/fr/faq/", "/privacy/", "/no-such-page/"]) {
+    for (const url of ["/", "/contact/", "/trails/", "/trails/panoramic-trail/", "/gallery/", "/about/", "/ar/", "/fr/faq/", "/privacy/", "/no-such-page/"]) {
       await page.goto(url);
       await page.evaluate(async () => {
         for (let y = 0; y < document.documentElement.scrollHeight; y += 700) {

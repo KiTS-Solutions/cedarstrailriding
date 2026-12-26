@@ -24,6 +24,8 @@ interface Props {
   overlay?: boolean;
   /** Where the header's and the phone bar's booking buttons go (default: the contact page). */
   bookRoute?: string;
+  /** What the phone bar's WhatsApp button writes, when the page is about one ride. */
+  askMessage?: string;
   /** Head preloads for the page's opening picture (LCP). */
   preloads?: { href: string; media: string }[];
   /** "ride": the bold look (src/styles/ride.css). Other pages follow in stage 3. */
@@ -40,6 +42,7 @@ const {
   meta: ownMeta,
   overlay = false,
   bookRoute,
+  askMessage,
   preloads = [],
   notFound = false,
   look,
@@ -213,6 +216,6 @@ if (/tennessee/i.test(pageTitle) || /tennessee/i.test(pageDescription)) {
       <slot />
     </main>
     <Footer locale={locale} />
-    <StickyCta locale={locale} bookRoute={bookRoute} />
+    <StickyCta locale={locale} bookRoute={bookRoute} askMessage={askMessage} />
   </body>
 </html>

@@ -32,7 +32,7 @@ const clip = {
 ---
 
 <section
-  class:list={["ride-chapter hero", picture.room < 1 && "narrow"]}
+  class:list={["ride-chapter hero", picture.room < 0.6 && "narrow"]}
   data-ride-hero
   data-hero
   data-sticky-yield
@@ -208,7 +208,8 @@ const clip = {
       padding-inline: 1.4em;
     }
   }
-  /* Phones on their side: the two smaller buttons show their sign only (the words stay for screen readers). */
+  /* Phones on their side. Here and on other small, low screens the two smaller buttons show only their
+     sign (the words stay for screen readers): last block. */
   @media (max-height: 480px) and (orientation: landscape) {
     .hero {
       --type-lg: min(15svh, var(--fit));
@@ -249,6 +250,30 @@ const clip = {
       padding: 0.4em 0.9em;
       font-size: 1rem;
     }
+  }
+  /* Small phones on their side: the last lines have to fit, too. */
+  @media (max-height: 340px) and (orientation: landscape) {
+    .hero {
+      --type-lg: min(12svh, var(--fit));
+    }
+    .hero:not(.narrow) .words {
+      column-gap: 0.9rem;
+    }
+    .hero [data-ride-facts] {
+      gap: 0 0.7em;
+      font-size: 0.85rem;
+      line-height: 1.25;
+    }
+    .hero .actions {
+      flex-wrap: nowrap;
+      gap: 0.35rem;
+    }
+    .hero .actions > :global(.ride-btn:first-child) {
+      padding-inline: 0.5em;
+      font-size: 0.8125rem;
+    }
+  }
+  @media (max-height: 480px) and (orientation: landscape), (max-height: 640px) and (max-width: 1100px) and (orientation: landscape) {
     .actions :global(.quiet) {
       min-width: 2.75rem;
       padding: 0;
