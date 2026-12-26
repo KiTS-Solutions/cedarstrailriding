@@ -1,9 +1,10 @@
-// Budget gate for the homepage footage: every clip exists, has no audio track and fits its budget,
-// posters are <= 250 KB, and all clips together stay <= 12 MB (wide) and <= 5 MB (phone).
+// Budget gate for the "Ride with us" media. Homepage films: every clip exists, has no audio track and
+// fits its budget, posters are <= 250 KB, and all clips together stay <= 12 MB (wide) and <= 5 MB
+// (phone). Ride pages: every ride in the owner's list has both pictures, within their limits.
 // Run: npm run check:media
 import { execFileSync } from "node:child_process";
-import { existsSync, statSync } from "node:fs";
-import { rideClips } from "../src/data/rideMedia.ts";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { rideClips, ridePictures } from "../src/data/rideMedia.ts";
 
 const MB = 1_000_000;
 const BUDGET = {
@@ -41,6 +42,21 @@ totals.forEach((mb, i) => {
   console.log(`${label}: ${mb.toFixed(2)} MB of ${TOTAL[i]} MB`);
   if (mb > TOTAL[i]) errors.push(`${label} clips total ${mb.toFixed(2)} MB > ${TOTAL[i]} MB`);
 });
+
+const facts = JSON.parse(readFileSync("brief/05_site_facts.json", "utf8"));
+for (const { name } of facts.offerings.trail_rides) {
+  const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-"); // as slugify() in src/data/trails.ts
+  const picture = ridePictures[id];
+  if (!picture) {
+    errors.push(`no picture for the ride "${id}" (ridePictures, src/data/rideMedia.ts)`);
+    continue;
+  }
+  for (const [path, limit] of [[picture.wide, 250_000], [picture.phone, 200_000]]) {
+    const file = `public${path}`;
+    if (!existsSync(file)) errors.push(`missing ${file}`);
+    else if (statSync(file).size > limit) errors.push(`${file}: over ${limit / 1000} KB`);
+  }
+}
 if (errors.length) {
   console.error(errors.join("\n"));
   process.exit(1);
