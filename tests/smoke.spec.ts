@@ -1,6 +1,11 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type Route } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+
+// The owner's rides, by id.
+const RIDES = (JSON.parse(readFileSync("brief/05_site_facts.json", "utf8")) as { offerings: { trail_rides: { name: string }[] } }).offerings.trail_rides.map(
+  ({ name }) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+);
 
 test.describe("Home page", () => {
 
@@ -178,10 +183,6 @@ test.describe("Booking form", () => {
       "required",
       "",
     );
-    await expect(form.locator('select[name="interest"]')).toHaveAttribute(
-      "required",
-      "",
-    );
     await expect(form.locator('input[name="botcheck"]')).toBeHidden();
     await expect(form.locator('button[type="submit"]')).toBeVisible();
   });
@@ -216,13 +217,189 @@ test.describe("Booking form", () => {
     });
   }
 
-  test("the trail picker lists every trail plus Lebanon By Saddle", async ({ page }) => {
+  test("the ride picker lists every ride, Lebanon By Saddle and groups", async ({ page }) => {
     await page.goto("/contact/");
     const options = page.locator('select[name="trail"] option');
-    // "—" placeholder + 12 trails + Lebanon By Saddle
-    await expect(options).toHaveCount(14);
+    // "Not sure yet" + 12 rides + Lebanon By Saddle + a group ride or event
+    await expect(options).toHaveCount(15);
     await expect(options.filter({ hasText: "Mini Trail" })).toHaveCount(1);
     await expect(options.filter({ hasText: "Lebanon By Saddle" })).toHaveCount(1);
+    await expect(options.first()).toHaveText("Not sure yet, help me choose");
+    await expect(options.first()).toHaveAttribute("value", "");
+  });
+
+  const field = (page: Page, name: string) => page.locator(`#booking-form [name="${name}"]`);
+  const send = (page: Page) => page.locator('#booking-form button[type="submit"]');
+  const later = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+  /** Never the real Web3Forms: every test that sends answers for it. Returns the bodies sent. */
+  const answer = async (page: Page, reply: (route: Route) => unknown) => {
+    const sent: string[] = [];
+    await page.route("https://api.web3forms.com/**", (route) => {
+      sent.push(route.request().postData() ?? "");
+      return reply(route);
+    });
+    return sent;
+  };
+  const ok = (route: Route) => route.fulfill({ json: { success: true, message: "Email sent" } });
+  /** One field of a multipart body. */
+  const value = (body: string, name: string) => body.match(new RegExp(`name="${name}"\\r\\n\\r\\n([^\\r]*)`))?.[1];
+  const fillIn = async (page: Page) => {
+    await field(page, "name").fill("Test Rider");
+    await field(page, "phone").fill("+961 70 000 000");
+    await field(page, "date").fill(later);
+    await field(page, "riders").fill("3");
+    await field(page, "consent").check();
+  };
+
+  test("asks for six things; the rest waits under Add details", async ({ page }) => {
+    await page.goto("/contact/");
+    for (const name of ["name", "phone", "trail", "date", "riders", "consent"]) await expect(field(page, name), name).toBeVisible();
+    const more = ["email", "experience", "language_preference", "message"];
+    for (const name of more) await expect(field(page, name), name).toBeHidden();
+    await page.getByText("Add details (optional)").click();
+    for (const name of more) await expect(field(page, name), name).toBeVisible();
+  });
+
+  for (const prefix of ["", "/ar", "/fr"]) {
+    test(`the ride in the address is already chosen (${prefix || "/en"})`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      for (const ride of RIDES) {
+        await page.goto(`${prefix}/contact/?ride=${ride}#booking-form`);
+        await expect(field(page, "trail").locator("option:checked")).toHaveAttribute("data-ride", ride);
+      }
+      await page.goto(`${prefix}/contact/?ride=group`);
+      await expect(field(page, "trail").locator("option:checked")).toHaveAttribute("data-interest", "group");
+      for (const odd of ["nope", "%22%5D", ""]) {
+        await page.goto(`${prefix}/contact/?ride=${odd}`);
+        await expect(field(page, "trail")).toHaveValue("");
+      }
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test("sends every field the owner is used to, with the kind of ride filled in", async ({ page }) => {
+    const sent = await answer(page, ok);
+    for (const [ride, trail, interest] of [
+      ["marj-bisri-trail", "Marj Bisri Trail", "trek"],
+      ["private-tours", "Private Tours", "custom"],
+      ["wild-pines", "Wild Pines", "trail"],
+      ["group", "Group ride or event", "group"],
+      ["", "", "unsure"],
+    ]) {
+      await page.goto(`/fr/contact/?ride=${ride}`);
+      await fillIn(page);
+      await send(page).click();
+      await expect(page.locator("#booking-form [data-sent]")).toBeVisible();
+      const body = sent.at(-1)!;
+      expect(value(body, "trail")).toBe(trail);
+      expect(value(body, "interest")).toBe(interest);
+      expect(value(body, "language_preference")).toBe("fr");
+      expect(value(body, "riders")).toBe("3");
+      expect(value(body, "date")).toBe(later);
+      // Not asked, so not answered for them: this used to say "none" (no experience).
+      expect(value(body, "experience")).toBe("");
+      for (const name of ["access_key", "subject", "from_name", "name", "phone", "email", "message", "consent"]) expect(body, name).toContain(`name="${name}"`);
+    }
+  });
+
+  test("success: the thank-you replaces the form and takes focus", async ({ page }) => {
+    await answer(page, ok);
+    await page.goto("/contact/");
+    await fillIn(page);
+    await send(page).click();
+    const thanks = page.locator("#booking-form [data-sent]");
+    await expect(thanks).toHaveText("Thanks! We'll be in touch soon to confirm your ride.");
+    await expect(thanks).toBeFocused();
+    await expect(thanks).toBeInViewport();
+    await expect(send(page)).toBeHidden();
+    await expect(field(page, "name")).toBeHidden();
+  });
+
+  for (const [what, reply] of [
+    ["a server error", (r: Route) => r.fulfill({ status: 500, body: "oops" })],
+    ["a refusal", (r: Route) => r.fulfill({ json: { success: false, message: "Invalid access key" } })],
+    ["no connection", (r: Route) => r.abort("internetdisconnected")],
+    ["no answer in 20 seconds", () => undefined],
+  ] as const) {
+    test(`when sending fails (${what}), it says so, keeps everything and offers WhatsApp`, async ({ page }) => {
+      if (what.startsWith("no answer")) await page.clock.install();
+      const sent = await answer(page, reply);
+      await page.goto("/contact/?ride=wild-pines");
+      await fillIn(page);
+      await send(page).click();
+      const failed = page.locator("#booking-form [data-failed]");
+      if (what.startsWith("no answer")) {
+        await expect(send(page)).toHaveText("Sending…");
+        await expect.poll(() => sent.length).toBe(1);
+        await page.clock.runFor(19_000);
+        await expect(failed).toBeHidden();
+        await page.clock.runFor(1_500);
+      }
+      await expect(failed).toContainText("Your request didn't go through. Everything you typed is still here.");
+      await expect(failed).toBeFocused();
+      await expect(send(page)).toHaveText("Send request");
+      await expect(field(page, "name")).toHaveValue("Test Rider");
+      await expect(field(page, "phone")).toHaveValue("+961 70 000 000");
+      await expect(field(page, "date")).toHaveValue(later);
+      await expect(field(page, "consent")).toBeChecked();
+      await field(page, "riders").fill("4"); // changed after the failure: the message follows
+      const url = new URL((await failed.getByRole("link", { name: "Send it on WhatsApp" }).getAttribute("href"))!);
+      expect(url.origin + url.pathname).toBe("https://wa.me/96170211041");
+      const text = url.searchParams.get("text")!;
+      expect(text).toBe(`Hello Cedars Trail Riding! I'd like to book a ride.\nWhich ride? Wild Pines\nDesired date: ${later}\nNumber of riders: 4\nName: Test Rider`);
+      // Trying again works.
+      await page.unroute("https://api.web3forms.com/**");
+      await answer(page, ok);
+      await send(page).click();
+      await expect(page.locator("#booking-form [data-sent]")).toBeVisible();
+      await expect(failed).toBeHidden();
+    });
+  }
+
+  test("a wrong email in the closed block opens it and is pointed at", async ({ page }) => {
+    const sent = await answer(page, ok);
+    await page.goto("/contact/");
+    await fillIn(page);
+    await page.getByText("Add details (optional)").click();
+    await field(page, "email").fill("not-an-email");
+    await page.getByText("Add details (optional)").click();
+    await expect(field(page, "email")).toBeHidden();
+    await send(page).click();
+    await expect(field(page, "email")).toBeVisible();
+    await expect(field(page, "email")).toBeFocused();
+    expect(sent).toHaveLength(0);
+  });
+
+  test("a double click sends once", async ({ page }) => {
+    const sent = await answer(page, async (route) => {
+      await new Promise((r) => setTimeout(r, 400));
+      await ok(route);
+    });
+    await page.goto("/contact/");
+    await fillIn(page);
+    await send(page).dblclick();
+    await expect(page.locator("#booking-form [data-sent]")).toBeVisible();
+    expect(sent).toHaveLength(1);
+  });
+
+  test("the date cannot be in the past", async ({ page }) => {
+    await page.goto("/contact/");
+    await field(page, "date").fill("2020-01-01");
+    expect(await field(page, "date").evaluate((el: HTMLInputElement) => el.validity.rangeUnderflow)).toBe(true);
+  });
+
+  test("changing language keeps the chosen ride, and the list its filters", async ({ page }) => {
+    const change = (lang: string) => page.locator(`header a[hreflang="${lang}"]:visible`).click();
+    await page.goto("/contact/?ride=wild-pines#booking-form");
+    await change("ar");
+    await expect(page).toHaveURL(/\/ar\/contact\/\?ride=wild-pines#booking-form$/);
+    await expect(field(page, "trail")).toHaveValue("Wild Pines");
+    await page.goto("/trails/");
+    await page.getByRole("radio", { name: "Several days" }).check();
+    await change("fr");
+    await expect(page).toHaveURL(/\/fr\/trails\/\?time=days$/);
+    await expect(page.locator('input[value="days"]')).toBeChecked();
   });
 });
 
@@ -986,9 +1163,6 @@ test.describe("Analytics consent @consent", () => {
 
 test.describe("Phase 6 QA: metadata, 404, i18n chrome, a11y", () => {
   const ROUTES = ["/", "/trails/", "/treks/", "/groups/", "/horses/", "/about/", "/gallery/", "/faq/", "/contact/", "/privacy/"];
-  const RIDES = (JSON.parse(readFileSync("brief/05_site_facts.json", "utf8")) as { offerings: { trail_rides: { name: string }[] } }).offerings.trail_rides.map(
-    ({ name }) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-  );
   const LOCS = [
     { code: "en", prefix: "" },
     { code: "ar", prefix: "/ar" },
