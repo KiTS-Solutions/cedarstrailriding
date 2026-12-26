@@ -5,7 +5,7 @@ import { path, useTranslations, withBase, type Locale } from "../i18n";
 import Film from "../components/ride/Film.astro";
 import RidePrice from "../components/ride/RidePrice.astro";
 import { homeStats } from "../data/homeStats";
-import { listPicture, ridePictures, UPRIGHT_MEDIA } from "../data/rideMedia";
+import { LIST_UPRIGHT_MEDIA, listPicture, ridePictures } from "../data/rideMedia";
 import { bookHref, fill, lengthText, levelText, rideHref, trails, trailsIn, withPrices } from "../data/trails";
 import { whatsappHref } from "../data/whatsapp";
 import { levelOf, timeOf } from "../scripts/ride/filters";
@@ -52,7 +52,7 @@ const filters = [
 ---
 
 <section class="ride-chapter top" data-hero data-sticky-yield style={`--room-wide: ${listPicture.room}; --chars: ${t("trails.page.title").length}`}>
-  <Film clip={{ posterWide: listPicture.wide, posterPhone: listPicture.phone }} phoneMedia={UPRIGHT_MEDIA} eager />
+  <Film clip={{ posterWide: listPicture.wide, posterPhone: listPicture.phone }} phoneMedia={LIST_UPRIGHT_MEDIA} eager />
   <div class="ride-pad words">
     <h1 class="ride-lg">{t("trails.page.title")}</h1>
     <p class="ride-body">{sub}</p>
@@ -102,6 +102,8 @@ const filters = [
               <a href={path(rideHref(trail), locale)}>
                 <img
                   src={withBase(ridePictures[trail.id]!.card)}
+                  srcset={`${withBase(ridePictures[trail.id]!.cardSmall)} 704w, ${withBase(ridePictures[trail.id]!.card)} 800w`}
+                  sizes="(min-width: 1100px) 31vw, (min-width: 640px) 47vw, 92vw"
                   alt=""
                   width="800"
                   height="500"

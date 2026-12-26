@@ -168,3 +168,12 @@ files as the client approves more translated copy.
   - `hero.pause` / `hero.play` renamed `film.pause` / `film.play`. All other `hero.*` strings, and the
     `home.*` strings only the previous homepage used, are gone; so are `cta.explore`, `cta.exploreTreks`,
     `cta.readStory` and `cta.viewFullFaq`.
+
+- **2026-12-26 (ride pages, ride list and booking form).** 44 new strings and one changed (EN/AR/FR): `ride.page.*`,
+  `ride.included.*`, `ride.rule.*`, `trail.see`, `trails.page.title`, `trails.filter.*`, `form.ride*`,
+  `form.more`, `form.sending`, `form.failed*`, `meta.ride.*`; `ride.cross.cta` changed. Wording approved by KiTS on 2026-12-26 with
+  the stage 2 plan; **AR/FR still to be read by a native speaker before launch.**
+  - `ride.page.share` in Arabic is Lebanese dialect on purpose (one friend to another).
+  - Numbers are tokens filled from `05_site_facts.json` (`{maxWeight}`, `{arriveEarly}`) or counted (`{n}`).
+  - Ride names stay in English in every language.
+  - Gone because nothing uses them: `form.interest*`, `form.trailOrDuration`, `home.trailsHeading`.

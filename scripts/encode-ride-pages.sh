@@ -24,7 +24,10 @@ cut() {
   local name=$1 src="$SRC/$2" at=$3 crop=$4 extra="${5:+,$5}" max q
   [ "$ONLY" = "  " ] || [[ "$ONLY" == *" $name "* ]] || return 0
   local size=1920 limit=250000
-  case "$name" in *-phone) size=900 limit=200000 ;; esac
+  case "$name" in
+    trails-phone) size=720 limit=70000 ;; # the largest thing on a phone's first screen (LCP)
+    *-phone) size=900 limit=200000 ;;
+  esac
   local seek=(-ss "$at")
   case "$2" in *.JPG) seek=() ;; esac
   ffmpeg -nostdin -v error -y "${seek[@]}" -i "$src" -frames:v 1 -vf "crop=$crop,hqdn3d=2:1:0:0,$GRADE$extra" "$TMP/$name.png"
@@ -61,20 +64,27 @@ cut north-to-south-phone    DJI_20250323165133_0029_D.MP4 17 1215:2160:1360:0
 cut private-tours-wide      9P5A8051.JPG 0 "iw*0.84:iw*0.84*9/16:iw*0.03:ih*0.17"
 cut private-tours-phone     9P5A8051.JPG 0 "ih*9/16:ih:0:0"
 
-# The top of the ride list, /trails/ (listPicture): the riders come down the upper left.
+# The top of the ride list, /trails/ (listPicture): the riders come down the upper left. On phones the
+# stones below them, under the words and the dark fade, are softened: they were half the file.
+SOFT="split[a][b];[b]gblur=sigma=22[c];[a][c]blend=all_expr='A+(B-A)*clip((Y/H-0.59)/0.1,0,1)'"
 cut trails-wide             9P5A8037.JPG 0 "iw:iw*9/16:0:ih*0.08"
-cut trails-phone            9P5A8037.JPG 0 "ih*0.6:ih*0.75:iw*0.3:ih*0.2"
+cut trails-phone            9P5A8037.JPG 0 "ih*0.6:ih*0.75:iw*0.3:ih*0.2" "$SOFT"
 
-# The same pictures closer in, for the ride list: 16:10, 800 px, <= 125 KB. Left, top and width of the
-# crop as shares of the ride page's own picture (or its film's poster), so list and page always match.
+# The same pictures closer in, for the ride list: 16:10, 800 px <= 125 KB and 704 px <= 80 KB. Left, top
+# and width of the crop as shares of the ride page's own picture (or its film's poster), so list and page
+# always match.
 card() {
-  local name="$1-card" from="public/images/${5:-rides/$1}-wide.webp" q
+  local name="$1-card" from="public/images/${5:-rides/$1}-wide.webp" out size limit q
   [ "$ONLY" = "  " ] || [[ "$ONLY" == *" $name "* ]] || return 0
-  for q in 78 70 60 50; do
-    ffmpeg -nostdin -v error -y -i "$from" -vf "crop=iw*$4:iw*$4*10/16:iw*$2:ih*$3,scale=800:500:flags=lanczos" -c:v libwebp -quality $q "$OUT/$name.webp"
-    [ "$(stat -c %s "$OUT/$name.webp")" -le 125000 ] && break
+  for size in 800:500 704:440; do
+    out="$OUT/$name.webp" limit=125000
+    [ $size = 800:500 ] || { out="$OUT/$name-s.webp"; limit=80000; }
+    for q in 78 70 60 50 42 36 30; do
+      ffmpeg -nostdin -v error -y -i "$from" -vf "crop=iw*$4:iw*$4*10/16:iw*$2:ih*$3,scale=$size:flags=lanczos" -c:v libwebp -quality $q "$out"
+      [ "$(stat -c %s "$out")" -le $limit ] && break
+    done
+    echo "$out: $(stat -c %s "$out") bytes, q$q"
   done
-  echo "$name: $(stat -c %s "$OUT/$name.webp") bytes, q$q"
 }
 card mini-trail          0.18 0.2  0.62
 card wild-pines          0.05 0.12 0.55

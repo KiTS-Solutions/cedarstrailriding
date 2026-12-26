@@ -199,6 +199,18 @@ a new build is uploaded after stage 3.
 - **Before it goes live:** the owner's approval of the recognisable people (the waving rider, the riders
   and guides in the pine clip), and a native read of the new Arabic and French.
 
+**Stage 2 (ride pages and booking) is built** (branch `feat/ride-pages`; plan:
+`docs/superpowers/plans/2026-12-26-ride-with-us-stage-2-rides-and-booking.md`). 36 ride pages (12 rides, three
+languages), `/trails/` as one list with filters, a booking form with six questions and the ride already chosen.
+
+- **Lighthouse (mobile profile, local server, median of 3):** `/trails/` 99, LCP 2.25 s;
+  `/trails/wild-pines/` and `/trails/barouk-cedars-trail/` 100, LCP 0.90 s; `/contact/` 100, LCP 1.58 s.
+  CLS 0.000 on all four; accessibility, best practices and SEO 100. On a ride page the measured element is
+  the name, because Chrome does not count a picture that fills the screen; the picture itself (up to
+  200 KB on phones) arrives a little later.
+- **Not checked yet:** a real iPhone and Android, and one real booking arriving in the owner's inbox.
+- **Next: stage 3**, the other pages in the new look, then the live upload.
+
 ## Where we stopped (2026-12-10)
 
 Redesign preview is complete: Phase 10 merged into `redesign/v2` (PR #39) and `/v2/` is redeployed with it.

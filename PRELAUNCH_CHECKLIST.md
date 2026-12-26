@@ -59,11 +59,11 @@ it should be resolved before the site goes live publicly.
       Registered legal name to add when known (the policy uses the trade name "Cedars Trail Riding" only).
       Also confirm: hosting provider and email provider wording, the "under 18" guardian rule, and
       whether Lebanon's Law 81/2018 notification duties apply to the business.
-- [ ] **Trail-card stills are representative, not per-trail (2026-12-10).** Each trail card shows a
-      rider-forward frame from CTR's own footage (`scripts/encode-card-stills.sh`), not footage of
-      that trail. Owner to either OK this, swap any frame that misleads (any card can read as
-      "this is that trail" — most of all the two palace cards, Barouk Cedars, and the cards with
-      snowy ridges behind the riders: Panoramic, North to South), or send one photo per trail (drop into `public/images/cards/<trail-id>-{640,960}.webp`).
+- [ ] **Ride pictures are representative, not per ride (updated 2026-12-26).** Every ride page and the ride
+      list show frames from CTR's own footage, not necessarily of that ride; each ride page says so. Owner
+      to either OK this, swap any frame that misleads (most of all the two palace rides, Barouk Cedars and
+      the ones with snowy ridges: Panoramic, North to South, Green Fields), or send one photo per ride.
+      How to swap: CLAUDE.md § Ride pages and list.
 - [ ] Confirm usage rights for the 3 TripAdvisor photos currently live in the gallery/hero
       (`public/images/gallery/`, sourced from `brief/assets/`) — see `brief/07_image_assets.md`
       section A. Assumed to belong to the client but not yet confirmed in writing. Asked in the
@@ -79,7 +79,13 @@ it should be resolved before the site goes live publicly.
       on the pine path.
 - [ ] Owner confirms whether the north-to-south crossing was finished, and its route south of the Cedars.
       Until then the map draws that half as a plan (dashed).
-- [ ] A native speaker reads the new Arabic and French (`src/i18n/REVIEW_NOTES.md`).
+- [ ] A native speaker reads the new Arabic and French (`src/i18n/REVIEW_NOTES.md`), ride pages included.
+- [ ] Owner approves the recognisable people on the ride pages (Wild Pines, Pines-Wild Pines, Private Tours,
+      and the group on top of `/trails/`).
+- [ ] Owner sends the missing facts: level for 8 rides, length for Barouk Cedars Trail and North to South.
+      Until then they are left out, and those rides sit in the "ask us" list when a filter needs them.
+- [ ] One real booking sent from the staging site and received in the owner's inbox. The form changed in
+      stage 2; tests never send a real one.
 - [ ] Check on a real iPhone (including low-power mode) and a mid-range Android.
 
 ## Hero video

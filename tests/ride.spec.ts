@@ -568,7 +568,7 @@ function faults(said: Box[], kept: Box[], width: number, height: number): string
   return [...cut.map((b) => `cut off: ${show(b)}`), ...over];
 }
 
-test.describe("The whole homepage", () => {
+test.describe("Whole pages", () => {
   const bases = ["/", "/ar/", "/fr/"] as const;
 
   /** Scrolls to the end in half-screen steps, calling `each` at every stop. */
@@ -583,7 +583,9 @@ test.describe("The whole homepage", () => {
     }
   }
 
-  for (const base of bases) {
+  // One ride with every fact, one with a price on request.
+  const newLook = bases.flatMap((base) => ["", "trails/", "trails/wild-pines/", "trails/barouk-cedars-trail/"].map((page) => base + page));
+  for (const base of newLook) {
     test(`nothing sticks out sideways, from small phones to big screens (${base})`, async ({ page }) => {
       for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1440, 900], [1920, 1080]] as const) {
         await page.setViewportSize({ width, height });
@@ -820,7 +822,7 @@ const prefixes = ["", "/ar", "/fr"] as const;
 const screens = [[320, 568], [375, 667], [390, 844], [430, 932], [768, 1024], [667, 375], [844, 390], [1024, 768], [1280, 600], [1440, 900], [1920, 1080], [2560, 1080]] as const;
 
 /** Where a picture's riders are on this screen, after it has been cropped to fit. */
-async function ridersOn(img: Locator, picture: Omit<RidePicture, "card">, width: number, height: number): Promise<Box[]> {
+async function ridersOn(img: Locator, picture: Omit<RidePicture, "card" | "cardSmall">, width: number, height: number, upright = height > width): Promise<Box[]> {
   await expect.poll(() => img.evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   const view = await img.evaluate((el) => {
     const i = el as HTMLImageElement;
@@ -830,7 +832,6 @@ async function ridersOn(img: Locator, picture: Omit<RidePicture, "card">, width:
     const [px, py] = getComputedStyle(i).objectPosition.split(" ").map((v) => parseFloat(v) / 100);
     return { src: i.currentSrc, w, h, left: r.left + (r.width - w) * px!, top: r.top + (r.height - h) * py! };
   });
-  const upright = height > width;
   expect(view.src).toContain(upright ? picture.phone : picture.wide);
   return picture.riders[upright ? "phone" : "wide"].map(([l, t, r, b]) => ({
     what: "rider", left: view.left + l * view.w, right: view.left + r * view.w, top: view.top + t * view.h, bottom: view.top + b * view.h,
@@ -1089,7 +1090,7 @@ test.describe("The ride list", () => {
       for (const prefix of prefixes) {
         await page.goto(`${prefix}/trails/`);
         await page.evaluate(() => document.fonts.ready);
-        const kept = await ridersOn(page.locator("[data-hero] img"), listPicture, width, height);
+        const kept = await ridersOn(page.locator("[data-hero] img"), listPicture, width, height, height > width && width < 768);
         const said = await words(page, "[data-hero] :is(h1, p)");
         expect(said.length).toBeGreaterThan(1);
         expect.soft(faults(said, kept, width, height), prefix).toEqual([]);

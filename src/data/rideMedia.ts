@@ -47,8 +47,9 @@ export type RidePicture = {
   wide: string;
   /** For upright screens (UPRIGHT_MEDIA). */
   phone: string;
-  /** Closer in, for the ride list. */
+  /** Closer in, for the ride list: 800 px, and 704 px for phones. */
   card: string;
+  cardSmall: string;
   /** Films from the homepage, where their bottom part stays free of riders. */
   clipWide?: string;
   clipPhone?: string;
@@ -67,9 +68,9 @@ export type RidePicture = {
 export const UPRIGHT_MEDIA = "(orientation: portrait)";
 
 /** Head preloads for such a picture, the page's LCP image. */
-export const picturePreloads = (p: Pick<RidePicture, "wide" | "phone">) => [
-  { href: p.phone, media: UPRIGHT_MEDIA },
-  { href: p.wide, media: `not all and ${UPRIGHT_MEDIA}` },
+export const picturePreloads = (p: Pick<RidePicture, "wide" | "phone">, upright = UPRIGHT_MEDIA) => [
+  { href: p.phone, media: upright },
+  { href: p.wide, media: `not all and ${upright}` },
 ];
 
 const picture = (
@@ -82,6 +83,7 @@ const picture = (
   wide: `/images/rides/${id}-wide.webp`,
   phone: `/images/rides/${id}-phone.webp`,
   card: `/images/rides/${id}-card.webp`,
+  cardSmall: `/images/rides/${id}-card-s.webp`,
   side: "left",
   room: 1,
   focus,
@@ -123,8 +125,11 @@ export const ridePictures: Record<string, RidePicture> = {
   "private-tours": picture("private-tours", 60, [[0.15, 0.13, 0.4, 0.53], [0.6, 0.21, 0.92, 0.82]], [[0.42, 0.3, 0.97, 0.55]], { room: 0.55 }),
 };
 
+/** Where the list's upright picture is used: it is a small file for phones, too small for a tablet. */
+export const LIST_UPRIGHT_MEDIA = "(orientation: portrait) and (max-width: 767px)";
+
 /** The top of the ride list, /trails/. Its upright picture is 4:5, because that screen is not a full one. */
-export const listPicture: Omit<RidePicture, "card"> = picture(
+export const listPicture: Omit<RidePicture, "card" | "cardSmall"> = picture(
   "trails",
   0,
   [[0.03, 0.34, 0.19, 0.74], [0.3, 0.31, 0.41, 0.66], [0.44, 0.27, 0.54, 0.58], [0.54, 0.26, 0.63, 0.56], [0.6, 0.22, 0.68, 0.5], [0.69, 0.24, 0.77, 0.5], [0.85, 0.17, 0.92, 0.42]],
