@@ -689,6 +689,10 @@ test.describe("Motion system", () => {
   test("FAQ answers open one at a time", async ({ page }) => {
     await page.goto("/faq/");
     const items = page.locator("details.faq-item");
+    // The reveal still holds a question 28px low for a frame after a jump, and a robot's click can fall
+    // in that frame and miss: bring them up the screen and let them settle first.
+    await items.nth(0).evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
+    for (const i of [0, 1]) await expect(items.nth(i)).toHaveCSS("translate", /^(none|0px)$/);
     await items.nth(0).locator("summary").click();
     await items.nth(1).locator("summary").click();
     await expect(items.nth(1)).toHaveAttribute("open", "");
