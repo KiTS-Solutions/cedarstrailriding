@@ -294,7 +294,7 @@ test.describe("Crossing", () => {
     for (const town of towns) await expect(c.locator("svg text", { hasText: town })).toBeVisible();
     await expect(c.getByText("The plan: about 320 km in 41 days, north to south.")).toBeVisible();
     await expect(c.getByRole("heading", { name: "Five riders set out to cross Lebanon." })).toBeVisible();
-    await expect(c.getByRole("link", { name: "See the multi-day rides" })).toHaveAttribute("href", "/treks/");
+    await expect(c.getByRole("link", { name: "See the North to South ride" })).toHaveAttribute("href", "/trails/north-to-south/");
   };
 
   test.describe("without JavaScript", () => {
@@ -362,7 +362,7 @@ test.describe("Crossing", () => {
       await expect.poll(() => shown(page)).toBe(1);
       await expect(c.locator("svg text", { hasText: "Tyre" })).toBeInViewport();
       await expect(c.locator("svg text", { hasText: "Wadi Khaled" })).toBeInViewport();
-      await expect(c.getByRole("link", { name: "See the multi-day rides" })).toBeInViewport();
+      await expect(c.getByRole("link", { name: "See the North to South ride" })).toBeInViewport();
     });
 
     test("tabbing to the button before it shows brings its screen into view", async ({ page }) => {
@@ -772,7 +772,7 @@ test.describe("Browsers that make it harder", () => {
     for (const line of ["These are the guys.", "A family, their horses, and whoever rides along."]) expect(await opacity(page, line)).toBe(1);
     await expect(chapter(page, "crew").locator("[data-scrub] video")).toHaveAttribute("data-playing", "true");
     await scrollScene(page, "[data-crossing]", 0);
-    await expect(chapter(page, "crossing").getByRole("link", { name: "See the multi-day rides" })).toBeInViewport();
+    await expect(chapter(page, "crossing").getByRole("link", { name: "See the North to South ride" })).toBeInViewport();
     await expect(chapter(page, "crossing").getByText("Come ride your part of it.")).toHaveCSS("opacity", "1");
     await expect(chapter(page, "crossing").locator("[data-stop=tyre]")).toHaveCSS("opacity", "1");
   });
@@ -1095,6 +1095,35 @@ test.describe("The ride list", () => {
         expect.soft(faults(said, kept, width, height), prefix).toEqual([]);
         expect.soft(kept.some((k) => k.right > 0 && k.left < width && k.bottom > 64), `${prefix} shows riders`).toBe(true);
       }
+    });
+  }
+});
+
+test.describe("Links between pages", () => {
+  for (const prefix of prefixes) {
+    test(`every ride is reached from where it is named (${prefix || "/en"})`, async ({ page }) => {
+      const hrefs = (selector: string) => page.locator(selector).evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+      await page.goto(`${prefix}/`);
+      const rows = await hrefs("#trails li a");
+      expect(rows.length).toBeGreaterThan(5);
+      // The rest are hikes and events, described on the groups page.
+      expect(rows.filter((h) => !h?.startsWith(`${prefix}/groups/#`) && !rides.some((r) => h === `${prefix}/trails/${r.id}/`))).toEqual([]);
+      expect(await hrefs("#treks a.ride-btn")).toEqual([`${prefix}/trails/north-to-south/`]);
+      await page.goto(`${prefix}/treks/`);
+      expect(await hrefs("[data-trail-card] h3 a")).toEqual(["marj-bisri-trail", "north-to-south", "private-tours"].map((id) => `${prefix}/trails/${id}/`));
+      await page.goto(`${prefix}/groups/`);
+      expect(await hrefs("main a.btn-primary")).toEqual([`${prefix}/contact/?ride=group#booking-form`]);
+    });
+
+    test(`no internal link is broken (${prefix || "/en"})`, async ({ page, request }) => {
+      const found = new Set<string>();
+      for (const route of ["/", "/trails/", "/treks/", "/groups/", "/contact/", ...rides.map((r) => `/trails/${r.id}/`)]) {
+        await page.goto(`${prefix}${route}`, { waitUntil: "domcontentloaded" });
+        for (const href of await page.locator("a[href]").evaluateAll((as) => (as as HTMLAnchorElement[]).filter((a) => a.origin === location.origin).map((a) => a.pathname))) found.add(href);
+      }
+      expect(found.size).toBeGreaterThan(20);
+      const broken = await Promise.all([...found].map(async (href) => ((await request.get(href)).ok() ? null : href)));
+      expect(broken.filter(Boolean)).toEqual([]);
     });
   }
 });

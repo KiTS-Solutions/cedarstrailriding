@@ -4,7 +4,7 @@
 // and source: src/data/crossing.ts). A real map, so it is never mirrored for Arabic.
 import { path, useTranslations, type Locale } from "../../i18n";
 import { crossing } from "../../data/crossing";
-import { fill } from "../../data/trails";
+import { fill, rideHref, trails } from "../../data/trails";
 import { pointAt, routePath, splitRoute, stopShare } from "../../scripts/ride/route-math";
 
 interface Props {
@@ -14,6 +14,7 @@ interface Props {
 const { locale } = Astro.props;
 const t = useTranslations(locale);
 
+const ride = trails.find((trail) => trail.id === "north-to-south")!;
 const line = splitRoute(1);
 // Without the script the five riders wait at the last stop that was reported.
 const lastReported = stopShare(crossing.stops.filter((s) => s.confirmed).length - 1);
@@ -74,7 +75,7 @@ const plan = fill(t("ride.cross.plan"), { km: String(crossing.plannedKm), days: 
     <p class="ride-lg cap join" data-cap="0.42 0.62">{t("ride.cross.join")}</p>
     <div class="cap end" data-cap="0.93 1">
       <p class="ride-lg">{t("ride.cross.title2")}</p>
-      <a class="ride-btn" href={path("/treks/", locale)}>{t("ride.cross.cta")}</a>
+      <a class="ride-btn" href={path(rideHref(ride), locale)}>{t("ride.cross.cta")}</a>
     </div>
   </div>
 </section>

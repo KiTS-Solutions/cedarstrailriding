@@ -1,20 +1,15 @@
 ---
-import { useTranslations, withBase, type Locale } from "../i18n";
-import { describe, lengthText, levelText, usd, type Trail } from "../data/trails";
+import { path, useTranslations, withBase, type Locale } from "../i18n";
+import { describe, lengthText, levelText, rideHref, usd, type Trail } from "../data/trails";
 import WhatsAppButton from "./WhatsAppButton.astro";
 import Icon from "./Icon.astro";
 
 interface Props {
   trail: Trail;
   locale: Locale;
-  /** h2 when the card sits directly under the page's h1 (/trails/), h3 under a section h2. */
-  headingLevel?: 2 | 3;
-  /** Position in a `[data-stagger]` grid: sets `--i` (clamped so the stagger range stays under 100%). */
-  staggerIndex?: number;
 }
 
-const { trail, locale, headingLevel = 3, staggerIndex } = Astro.props;
-const Heading = headingLevel === 2 ? "h2" : "h3";
+const { trail, locale } = Astro.props;
 const t = useTranslations(locale);
 
 const chipClass: Record<NonNullable<Trail["difficulty"]>, string> = {
@@ -66,7 +61,6 @@ const nearRidge = ridge(rand, 165, 55);
   data-trail-card
   data-tilt
   data-reveal
-  style={staggerIndex === undefined ? undefined : `--i:${Math.min(staggerIndex, 9)}`}
   data-difficulty={trail.difficulty ?? "none"}
   data-multiday={trail.group === "multiday" ? "true" : "false"}
   data-price={trail.priceUsd ?? "on-request"}
@@ -116,7 +110,9 @@ const nearRidge = ridge(rand, 165, 55);
   </div>
 
   <div class="flex flex-1 flex-col gap-3 p-5">
-    <Heading class="font-display text-xl font-semibold text-cedar-deep">{trail.name}</Heading>
+    <h3 class="font-display text-xl font-semibold text-cedar-deep">
+      <a href={path(rideHref(trail), locale)} class="underline-offset-4 hover:underline">{trail.name}</a>
+    </h3>
     <p dir="auto" class="text-sm text-ink/80">{body}</p>
 
     {
@@ -155,7 +151,10 @@ const nearRidge = ridge(rand, 165, 55);
       }
     </p>
 
-    <div>
+    <div class="flex flex-wrap items-center gap-x-5">
+      <a href={path(rideHref(trail), locale)} class="flex min-h-11 items-center text-sm font-semibold text-cedar-deep underline decoration-gold underline-offset-4">
+        {t("trail.see")}<span class="sr-only"> ({trail.name})</span>
+      </a>
       <WhatsAppButton
         label={t("trail.ask")}
         srSuffix={trail.name}
