@@ -1,5 +1,9 @@
 # Redesign v2: build plan to launch-ready
 
+> **Launched 2026-12-15** on HostGator, not Vercel (`docs/launch-log.md`, `docs/HOSTING_HOSTGATOR.md`).
+> This plan is kept as the build record; its Vercel and DNS steps no longer apply. The owner items at
+> the end are still open unless the launch log or `PRELAUNCH_CHECKLIST.md` says otherwise.
+
 Living plan for the 2026-10 → 2026-12 redesign of cedarstrailriding.com. It replaces the original
 phase plan, which was kept outside the repo and is lost; phases 1–3 below match what was actually
 shipped, and phases 4–7 are a reconstruction agreed with KiTS on 2026-12-09.

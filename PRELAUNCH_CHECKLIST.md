@@ -8,16 +8,16 @@ it should be resolved before the site goes live publicly.
 ## Credentials (site won't fully function without these)
 - [x] `PUBLIC_WEB3FORMS_ACCESS_KEY` — done 2026-10-02: Web3Forms form created under
       `info@cedarstrailriding.com`; key set as repo variable; test booking from the Pages demo
-      arrived in the `admin@` inbox (not spam). Vercel copy of the key still pending — see Hosting.
+      arrived in the `admin@` inbox (not spam). Live on production since 2026-12-15.
       Original note: create a free Web3Forms account, get the key. Until set,
       the booking form shows a visible dev-mode notice instead of delivering submissions.
       Register it to `info@cedarstrailriding.com` (HostGator alias forwarding to
       `admin@cedarstrailriding.com` — the key and every booking land in the admin mailbox).
       GitHub Pages demo: set it as repo variable `PUBLIC_WEB3FORMS_ACCESS_KEY` (read by
-      `.github/workflows/pages.yml`). Vercel: set it again there at cutover.
+      `.github/workflows/pages.yml`). Production: set it in the environment for `build:hostgator`.
       After the first live test, check that mailbox's Spam folder and whitelist the Web3Forms
       sender in cPanel -> Spam Filters if needed.
-- [ ] `PUBLIC_GA4_ID` — GA4 measurement ID. Consent behaviour (redesign only, Phase 5): with an ID set,
+- [x] `PUBLIC_GA4_ID` — done 2026-12-15: `G-Z9HSJQKJYR`, live on production. Consent behaviour (redesign only, Phase 5): with an ID set,
       Google Consent Mode v2 starts all-denied, gtag.js loads, and a consent banner appears; Accept
       grants. No ID = no banner, no scripts.
 - [ ] `PUBLIC_META_PIXEL_ID` — Meta Pixel ID. The Pixel script is not loaded at all until the visitor
@@ -26,7 +26,7 @@ it should be resolved before the site goes live publicly.
       deployed preview, and confirm in GA4 DebugView / Meta Pixel Helper that nothing fires before Accept.
 - [ ] `PUBLIC_TURNSTILE_SITE_KEY` — Cloudflare Turnstile site key (booking form anti-spam;
       the honeypot field works without it, Turnstile is additional).
-- [ ] Vercel/DNS access confirmed for `cedarstrailriding.com` (DNS + email are at HostGator).
+- [x] HostGator access confirmed for `cedarstrailriding.com` (hosting, DNS and email are all there).
 
 ## Content still owed by the client (brief/06_open_questions.md)
 - [ ] Founder name, story, founding year — About page currently shows mission copy only.
@@ -218,18 +218,15 @@ it should be resolved before the site goes live publicly.
 - [x] AR/FR review of all newly added strings — approved 2026-10-01 (listed in `src/i18n/REVIEW_NOTES.md`).
 - [ ] Testimonials (`src/data/testimonials.ts`) are English source reviews shown as-is on AR/FR pages (since Phase 6 marked `lang="en"` `dir="ltr"`, so screen readers and RTL layout handle them) — owner to decide: keep them in English, or commission approved translations.
 
-## Hosting (Vercel)
+## Hosting (HostGator)
+- [x] Live on `cedarstrailriding.com` since 2026-12-15, on the owner's HostGator plan
+      (`docs/HOSTING_HOSTGATOR.md`, `docs/launch-log.md`). Vercel is an emergency backup only.
 - [x] GitHub repo `KiTS-Solutions/cedarstrailriding` (private); Vercel project `cedarstrailriding` created (team "casio699's projects"), not yet linked to Git or deployed.
 - [x] `vercel.json`: trailingSlash, immutable caching for `/_astro/*`, image/icon caching, baseline security headers, and (Phase 8, 2026-12-09) a Content-Security-Policy header covering GA4, the Meta Pixel, Web3Forms, Turnstile, the Google Maps embed and WhatsApp links. `scripts/static-server.mjs` applies `vercel.json`'s headers, so the e2e suite runs under the real policy and fails on any violation (default and consent builds). If a new third-party service is added, add its origin to the CSP or it will be blocked.
-- [ ] Install/authorize the Vercel GitHub app for `KiTS-Solutions`, then Project Settings -> Git -> connect the repo (or run `vercel login` locally and `vercel deploy`).
-- [ ] Set env vars in Vercel (Production + Preview): `PUBLIC_WEB3FORMS_ACCESS_KEY`, `PUBLIC_GA4_ID`, `PUBLIC_META_PIXEL_ID`, `PUBLIC_TURNSTILE_SITE_KEY`.
-- [ ] Attach `cedarstrailriding.com` once DNS access is confirmed; the project has Vercel Auth (SSO) protection on by default, so disable it for public launch.
 - [x] (confirmed 2026-10-02 via the Web3Forms test booking) `info@cedarstrailriding.com` exists in HostGator cPanel as a forwarder to
       `admin@cedarstrailriding.com`, and a test email from an outside address (e.g. Gmail) arrives.
-- [ ] DNS stays at HostGator (site on Vercel, email on HostGator). In HostGator's zone editor change
-      **only** the apex `A` record and the `www` `CNAME` to the values Vercel shows when the domain is
-      attached. Do **not** touch MX / SPF / DKIM / DMARC records, and do **not** move nameservers to
-      Vercel — either would break HostGator email. Screenshot the zone before editing.
+- [x] No DNS record changed at launch. Do **not** touch MX / SPF / DKIM / DMARC, the Search Console
+      TXT or the nameservers: any of them can break email or verification.
 
 ## Pricing & rider rules (2026-12-04, redesign only)
 Source: `brief/18_client_answers_2026-12-04.md`. The owner chose to publish his full price list

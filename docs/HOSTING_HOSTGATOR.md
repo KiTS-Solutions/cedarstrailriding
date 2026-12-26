@@ -11,7 +11,7 @@ remain at HostGator, as before.
 |---|---|
 | cPanel | HostGator portal → Hosting → Hatchling → cPanel (server `sh00069.hostgator.com`, user `vqawofte`, home `/home2/vqawofte`) |
 | Server IP | `50.6.34.201` (Apache-compatible; `.htaccess` is honoured), data center Frankfurt |
-| Live domain today | `cedarstrailriding.com` is a **parked domain on the main docroot** `public_html/`, which holds the **old WordPress site** |
+| Live domain | `cedarstrailriding.com` is a **parked domain on the main docroot** `public_html/`, which has held the **redesign** since 2026-12-15 (the old WordPress is in `~/backups/wordpress-2026-12-15/`) |
 | Public route | `A @ 66.235.200.171` is HostGator's Cloudflare-based CDN in front of this account. The main temporary domain `vqa.wof.temporary.site` serves the same WordPress, which redirects to `cedarstrailriding.com`, and the Newfold `.htaccess` there is labelled `cedarstrailriding.com` |
 | Staging | `https://website-c4c9b206.vqa.wof.temporary.site/`, docroot `public_html/website_c4c9b206/`. This build is noindex (meta tag and `X-Robots-Tag`) |
 
