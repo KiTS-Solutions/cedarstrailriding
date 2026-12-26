@@ -18,7 +18,8 @@
     "measure:frames": "node scripts/measure-frames.mjs",
     "test:e2e": "playwright test",
     "astro": "astro",
-    "check:3d-budget": "node scripts/check-3d-budget.mjs"
+    "check:3d-budget": "node scripts/check-3d-budget.mjs",
+    "check:media": "node --experimental-strip-types --no-warnings scripts/check-ride-media.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.4",
