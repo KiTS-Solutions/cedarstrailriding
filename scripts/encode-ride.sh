@@ -8,7 +8,9 @@
 #           rather than cropped: nothing is upside down from above, and the whole shot stays in frame.
 #   Every clip is two-pass encoded to its byte budget (scripts/check-ride-media.mjs), 24 fps, no
 #   audio. Loops cross-fade their tail into their head. crew-wide is scrubbed by scrolling, so it has
-#   a keyframe every 12 frames, no B-frames and no loop fade.
+#   a keyframe every 12 frames, no B-frames and no loop fade. Both crew cuts are stored backwards
+#   (scrub.ts counts down; the phone loop descends towards the rider): the drone climbs, and a codec
+#   can't predict the ground that keeps entering at the edges, so forwards it came out smeared.
 #   pines (decision, 2026-12-26): kept. The master is vertical with a washed-out sky, but a 16:9 crop
 #   of the path between the trees is strong and drops the sky; vidstab takes out the shake.
 #
@@ -29,26 +31,30 @@ cut() {
   local name=$1 src=$2 in=$3 len=$4 mb=$5 gop=$6 mode=$7 slow=${9:-1} graph out_len kbps
   local vf="setpts=${slow}*(PTS-STARTPTS),$8" take
   take=$(awk -v l="$len" -v s="$slow" 'BEGIN { print l / s }')
-  if [ "$mode" = loop ]; then
+  local back=""
+  case "$mode" in back*) back=",reverse" ;; esac
+  if [ "$mode" != back ]; then
     out_len=$(awk -v l="$len" -v f=$FADE 'BEGIN { print l - f }')
-    graph="[0:v]${vf},${GRADE},fps=24,format=yuv420p,split[a][b];[a]trim=start=${FADE},setpts=PTS-STARTPTS[m];[b]trim=duration=${FADE},setpts=PTS-STARTPTS[h];[m][h]xfade=transition=fade:duration=${FADE}:offset=$(awk -v l="$len" -v f=$FADE 'BEGIN { print l - 2 * f }'),format=yuv420p[v]"
+    graph="[0:v]${vf},${GRADE},fps=24,format=yuv420p${back},split[a][b];[a]trim=start=${FADE},setpts=PTS-STARTPTS[m];[b]trim=duration=${FADE},setpts=PTS-STARTPTS[h];[m][h]xfade=transition=fade:duration=${FADE}:offset=$(awk -v l="$len" -v f=$FADE 'BEGIN { print l - 2 * f }'),format=yuv420p[v]"
   else
     out_len=$len
-    graph="[0:v]${vf},${GRADE},fps=24,format=yuv420p[v]"
+    graph="[0:v]${vf},${GRADE},fps=24,format=yuv420p${back}[v]"
   fi
   # 6% under budget leaves room for the container and rate-control overshoot.
   kbps=$(awk -v m="$mb" -v l="$out_len" 'BEGIN { printf "%d", m * 8000 * 0.94 / l }')
   ffmpeg -nostdin -v error -y -ss "$in" -t "$take" -i "$src" -filter_complex "$graph" -map "[v]" -an -c:v ffv1 "$TMP/$name.mkv"
   for pass in 1 2; do
-    ffmpeg -nostdin -v error -y -i "$TMP/$name.mkv" -an -c:v libx264 -preset slow -profile:v high -b:v "${kbps}k" $([ "$mode" = once ] && echo "-bf 0") \
+    ffmpeg -nostdin -v error -y -i "$TMP/$name.mkv" -an -c:v libx264 -preset slow -profile:v high -b:v "${kbps}k" $([ "$mode" = back ] && echo "-bf 0 -x264-params zones=0,35,b=1.5/106,119,b=1.6") \
       -g "$gop" -pass $pass -passlogfile "$TMP/$name" -movflags +faststart $([ $pass = 1 ] && echo "-f null /dev/null" || echo "$OUT/$name.mp4")
   done
   # Posters: step the quality down until the file fits (grass is expensive).
-  local q
-  for q in 76 66 56 46 36 26 18; do
-    ffmpeg -nostdin -v error -y -i "$TMP/$name.mkv" -frames:v 1 -vf "scale='min(1280,iw)':-2" -c:v libwebp -quality $q "$OUT/$name.webp"
-    [ "$(stat -c %s "$OUT/$name.webp")" -le 200000 ] && break
-  done
+  local q w at=(-ss 0)
+  # Backwards clips open far away: their picture is the close-up near the end.
+  case "$mode" in back) at=(-sseof -0.05) ;; backloop) at=(-sseof -1.2) ;; esac
+  for w in 1280 960; do for q in 76 66 56 46 36 30; do
+    ffmpeg -nostdin -v error -y "${at[@]}" -i "$TMP/$name.mkv" -frames:v 1 -vf "scale='min($w,iw)':-2" -c:v libwebp -quality $q "$OUT/$name.webp"
+    [ "$(stat -c %s "$OUT/$name.webp")" -le 200000 ] && break 2
+  done; done
   echo "$name: $(stat -c %s "$OUT/$name.mp4") bytes, poster $(stat -c %s "$OUT/$name.webp")"
 }
 
@@ -65,8 +71,8 @@ clip_open() {
 }
 clip_crew() {
   local s="$SRC/DJI_20260723123721_0027_D.MP4"
-  cut crew-wide "$s" 3.6 5.0 2.9 12 once "scale=1280:720:flags=lanczos,hqdn3d=4:3:7:5"
-  cut crew-phone "$s" 3.6 5.4 0.78 96 loop "transpose=2,scale=540:960:flags=lanczos,hqdn3d=5:4:9:7"
+  cut crew-wide "$s" 3.6 5.0 2.9 12 back "scale=1280:720:flags=lanczos,hqdn3d=4:3:7:5"
+  cut crew-phone "$s" 3.6 5.4 0.78 96 backloop "transpose=2,scale=540:960:flags=lanczos,hqdn3d=5:4:9:7"
 }
 clip_canter() {
   local s="$SRC/JADZ1833.MOV"

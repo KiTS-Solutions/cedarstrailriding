@@ -153,3 +153,93 @@ test.describe("Header on the homepage", () => {
     await expect(header).not.toHaveAttribute("data-hidden", "");
   });
 });
+
+/** Scroll so that `p` (0..1) of a pinned scene has passed, in steps like a real visitor. */
+const scrollScene = (page: Page, selector: string, p: number, steps = 8) =>
+  page.evaluate(
+    async ({ selector, p, steps }) => {
+      const from = scrollY;
+      for (let i = 1; i <= steps; i++) {
+        const r = document.querySelector(selector)!.getBoundingClientRect();
+        const to = r.top + scrollY + p * Math.max(0, r.height - innerHeight);
+        scrollTo({ top: from + ((to - from) * i) / steps, behavior: "instant" });
+        await new Promise((ok) => setTimeout(ok, 60));
+      }
+    },
+    { selector, p, steps },
+  );
+const opacity = (page: Page, text: string) => page.getByText(text).evaluate((e) => Number(getComputedStyle(e).opacity));
+
+test.describe("Crew", () => {
+  const family = "A family, their horses, and whoever rides along.";
+
+  test.describe("wide screen with a mouse", () => {
+    test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+
+    test("scrolling moves the film, and the second line replaces the first", async ({ page }) => {
+      await page.goto("/");
+      await scrollScene(page, "[data-scrub]", 0);
+      const video = chapter(page, "crew").locator("[data-scrub] video");
+      const time = () => video.evaluate((v: HTMLVideoElement) => v.currentTime);
+      await expect(video).toHaveAttribute("data-playing", "true");
+      const start = await time();
+      expect(await opacity(page, "These are the guys.")).toBe(1);
+      expect(await opacity(page, family)).toBe(0);
+      await scrollScene(page, "[data-scrub]", 1);
+      await expect.poll(async () => Math.abs((await time()) - start)).toBeGreaterThan(4);
+      expect(await opacity(page, family)).toBe(1);
+      expect(await opacity(page, "These are the guys.")).toBe(0);
+      expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+    });
+
+    test("a clip that fails to load leaves the picture and the words", async ({ page }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.route("**/ride/crew-*.mp4", (r) => r.abort());
+      await page.goto("/");
+      await scrollScene(page, "[data-scrub]", 1);
+      await expect(chapter(page, "crew").locator("[data-scrub] img")).toBeVisible();
+      await expect.poll(() => opacity(page, family)).toBe(1);
+      expect(errors).toEqual([]);
+    });
+
+    test("no line stays faded out when the window becomes narrow", async ({ page }) => {
+      await page.goto("/");
+      await scrollScene(page, "[data-scrub]", 0.2);
+      await page.setViewportSize({ width: 700, height: 900 });
+      for (const line of ["These are the guys.", family]) await expect.poll(() => opacity(page, line)).toBe(1);
+    });
+  });
+
+  test.describe("phone", () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: "no-preference" });
+
+    test("the film plays by itself and the scene is not pinned", async ({ page }) => {
+      await page.goto("/");
+      const scene = chapter(page, "crew").locator("[data-scrub]");
+      await scrollScene(page, "[data-scrub]", 0);
+      await expect(scene.locator("video")).toHaveAttribute("data-playing", "true");
+      expect(await scene.locator("video").getAttribute("src")).toMatch(/crew-phone\.mp4$/);
+      expect((await scene.boundingBox())!.height).toBeLessThan(844 * 1.1);
+      const line = (await page.getByText(family).boundingBox())!;
+      expect(line.y, "the words stay clear of the rider in the middle").toBeGreaterThan(844 * 0.6);
+      expect(await opacity(page, family)).toBe(1);
+    });
+  });
+
+  test("beginners are told someone walks beside them, over a described photo", async ({ page }) => {
+    await page.goto("/");
+    await expect(chapter(page, "crew").getByRole("heading", { name: "Never ridden? We walk beside your horse." })).toBeAttached();
+    await expect(chapter(page, "crew").getByRole("img", { name: /Three riders/ })).toBeAttached();
+  });
+
+  test("the guest quote stays in English on the Arabic page, with an Arabic source line", async ({ page }) => {
+    await page.goto("/ar/");
+    const quote = chapter(page, "crew").locator("q");
+    await expect(quote).toHaveText("The staff greeted us like old friends.");
+    await expect(quote).toHaveAttribute("lang", "en");
+    await expect(quote).toHaveAttribute("dir", "ltr");
+    expect(await quote.evaluate((e) => getComputedStyle(e).fontFamily)).toContain("Sofia Sans Extra Condensed");
+    await expect(chapter(page, "crew").locator("cite")).toHaveText("تقييم على Google، تموز 2025");
+  });
+});

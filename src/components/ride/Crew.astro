@@ -1,0 +1,179 @@
+---
+// Chapter 2: the people. Three scenes: the wave from above (scrolling moves the film on wide screens),
+// the promise to beginners over CTR's own photo, and a guest's words beside a canter.
+import { useTranslations, withBase, type Locale } from "../../i18n";
+import { photos } from "../../data/heroMedia";
+import { rideClips } from "../../data/rideMedia";
+import Film from "./Film.astro";
+import FilmToggle from "./FilmToggle.astro";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = useTranslations(locale);
+const photo = photos.threeRiders;
+const dir = locale === "ar" ? "rtl" : "ltr";
+---
+
+<section id="about" class="crew" data-chapter="crew">
+  <div class="wave" data-scrub>
+    <div class="ride-chapter wave-screen">
+      <Film clip={rideClips.crew} scrub />
+      {/* data-line: the part of the scene (0 to 1) this line is shown for, scrub.ts */}
+      <h2 class="ride-lg ride-pad" data-line="0 0.36">{t("ride.crew.title")}</h2>
+      <p class="ride-md ride-pad" data-line="0.56 1">{t("ride.crew.sub")}</p>
+      <div class="wave-toggle"><FilmToggle locale={locale} /></div>
+    </div>
+  </div>
+
+  <div class="ride-chapter friends">
+    <img
+      src={withBase(`${photo.src}-1600.webp`)}
+      srcset={`${withBase(`${photo.src}-800.webp`)} 800w, ${withBase(`${photo.src}-1600.webp`)} 1600w`}
+      sizes="(max-width: 767px) 170vw, 100vw"
+      width={photo.width}
+      height={photo.height}
+      alt={t("gallery.alt.photo-three-riders")}
+      loading="lazy"
+      decoding="async"
+    />
+    <h2 class="ride-md ride-pad">{t("ride.crew.beginner")}</h2>
+  </div>
+
+  <div class="ride-chapter guest">
+    <div class="guest-film">
+      <Film clip={rideClips.canter} />
+      <FilmToggle locale={locale} />
+    </div>
+    {/* The guest wrote in English, so the whole block reads left to right in every language. */}
+    <blockquote class="ride-pad" dir="ltr">
+      <q class="ride-md ride-latin" lang="en" dir="ltr">The staff greeted us like old friends.</q>
+      <cite class="ride-body" dir={dir}>{t("ride.crew.quoteBy")}</cite>
+    </blockquote>
+  </div>
+</section>
+
+<style>
+  .crew {
+    position: relative;
+    background-color: var(--night);
+  }
+
+  .wave-screen {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100vh;
+    height: 100svh;
+    padding-block: clamp(3rem, 9svh, 6rem) clamp(4.5rem, 12svh, 7.5rem);
+  }
+  .wave-screen::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      rgb(20 26 6 / 0.62),
+      rgb(20 26 6 / 0.06) 45%,
+      rgb(20 26 6 / 0.1) 55%,
+      rgb(20 26 6 / 0.72)
+    );
+  }
+  .wave-screen :is(h2, p) {
+    position: relative;
+    z-index: 2;
+  }
+  .wave-screen p {
+    max-width: 13em;
+  }
+  .wave-toggle {
+    display: contents;
+  }
+  /* Same condition as SCRUB_MEDIA (rideMedia.ts). Without scripts or motion the scene is one screen
+     with both lines on it. */
+  @media (min-width: 768px) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    .wave {
+      height: 330vh;
+      height: 330svh;
+    }
+    .wave-screen {
+      position: sticky;
+      top: 0;
+    }
+    .wave-toggle {
+      display: none;
+    }
+  }
+
+  /* The photo sits low with its sky carried on upwards, so the words clear the riders' heads. */
+  .friends {
+    height: 100vh;
+    height: 100svh;
+    padding-top: clamp(2.6rem, 7svh, 4.5rem);
+    background-color: #92b1df;
+  }
+  .friends::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(rgb(36 74 134 / 0.72), rgb(36 74 134 / 0.25) 45%, transparent 62%);
+  }
+  .friends h2 {
+    position: relative;
+    z-index: 2;
+    max-width: 11em;
+  }
+  .friends img {
+    position: absolute;
+    inset: auto 0 -6vw;
+    width: 100%;
+    max-width: none;
+    height: auto;
+    mask-image: linear-gradient(transparent, #000 14%);
+  }
+  @media (max-width: 767px) {
+    .friends img {
+      inset: 0;
+      height: 100%;
+      object-fit: cover;
+      object-position: 62% 100%;
+      mask-image: none;
+    }
+  }
+
+  .guest {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+  }
+  .guest-film {
+    position: relative;
+    overflow: clip;
+  }
+  .guest blockquote {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 1.6rem;
+    padding-block: 3rem;
+  }
+  .guest q {
+    quotes: "\201C" "\201D";
+  }
+  .guest cite {
+    font-style: normal;
+    color: #cfd6b8;
+  }
+  @media (max-width: 767px) {
+    .guest {
+      grid-template-columns: 1fr;
+      grid-template-rows: 55svh auto;
+    }
+  }
+</style>
+
+<script>
+  import { initScrub } from "../../scripts/ride/scrub";
+  document.querySelectorAll<HTMLElement>("[data-scrub]").forEach(initScrub);
+</script>

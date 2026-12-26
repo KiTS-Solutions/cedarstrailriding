@@ -89,6 +89,14 @@ html[data-look="ride"] .ride-lg {
 html[data-look="ride"] .ride-md {
   font-size: var(--type-md);
 }
+/* A line left in English on an Arabic page. */
+html[data-look="ride"][dir="rtl"] .ride-latin {
+  font-family: var(--font-sofia-cond);
+  font-size: calc(var(--type-md) * 1.35);
+  font-weight: 900;
+  letter-spacing: -0.012em;
+  line-height: 0.82;
+}
 html[data-look="ride"] .ride-body {
   font-size: clamp(1.1rem, 1.4vw, 1.5rem);
   line-height: 1.45;

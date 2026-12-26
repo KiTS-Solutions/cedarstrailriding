@@ -9,10 +9,12 @@ interface Props {
   clip: RideClip;
   /** The opening film: poster at high priority, clip without waiting for a scroll. */
   eager?: boolean;
+  /** Moved by scrolling where SCRUB_MEDIA matches (scrub.ts), a normal loop elsewhere. */
+  scrub?: boolean;
   class?: string;
 }
 
-const { clip, eager = false, class: className } = Astro.props;
+const { clip, eager = false, scrub = false, class: className } = Astro.props;
 ---
 
 <div class:list={["film", className]} aria-hidden="true">
@@ -32,7 +34,7 @@ const { clip, eager = false, class: className } = Astro.props;
     playsinline
     preload="none"
     tabindex="-1"
-    data-film={eager ? "eager" : ""}
+    data-film={eager ? "eager" : scrub ? "scrub" : ""}
     data-wide={withBase(clip.wide)}
     data-phone={withBase(clip.phone)}></video>
 </div>
