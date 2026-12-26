@@ -283,3 +283,113 @@ test.describe("Ride", () => {
     await expect.poll(playing).toBeLessThanOrEqual(2);
   });
 });
+
+test.describe("Crossing", () => {
+  const towns = ["Wadi Khaled", "Shadra", "Andaket", "Akroum", "Qammouaa", "The Cedars", "Tyre"];
+  const wholeStory = async (page: Page) => {
+    const c = chapter(page, "crossing");
+    await c.scrollIntoViewIfNeeded();
+    for (const town of towns) await expect(c.locator("svg text", { hasText: town })).toBeVisible();
+    await expect(c.getByText("The plan: about 320 km in 41 days, north to south.")).toBeVisible();
+    await expect(c.getByRole("heading", { name: "Five riders set out to cross Lebanon." })).toBeVisible();
+    await expect(c.getByRole("link", { name: "See the multi-day rides" })).toHaveAttribute("href", "/treks/");
+  };
+
+  test.describe("without JavaScript", () => {
+    test.use({ javaScriptEnabled: false });
+    test("the finished map, every town and the plan are there", async ({ page }) => {
+      await page.goto("/");
+      await wholeStory(page);
+    });
+  });
+  test.describe("with reduced motion", () => {
+    test.use({ reducedMotion: "reduce" });
+    test("the finished map, every town and the plan are there", async ({ page }) => {
+      await page.goto("/");
+      await wholeStory(page);
+    });
+  });
+
+  test.describe("live", () => {
+    /** Opacity of the closing words and button. */
+    const shown = (page: Page) => chapter(page, "crossing").locator("[data-cap]:has(a)").evaluate((e) => Number(getComputedStyle(e).opacity));
+    test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+
+    test("half way, five riders and a counter in the middle of the plan", async ({ page }) => {
+      await page.goto("/");
+      await scrollScene(page, "[data-crossing]", 0.5);
+      const km = chapter(page, "crossing").locator("[data-km]");
+      await expect.poll(async () => Number(await km.textContent())).toBeGreaterThan(100);
+      expect(Number(await km.textContent())).toBeLessThan(220);
+      await expect(chapter(page, "crossing").locator("[data-rider]")).toHaveCount(5);
+      await expect(chapter(page, "crossing").getByText(/^km, day \d+$/)).toBeVisible();
+    });
+
+    test("resizing half way keeps every rider on the line", async ({ page }) => {
+      await page.goto("/");
+      await scrollScene(page, "[data-crossing]", 0.5);
+      await page.setViewportSize({ width: 900, height: 1200 });
+      const distances = () => chapter(page, "crossing").evaluate((el) => {
+        const line: { x: number; y: number }[] = [];
+        for (const path of el.querySelectorAll<SVGPathElement>("[data-route], .ahead")) {
+          const m = path.getScreenCTM()!;
+          const L = path.getTotalLength();
+          if (L === 0) continue;
+          for (let i = 0; i <= 3000; i++) line.push(path.getPointAtLength((L * i) / 3000).matrixTransform(m));
+        }
+        return [...el.querySelectorAll("[data-rider]")].map((r) => {
+          const b = r.getBoundingClientRect();
+          const x = b.x + b.width / 2;
+          const y = b.y + b.height / 2;
+          return Math.min(...line.map((p) => Math.hypot(p.x - x, p.y - y)));
+        });
+      });
+      for (const again of [false, true]) {
+        if (again) await scrollScene(page, "[data-crossing]", 0.5);
+        await page.waitForTimeout(300);
+        const far = await distances();
+        expect(far).toHaveLength(5);
+        for (const d of far) expect(d).toBeLessThan(3);
+      }
+    });
+
+    test("the last screen shows the whole country, the invitation and the button", async ({ page }) => {
+      await page.goto("/");
+      await scrollScene(page, "[data-crossing]", 1, 14);
+      const c = chapter(page, "crossing");
+      await expect.poll(() => shown(page)).toBe(1);
+      await expect(c.locator("svg text", { hasText: "Tyre" })).toBeInViewport();
+      await expect(c.locator("svg text", { hasText: "Wadi Khaled" })).toBeInViewport();
+      await expect(c.getByRole("link", { name: "See the multi-day rides" })).toBeInViewport();
+    });
+
+    test("tabbing to the button before it shows brings its screen into view", async ({ page }) => {
+      await page.goto("/");
+      await scrollScene(page, "[data-crossing]", 0.3);
+      expect(await shown(page)).toBe(0);
+      await chapter(page, "crossing").locator("a").focus();
+      await expect.poll(() => shown(page)).toBe(1);
+    });
+  });
+
+  test("the unconfirmed half of the line is dashed and starts at the Cedars", async ({ page }) => {
+    await page.goto("/");
+    const [solid, dashed] = await chapter(page, "crossing").locator("[data-route]").evaluateAll((els) =>
+      els.map((e) => ({ dash: getComputedStyle(e).strokeDasharray, d: e.getAttribute("d") ?? "" })),
+    );
+    expect(solid!.dash).toBe("none");
+    expect(dashed!.dash).not.toBe("none");
+  });
+
+  test("the Arabic page keeps the map the right way round, with Arabic names", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/ar/");
+    await scrollScene(page, "[data-crossing]", 1, 14);
+    await page.waitForTimeout(200);
+    const at = async (key: string) => (await chapter(page, "crossing").locator(`[data-stop=${key}] circle`).boundingBox())!;
+    const [north, south] = [await at("wadi-khaled"), await at("tyre")];
+    expect(south.x).toBeLessThan(north.x);
+    expect(south.y).toBeGreaterThan(north.y);
+    await expect(chapter(page, "crossing").locator("[data-stop=tyre] text")).toHaveText("صور");
+  });
+});

@@ -13,11 +13,9 @@ export function chapterProgress(top: number, height: number, viewport: number): 
   return travel > 0 ? clamp(-top / travel) : 0;
 }
 
-const FADE = 0.1;
-
-/** Opacity of something shown from `from` to `to`, fading over the 0.1 on either side of the window. */
-export function fadeWindow(p: number, from: number, to: number): number {
-  return Math.min(clamp((p - from) / FADE + 1), clamp((to - p) / FADE + 1));
+/** Opacity of something shown from `from` to `to`, fading over `fade` on either side of the window. */
+export function fadeWindow(p: number, from: number, to: number, fade = 0.1): number {
+  return Math.min(clamp((p - from) / fade + 1), clamp((to - p) / fade + 1));
 }
 
 /** Slow at both ends. */
