@@ -11,14 +11,14 @@ interface Props {
   route: string;
   /** Route the language switcher links to (404 pages send it to the locale homes). */
   switcherRoute?: string;
+  /** The page opens with a full-screen picture: the header lies over it, transparent until it has gone. */
+  overlay?: boolean;
+  /** Where the booking buttons go: ride pages send the visitor to the form with the ride chosen. */
+  bookRoute?: string;
 }
 
-const { locale, route, switcherRoute = route } = Astro.props;
+const { locale, route, switcherRoute = route, overlay = false, bookRoute = "/contact/" } = Astro.props;
 const t = useTranslations(locale);
-
-// Home is the only page with a full-bleed hero, so it's the only page where the header
-// overlays the content (transparent until the hero scrolls out from under it).
-const isHome = route === "/";
 
 // `short`: a tighter label for the desktop bar, where seven items share one row at lg.
 const navItems: { key: string; route: string; short?: string }[] = [
@@ -34,13 +34,13 @@ const current = (itemRoute: string) => (route === itemRoute ? "page" : undefined
 const telHref = (phone: string) => `tel:${phone.replace(/\s+/g, "")}`;
 ---
 
-{!isHome && <TopBar locale={locale} />}
+{!overlay && <TopBar locale={locale} />}
 
 {/* The <header> box keeps a constant layout height (--site-header-h); scroll states only change
     the visible bar inside it, so shrinking/hiding never shifts the page. States, set by the
-    script below: data-scrolled (stuck: shadow + compact on desktop), data-state="top" (home,
-    hero behind: transparent with light text), data-hidden (scrolling down). */}
-<header id="site-header" class="site-header" data-overlay={isHome ? "" : undefined}>
+    script below: data-scrolled (stuck: shadow + compact on desktop), data-state="top" (over
+    a full-screen picture: transparent with light text), data-hidden (scrolling down). */}
+<header id="site-header" class="site-header" data-overlay={overlay ? "" : undefined}>
   <div class="site-header__bar">
     <div class="mx-auto flex h-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
       {/* dir="ltr": the lockup is Latin (mark, then wordmark) and must not mirror on /ar/. */}
@@ -69,7 +69,7 @@ const telHref = (phone: string) => `tel:${phone.replace(/\s+/g, "")}`;
           class="icon-btn hidden sm:inline-flex lg:hidden xl:inline-flex"
         />
         <a
-          href={path("/contact/", locale)}
+          href={path(bookRoute, locale)}
           class="btn-primary book-cta hidden min-h-11 whitespace-nowrap sm:inline-flex lg:!px-5 xl:!px-6"
           aria-current={current("/contact/")}
         >
@@ -134,7 +134,7 @@ const telHref = (phone: string) => `tel:${phone.replace(/\s+/g, "")}`;
 
     {/* Primary actions first so they stay above the fold on short phones; contact details follow. */}
     <div class="flex flex-col gap-3">
-      <a href={path("/contact/", locale)} class="btn-primary min-h-12">{t("cta.book")}</a>
+      <a href={path(bookRoute, locale)} class="btn-primary min-h-12">{t("cta.book")}</a>
       <WhatsAppButton label={t("cta.whatsapp")} class="min-h-12 !bg-cedar-deep !text-warm-white hover:!bg-cedar-soft" />
     </div>
 

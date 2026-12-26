@@ -1,0 +1,97 @@
+---
+// A price list: one line per ride or offer, each a link.
+import { path, type Locale } from "../../i18n";
+import type { Row } from "../../data/rideRows";
+import RidePrice from "./RidePrice.astro";
+
+interface Props {
+  rows: Row[];
+  locale: Locale;
+}
+
+const { rows, locale } = Astro.props;
+---
+
+<ul class="ride-body">
+  {
+    rows.map((row) => (
+      <li>
+        <a href={path(row.href, locale)}>
+          <span class="name">{row.english ? <bdi dir="ltr">{row.name}</bdi> : row.name}</span>
+          {row.length && <span class="length">{row.length}</span>}
+          {row.note && <span class="note">{row.note}</span>}
+          <span class="price">
+            <RidePrice amount={row.price} locale={locale} />
+          </span>
+        </a>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  li {
+    border-top: 1px solid rgb(27 33 9 / 0.22);
+  }
+  li a {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 2.4fr) minmax(0, 4fr) minmax(0, 3fr);
+    align-items: baseline;
+    gap: 0.1rem 1.25rem;
+    padding-block: 0.85rem;
+  }
+  li a:hover {
+    background-color: rgb(89 101 47 / 0.12);
+  }
+  .name {
+    grid-column: 1;
+    font-size: 1.2em;
+    font-weight: 700;
+  }
+  .length {
+    grid-column: 2;
+  }
+  .note {
+    grid-column: 3;
+  }
+  .price {
+    grid-column: 4;
+    grid-row: 1;
+    text-align: end;
+    font-weight: 700;
+  }
+  .price :global(small) {
+    font-size: 0.8em;
+    font-weight: 400;
+  }
+  li a:focus-visible {
+    outline: 3px solid var(--ride-ink);
+    outline-offset: 2px;
+  }
+  /* Phones: name and price first, the rest under them. */
+  @media (max-width: 767px) {
+    li a {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+    .name {
+      grid-column: 1 / 3;
+    }
+    .length {
+      grid-column: 1;
+      grid-row: 2;
+    }
+    .note {
+      grid-column: 2;
+      grid-row: 2;
+    }
+    .name + .note {
+      grid-column: 1 / 3;
+    }
+    .price {
+      grid-area: 1 / 3 / span 2;
+    }
+    .price :global(small) {
+      display: block;
+    }
+  }
+</style>

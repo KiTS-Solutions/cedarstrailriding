@@ -1,6 +1,6 @@
 /* ===================================================================================== */
 /* "Ride with us" look: huge condensed lettering over sharp footage, dark olive and snow. */
-/* Scoped to html[data-look="ride"] (BaseLayout `look` prop): the homepage for now.       */
+/* Scoped to html[data-look="ride"] (BaseLayout `look` prop): home and ride pages for now. */
 /* Spec: docs/superpowers/specs/2026-12-26-ride-with-us-design.md § 8                     */
 /* ===================================================================================== */
 
@@ -104,7 +104,7 @@ html[data-look="ride"] .ride-md {
 /* A line left in English on an Arabic page. */
 html[data-look="ride"][dir="rtl"] .ride-latin {
   font-family: var(--font-sofia-cond);
-  font-size: calc(var(--type-md) * 1.35);
+  font-size: var(--latin-size, calc(var(--type-md) * 1.35));
   font-weight: 900;
   letter-spacing: -0.012em;
   line-height: 0.82;

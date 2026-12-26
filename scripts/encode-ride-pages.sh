@@ -41,15 +41,15 @@ ROCKS=DJI_20250309095855_0001_D.MP4
 HILL=DJI_20251109122235_0005_D.MP4
 
 cut mini-trail-wide         "$FIELD" 68 2600:1462:560:560
-cut mini-trail-phone        "$FIELD" 68 956:1700:1520:460
+cut mini-trail-phone        "$FIELD" 68 844:1500:1500:660
 cut wild-pines-wide         "$PINES" 32 2160:1215:0:2007
-cut wild-pines-phone        "$PINES" 32 1446:2571:0:1269
+cut wild-pines-phone        "$PINES" 32 1260:2240:0:1600
 cut pines-wild-pines-wide   "$PINES" 8 2160:1215:0:2087 hflip
-cut pines-wild-pines-phone  "$PINES" 8 1339:2380:0:1460 hflip
+cut pines-wild-pines-phone  "$PINES" 8 1215:2160:90:1680 hflip
 cut rocky-trail-wide        "$ROCKS" 30 2160:1215:0:1705
-cut rocky-trail-phone       "$ROCKS" 30 1851:3290:200:550
+cut rocky-trail-phone       "$ROCKS" 30 1600:2844:390:996
 cut green-fields-wide       "$FIELD" 52 2880:1620:1060:540
-cut green-fields-phone      "$FIELD" 50 922:1640:1640:520
+cut green-fields-phone      "$FIELD" 50 844:1500:1670:660
 cut mir-amin-palace-wide    "$ROCKS" 20 2160:1215:0:1627
 cut mir-amin-palace-phone   "$ROCKS" 20 1912:3400:248:440
 cut beiteddine-palace-wide  "$HILL" 90 1600:900:100:90
@@ -58,5 +58,5 @@ cut barouk-cedars-trail-phone DJI_20250323164858_0026_D.MP4 12 1070:1902:2130:25
 cut marj-bisri-trail-phone  DJI_20260723100527_0004_D.MP4 50 1224:2176:288:512
 cut north-to-south-wide     DJI_20250323165133_0029_D.MP4 17 2400:1350:900:450
 cut north-to-south-phone    DJI_20250323165133_0029_D.MP4 17 1215:2160:1360:0
-cut private-tours-wide      9P5A8051.JPG 0 "iw*0.84:iw*0.84*9/16:iw*0.03:ih*0.25"
+cut private-tours-wide      9P5A8051.JPG 0 "iw*0.84:iw*0.84*9/16:iw*0.03:ih*0.17"
 cut private-tours-phone     9P5A8051.JPG 0 "ih*9/16:ih:0:0"

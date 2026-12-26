@@ -1,0 +1,273 @@
+---
+// The top of a ride's page: its picture (or film) over the whole screen, and along the bottom its name,
+// length, level, price and the three things to do next. A fact the owner has not given is left out or
+// "on request". The words keep to the side the picture leaves free, never mirrored in Arabic.
+import { path, useTranslations, type Locale } from "../../i18n";
+import { UPRIGHT_MEDIA, type RidePicture } from "../../data/rideMedia";
+import { bookHref, fill, latinRun, lengthText, levelText, rideHref, type Trail } from "../../data/trails";
+import { whatsappHref } from "../../data/whatsapp";
+import Icon from "../Icon.astro";
+import ShareButton from "../ShareButton.astro";
+import Film from "./Film.astro";
+import FilmToggle from "./FilmToggle.astro";
+import RidePrice from "./RidePrice.astro";
+
+interface Props {
+  trail: Trail;
+  picture: RidePicture;
+  locale: Locale;
+}
+
+const { trail, picture, locale } = Astro.props;
+const t = useTranslations(locale);
+const name = latinRun(trail.name, locale);
+const length = lengthText(trail, t);
+const level = levelText(trail, t);
+const clip = {
+  posterWide: picture.wide,
+  posterPhone: picture.phone,
+  wide: picture.clipWide,
+  phone: picture.clipPhone,
+};
+---
+
+<section
+  class:list={["ride-chapter hero", picture.room < 1 && "narrow"]}
+  data-ride-hero
+  data-hero
+  data-sticky-yield
+  data-side={picture.side}
+  style={`--chars: ${trail.name.length}; --focus: ${picture.focus}%; --room-wide: ${picture.room}; --lift: ${picture.lift ?? 0}`}
+>
+  <Film clip={clip} phoneMedia={UPRIGHT_MEDIA} eager />
+  <div class="ride-pad words">
+    <h1 class="ride-lg ride-latin"><bdi dir="ltr">{trail.name}</bdi></h1>
+    <p class="ride-body" data-ride-facts>
+      {length && <span>{length}</span>}
+      {level && <span>{level}</span>}
+      <span class="price">
+        <RidePrice amount={trail.priceUsd} locale={locale} />
+      </span>
+    </p>
+    <div class="actions">
+      <a href={path(bookHref(trail.id), locale)} class="ride-btn" data-hero-cta="book" data-ride={trail.id}>
+        {t("ride.page.book")}
+      </a>
+      <a
+        href={whatsappHref(fill(t("trail.askMessage"), { trail: name }))}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="ride-btn quiet"
+        data-hero-cta="whatsapp"
+        data-ride={trail.id}
+      >
+        <Icon name="whatsapp" class="icon" />
+        <span class="label">{t("ride.page.ask")}</span>
+      </a>
+      <ShareButton
+        locale={locale}
+        route={rideHref(trail)}
+        label={t("ride.share.cta")}
+        message={fill(t("ride.page.share"), { ride: name })}
+        class="ride-btn quiet"
+        ride={trail.id}
+      >
+        <Icon name="share" class="icon" />
+        <span class="label">{t("ride.share.cta")}</span>
+      </ShareButton>
+    </div>
+  </div>
+  {(clip.wide || clip.phone) && <FilmToggle locale={locale} />}
+</section>
+
+<style>
+  .hero {
+    --phone-bar: 0rem; /* the bar is away on this screen */
+    --film-at: var(--focus) 50%;
+    --room: var(--room-wide);
+    /* The name stays on one line in the width the picture leaves free (a letter is about a third of an
+       em wide), and low enough to stay under the riders. */
+    --fit: calc((100vw * var(--room) - 2 * var(--gutter)) / (var(--chars) * 0.35));
+    --type-lg: min(12rem, 14.5svh, var(--fit));
+    --latin-size: var(--type-lg);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    height: 100vh;
+    height: 100svh;
+  }
+  .hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(rgb(14 38 70 / 0.35), transparent 24%, transparent 46%, rgb(20 22 8 / 0.7) 80%, rgb(20 22 8 / 0.92));
+    pointer-events: none;
+  }
+  .words {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    width: calc(100vw * var(--room));
+    padding-bottom: clamp(0.9rem, 5svh, 3.5rem);
+  }
+  /* Physical sides: the picture is not mirrored, so the free side is the same in every language. */
+  .hero[data-side="left"] .words {
+    margin-right: auto;
+    margin-left: 0;
+  }
+  .hero[data-side="right"] .words {
+    margin-right: 0;
+    margin-left: auto;
+  }
+  h1 {
+    white-space: nowrap;
+  }
+  [data-ride-facts] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.4em;
+    margin-block: clamp(0.3rem, 1.4svh, 0.9rem) clamp(0.6rem, 2.4svh, 1.6rem);
+    line-height: 1.35;
+  }
+  .price {
+    font-weight: 700;
+  }
+  .price :global(small) {
+    font-size: 0.85em;
+    font-weight: 400;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .actions :global(.quiet) {
+    border: 2px solid var(--snow);
+    background-color: rgb(20 26 6 / 0.45);
+    color: var(--snow);
+  }
+  .actions :global(.quiet:hover) {
+    background-color: rgb(20 26 6 / 0.8);
+  }
+  .actions :global(.icon) {
+    display: none;
+    width: 1.35rem;
+    height: 1.35rem;
+  }
+  /* Under the header, where the pictures are sky or hillside. */
+  .hero :global(.film-toggle) {
+    inset-block: calc(var(--site-header-h) + 0.5rem) auto;
+  }
+
+  /* Upright screens: Book across the width, the other two side by side under it. */
+  @media (orientation: portrait) {
+    .hero {
+      --room: 1;
+      --type-lg: min(9rem, 10svh, var(--fit));
+      --film-at: 50% 50%;
+    }
+    .hero > :global(.film) {
+      top: calc(-100% * var(--lift));
+      height: auto;
+    }
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    .actions > :global(:first-child) {
+      grid-column: 1 / -1;
+    }
+    .actions > :global(a) {
+      min-height: 3rem;
+      padding: 0.5em;
+      font-size: clamp(0.95rem, 4.4vw, 1.125rem);
+      text-align: center;
+    }
+  }
+  /* Small phones: every line counts. */
+  @media (orientation: portrait) and (max-height: 700px) {
+    [data-ride-facts] {
+      gap: 0 0.9em;
+      font-size: 1rem;
+    }
+    .words {
+      padding-bottom: 0.65rem;
+    }
+    .actions {
+      gap: 0.5rem;
+    }
+    .actions > :global(a) {
+      min-height: 2.75rem;
+    }
+  }
+  @media (orientation: portrait) and (min-width: 600px) {
+    .actions {
+      display: flex;
+    }
+    .actions > :global(a) {
+      padding-inline: 1.4em;
+    }
+  }
+  /* Phones on their side: the two smaller buttons show their sign only (the words stay for screen readers). */
+  @media (max-height: 480px) and (orientation: landscape) {
+    .hero {
+      --type-lg: min(15svh, var(--fit));
+    }
+    .words {
+      padding-bottom: 0.65rem;
+    }
+    /* The facts move next to the buttons, unless the picture leaves only half the width. */
+    .hero:not(.narrow) .words {
+      grid-template-columns: auto 1fr;
+      gap: 0.5rem 1.5rem;
+      align-items: center;
+    }
+    .hero:not(.narrow) h1 {
+      grid-column: 1 / -1;
+    }
+    .hero:not(.narrow) .actions {
+      grid-area: 2 / 1;
+    }
+    [data-ride-facts] {
+      margin-block: 0;
+      font-size: 1rem;
+    }
+    .narrow .actions {
+      gap: 0.4rem;
+    }
+    .narrow .actions > :global(.ride-btn:first-child) {
+      padding-inline: 0.6em;
+      font-size: 0.95rem;
+    }
+    .narrow [data-ride-facts] {
+      gap: 0 0.8em;
+      margin-block: 0.2rem 0.45rem;
+      font-size: 0.9rem;
+    }
+    .actions > :global(a) {
+      min-height: 2.75rem;
+      padding: 0.4em 0.9em;
+      font-size: 1rem;
+    }
+    .actions :global(.quiet) {
+      min-width: 2.75rem;
+      padding: 0;
+    }
+    .actions :global(.icon) {
+      display: block;
+    }
+    .actions .label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+</style>
+
+<script>
+  import { trackCtas } from "../../scripts/ride/track";
+  trackCtas(document);
+</script>

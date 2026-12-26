@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
+import { ridePictures } from "../src/data/rideMedia";
 
 // The "Ride with us" homepage (docs/superpowers/specs/2026-12-26-ride-with-us-design.md): six
 // full-screen chapters. Everything about the other pages stays in smoke.spec.ts.
@@ -9,7 +11,7 @@ test.describe("Look", () => {
     await expect(page.locator("html")).toHaveAttribute("data-look", "ride");
     expect(await page.locator("h1").evaluate((el) => getComputedStyle(el).fontFamily)).toContain("Sofia Sans Extra Condensed");
     await expect(page.locator("[data-topbar]")).toHaveCount(0);
-    await page.goto("/trails/");
+    await page.goto("/groups/");
     await expect(page.locator("html")).not.toHaveAttribute("data-look", "ride");
   });
 
@@ -533,6 +535,39 @@ test.describe("Sunset", () => {
   });
 });
 
+type Box = { what: string; left: number; right: number; top: number; bottom: number };
+/** The lines of words now on screen in `selector`. A line's box is taller than its letters: trim it. */
+const words = (page: Page, selector: string) =>
+  page.locator(selector).evaluateAll((els) =>
+    els
+      .filter((el) => el.checkVisibility({ opacityProperty: true }) && Number(getComputedStyle(el).opacity) > 0.3)
+      .flatMap((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return [...range.getClientRects()]
+          .filter((r) => r.width > 0)
+          .map((r) => ({ what: el.textContent!.trim(), left: r.left, right: r.right, top: r.top + r.height * 0.16, bottom: r.bottom - r.height * 0.16 }));
+      }),
+  );
+const boxes = (page: Page, selector: string) =>
+  page.locator(selector).evaluateAll((els) =>
+    els
+      .filter((el) => el.checkVisibility({ opacityProperty: true }) && Number(getComputedStyle(el).opacity) > 0.3)
+      .map((el) => ({ el, r: el.getBoundingClientRect() }))
+      .map(({ el, r }) => ({ what: el.textContent!.trim() || el.className.toString(), left: r.left, right: r.right, top: r.top, bottom: r.bottom })),
+  );
+const touch = (a: Box, b: Box) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+const show = (b: Box) => `"${b.what.slice(0, 30)}" x ${Math.round(b.left)}-${Math.round(b.right)} y ${Math.round(b.top)}-${Math.round(b.bottom)}`;
+/** Everything wrong on this screen: things cut off by its edges, or lying over each other. */
+function faults(said: Box[], kept: Box[], width: number, height: number): string[] {
+  const cut = [...said, ...kept.filter((b) => b.what !== "rider")].filter((b) => b.left < -1 || b.right > width + 1 || b.top < -1 || b.bottom > height + 1);
+  const over = said.flatMap((a, i) => [
+    ...said.slice(i + 1).filter((b) => b.what !== a.what && touch(a, b)),
+    ...kept.filter((b) => touch(a, b)),
+  ].map((b) => `${show(a)} over ${show(b)}`));
+  return [...cut.map((b) => `cut off: ${show(b)}`), ...over];
+}
+
 test.describe("The whole homepage", () => {
   const bases = ["/", "/ar/", "/fr/"] as const;
 
@@ -584,38 +619,6 @@ test.describe("The whole homepage", () => {
     });
   }
 
-  type Box = { what: string; left: number; right: number; top: number; bottom: number };
-  /** The lines of words now on screen in `selector`. A line's box is taller than its letters: trim it. */
-  const words = (page: Page, selector: string) =>
-    page.locator(selector).evaluateAll((els) =>
-      els
-        .filter((el) => el.checkVisibility({ opacityProperty: true }) && Number(getComputedStyle(el).opacity) > 0.3)
-        .flatMap((el) => {
-          const range = document.createRange();
-          range.selectNodeContents(el);
-          return [...range.getClientRects()]
-            .filter((r) => r.width > 0)
-            .map((r) => ({ what: el.textContent!.trim(), left: r.left, right: r.right, top: r.top + r.height * 0.16, bottom: r.bottom - r.height * 0.16 }));
-        }),
-    );
-  const boxes = (page: Page, selector: string) =>
-    page.locator(selector).evaluateAll((els) =>
-      els
-        .filter((el) => el.checkVisibility({ opacityProperty: true }) && Number(getComputedStyle(el).opacity) > 0.3)
-        .map((el) => ({ el, r: el.getBoundingClientRect() }))
-        .map(({ el, r }) => ({ what: el.textContent!.trim() || el.className.toString(), left: r.left, right: r.right, top: r.top, bottom: r.bottom })),
-    );
-  const touch = (a: Box, b: Box) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
-  const show = (b: Box) => `"${b.what.slice(0, 30)}" x ${Math.round(b.left)}-${Math.round(b.right)} y ${Math.round(b.top)}-${Math.round(b.bottom)}`;
-  /** Everything wrong on this screen: things cut off by its edges, or lying over each other. */
-  function faults(said: Box[], kept: Box[], width: number, height: number): string[] {
-    const cut = [...said, ...kept.filter((b) => b.what !== "rider")].filter((b) => b.left < -1 || b.right > width + 1 || b.top < -1 || b.bottom > height + 1);
-    const over = said.flatMap((a, i) => [
-      ...said.slice(i + 1).filter((b) => b.what !== a.what && touch(a, b)),
-      ...kept.filter((b) => touch(a, b)),
-    ].map((b) => `${show(a)} over ${show(b)}`));
-    return [...cut.map((b) => `cut off: ${show(b)}`), ...over];
-  }
   // Phones, tablets, and browser windows as laptops really show them (bars and taskbar taken off).
   const screens = [
     [320, 568], [375, 667], [390, 844], [768, 1024], [667, 375], [740, 360], [844, 390], [932, 430],
@@ -718,8 +721,11 @@ test.describe("The whole homepage", () => {
     await expect(chapter(page, "open").locator("video")).toHaveAttribute("data-playing", "true");
     await page.evaluate(async () => {
       const end = document.querySelector("#trails")!.getBoundingClientRect().top;
-      for (let i = 1; i <= 40; i++) {
-        scrollTo({ top: (end * i) / 40, behavior: "instant" });
+      // By the clock, not by steps: on a busy machine a fling still takes 0.7 s.
+      const from = performance.now();
+      for (let p = 0; p < 1; ) {
+        p = Math.min(1, (performance.now() - from) / 700);
+        scrollTo({ top: end * p, behavior: "instant" });
         await new Promise((r) => setTimeout(r, 16));
       }
     });
@@ -805,4 +811,172 @@ test.describe("Browsers that make it harder", () => {
     expect(await seeks(), "it rests once it is there").toBe(before);
     expect(before).toBeLessThan(80);
   });
+});
+
+type Fact = { name: string; group: string; duration: string | null; duration_minutes: number | null; price_usd: number | null; difficulty: string | null };
+const facts = JSON.parse(readFileSync("brief/05_site_facts.json", "utf8")) as { offerings: { trail_rides: Fact[] } };
+const rides = facts.offerings.trail_rides.map((r) => ({ ...r, id: r.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") }));
+const prefixes = ["", "/ar", "/fr"] as const;
+
+test.describe("Ride pages", () => {
+  const hero = (page: Page) => page.locator("[data-ride-hero]");
+
+  for (const prefix of prefixes) {
+    test(`every ride has its page, named and in the new look (${prefix || "/en"})`, async ({ page }) => {
+      expect(rides).toHaveLength(12);
+      for (const ride of rides) {
+        const res = await page.goto(`${prefix}/trails/${ride.id}/`);
+        expect(res?.status(), ride.id).toBe(200);
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(ride.name);
+        await expect(page.locator("html")).toHaveAttribute("data-look", "ride");
+        expect(await page.locator("main").innerText(), ride.id).not.toMatch(/\{[a-zA-Z0-9]+\}/);
+      }
+    });
+  }
+
+  test("length, level and price are the owner's, and nothing he has not given", async ({ page }) => {
+    const line = async (id: string) => {
+      await page.goto(`/trails/${id}/`);
+      return (await hero(page).locator("[data-ride-facts]").innerText()).replace(/\s+/g, " ").trim();
+    };
+    expect(await line("wild-pines")).toBe("1 h Beginner-Friendly $40 per person");
+    expect(await line("mini-trail")).toBe("40 min $30 per person");
+    expect(await line("marj-bisri-trail")).toBe("1 to 3 days Price on request");
+    expect(await line("barouk-cedars-trail")).toBe("Price on request");
+  });
+
+  test("what is included and the rider rules, with the owner's numbers", async ({ page }) => {
+    await page.goto("/trails/mini-trail/");
+    const main = page.locator("main");
+    for (const text of ["A trained guide", "A helmet and riding gear", "up to 100 kg", "Arrive 15 minutes early", "signs a waiver", "confirmed with a deposit"]) await expect(main).toContainText(text);
+    await expect(main).not.toContainText("Meals and lodging");
+    await page.goto("/trails/north-to-south/");
+    await expect(main).toContainText("Meals and lodging: ask us when you book.");
+    await expect(main).not.toContainText("deposit");
+  });
+
+  for (const prefix of prefixes) {
+    test(`book, ask and share all carry the ride (${prefix || "/en"})`, async ({ page }) => {
+      await page.goto(`${prefix}/trails/wild-pines/`);
+      const book = `${prefix}/contact/?ride=wild-pines#booking-form`;
+      await expect(hero(page).locator("[data-hero-cta=book]")).toHaveAttribute("href", book);
+      await expect(page.locator(".site-header .book-cta")).toHaveAttribute("href", book);
+      await expect(page.locator("#sticky-cta a").first()).toHaveAttribute("href", book);
+      const text = async (cta: string) => new URL((await hero(page).locator(`[data-hero-cta=${cta}]`).getAttribute("href"))!);
+      const ask = await text("whatsapp");
+      expect(ask.pathname).toBe("/96170211041");
+      expect(ask.searchParams.get("text")).toContain("Wild Pines");
+      const share = await text("share");
+      expect(share.pathname).toBe("/");
+      const canonical = (await page.locator("link[rel=canonical]").getAttribute("href"))!;
+      expect(canonical).toMatch(new RegExp(`${prefix}/trails/wild-pines/$`));
+      expect(share.searchParams.get("text")).toContain(canonical);
+      expect(share.searchParams.get("text")).toContain("Wild Pines");
+    });
+  }
+
+  test("three more rides, the next in the owner's list", async ({ page }) => {
+    const more = page.locator("[data-more-rides] li a");
+    await page.goto("/trails/private-tours/");
+    await expect(more).toHaveCount(3);
+    expect(await more.evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual(["/trails/mini-trail/", "/trails/wild-pines/", "/trails/pines-wild-pines/"]);
+  });
+
+  test("clicks are tracked with the ride", async ({ page }) => {
+    await page.goto("/trails/wild-pines/");
+    const events = await page.evaluate(() => {
+      const seen: unknown[][] = [];
+      (window as unknown as { gtag: (...a: unknown[]) => void }).gtag = (...a) => void seen.push(a);
+      const a = document.querySelector<HTMLAnchorElement>("[data-ride-hero] [data-hero-cta=book]")!;
+      a.addEventListener("click", (e) => e.preventDefault());
+      a.click();
+      return seen;
+    });
+    expect(events).toEqual([["event", "hero_cta_click", { cta: "book", ride: "wild-pines" }]]);
+  });
+
+  test("search engines get the trip, with an offer only when there is a price", async ({ page }) => {
+    const trip = async (id: string) => {
+      await page.goto(`/trails/${id}/`);
+      const all = await page.locator('script[type="application/ld+json"]').allTextContents();
+      return all.map((s) => JSON.parse(s) as Record<string, unknown>).find((s) => s["@type"] === "TouristTrip")!;
+    };
+    expect(await trip("wild-pines")).toMatchObject({ name: "Wild Pines", offers: { price: 40, priceCurrency: "USD" } });
+    expect(await trip("north-to-south")).not.toHaveProperty("offers");
+  });
+
+  test.describe("films", () => {
+    test("a film made for wide screens plays there; upright screens keep the picture and no button", async ({ page }) => {
+      const films: string[] = [];
+      page.on("request", (r) => r.url().endsWith(".mp4") && films.push(r.url()));
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto("/trails/marj-bisri-trail/");
+      await page.waitForTimeout(600);
+      expect(films).toEqual([]);
+      await expect(hero(page).locator("[data-film-toggle]")).toBeHidden();
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await expect(hero(page).locator("video")).toHaveAttribute("data-playing", "true");
+      await expect(hero(page).locator("[data-film-toggle]")).toBeVisible();
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(hero(page).locator("[data-film-toggle]")).toBeHidden();
+      await expect(hero(page).locator("video")).not.toHaveAttribute("data-playing", "true");
+    });
+    test.describe("reduced motion", () => {
+      test.use({ reducedMotion: "reduce" });
+      test("no film is requested", async ({ page }) => {
+        const films: string[] = [];
+        page.on("request", (r) => r.url().endsWith(".mp4") && films.push(r.url()));
+        await page.goto("/trails/panoramic-trail/");
+        await page.waitForTimeout(600);
+        expect(films).toEqual([]);
+      });
+    });
+  });
+
+  test.describe("without JavaScript", () => {
+    test.use({ javaScriptEnabled: false });
+    test("the facts, the rules and the links are there", async ({ page }) => {
+      await page.goto("/trails/wild-pines/");
+      await expect(hero(page)).toContainText("$40");
+      await expect(hero(page).locator("[data-hero-cta=book]")).toBeVisible();
+      await expect(page.locator("main")).toContainText("up to 100 kg");
+    });
+  });
+
+  // Words never cross a rider, horse or face, on any ride page, in any language.
+  for (const [width, height] of [[320, 568], [375, 667], [390, 844], [430, 932], [768, 1024], [667, 375], [844, 390], [1024, 768], [1280, 600], [1440, 900], [1920, 1080], [2560, 1080]] as const) {
+    for (const prefix of prefixes) {
+      test(`words stay on screen and off the riders (${prefix || "/en"} ${width}x${height})`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        for (const ride of rides) {
+          await page.goto(`${prefix}/trails/${ride.id}/`, { waitUntil: "domcontentloaded" });
+          await page.evaluate(() => document.fonts.ready);
+          const img = hero(page).locator("img");
+          await expect.poll(() => img.evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+          const view = await img.evaluate((el) => {
+            const i = el as HTMLImageElement;
+            const r = i.getBoundingClientRect();
+            const scale = Math.max(r.width / i.naturalWidth, r.height / i.naturalHeight);
+            const [w, h] = [i.naturalWidth * scale, i.naturalHeight * scale];
+            const [px, py] = getComputedStyle(i).objectPosition.split(" ").map((v) => parseFloat(v) / 100);
+            return { src: i.currentSrc, w, h, left: r.left + (r.width - w) * px!, top: r.top + (r.height - h) * py! };
+          });
+          const picture = ridePictures[ride.id]!;
+          const upright = height > width;
+          expect(view.src, ride.id).toContain(upright ? picture.phone : picture.wide);
+          const kept = picture.riders[upright ? "phone" : "wide"].map(([l, t, r, b]) => ({
+            what: "rider", left: view.left + l * view.w, right: view.left + r * view.w, top: view.top + t * view.h, bottom: view.top + b * view.h,
+          }));
+          const said = [
+            ...(await words(page, "[data-ride-hero] :is(h1, [data-ride-facts])")),
+            ...(await boxes(page, "[data-ride-hero] a")),
+          ];
+          expect(said.length).toBeGreaterThan(2);
+          expect.soft(faults(said, kept, width, height), ride.id).toEqual([]);
+          // At least one rider is in view, below the header.
+          expect.soft(kept.some((k) => k.right > 0 && k.left < width && k.bottom > 64), `${ride.id} shows riders`).toBe(true);
+        }
+      });
+    }
+  }
 });

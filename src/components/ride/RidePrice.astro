@@ -1,0 +1,23 @@
+---
+// "$40 per person", or "Price on request" when the owner has not given a price.
+import { useTranslations, type Locale } from "../../i18n";
+import { usd } from "../../data/trails";
+
+interface Props {
+  amount: number | null;
+  locale: Locale;
+}
+
+const { amount, locale } = Astro.props;
+const t = useTranslations(locale);
+---
+
+{
+  amount === null ? (
+    t("price.onRequest")
+  ) : (
+    <>
+      <bdi dir="ltr">{usd(amount)}</bdi> <small>{t("price.perPerson")}</small>
+    </>
+  )
+}

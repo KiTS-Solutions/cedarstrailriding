@@ -1,7 +1,7 @@
 ---
 // Small stroke icons for the header chrome (paths adapted from Lucide, ISC licence). Decorative:
 // always aria-hidden, so the surrounding control must carry its own accessible name.
-type IconName = "phone" | "whatsapp" | "pin" | "mail" | "menu" | "close" | "arrow" | "clock" | "mountain";
+type IconName = "phone" | "whatsapp" | "pin" | "mail" | "menu" | "close" | "arrow" | "clock" | "mountain" | "share";
 
 interface Props {
   name: IconName;
@@ -62,5 +62,6 @@ const PHONE =
       </>
     )
   }
+  {name === "share" && <path d="m22 2-7 20-4-9-9-4ZM22 2 11 13" />}
   {name === "mountain" && <path d="m8 3 4 8 5-5 5 15H2L8 3Z" />}
 </svg>

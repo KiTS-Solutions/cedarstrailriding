@@ -1,6 +1,7 @@
 import { brand, contact, logoSrc, social } from "./siteSettings";
 import type { FaqItem } from "./faq";
-import { pricing, trails } from "./trails";
+import { useTranslations, type Locale } from "../i18n";
+import { describe, pricing, trails, type Trail } from "./trails";
 import { OG_IMAGE } from "./pageMeta";
 
 const SITE_URL = "https://cedarstrailriding.com";
@@ -61,6 +62,20 @@ export function touristTripSchema() {
             },
           ],
     ),
+  };
+}
+
+/** One ride's page. The offer is there only when the owner has given a price. */
+export function rideSchema(trail: Trail, locale: Locale) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "TouristTrip",
+    name: trail.name,
+    description: describe(trail, useTranslations(locale)),
+    provider: { "@id": BUSINESS_ID },
+    ...(trail.priceUsd !== null && {
+      offers: { "@type": "Offer", price: trail.priceUsd, priceCurrency: pricing.currency },
+    }),
   };
 }
 

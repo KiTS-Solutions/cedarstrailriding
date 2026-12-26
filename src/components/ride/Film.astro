@@ -6,7 +6,10 @@ import { withBase } from "../../i18n";
 import { PHONE_MEDIA, type RideClip } from "../../data/rideMedia";
 
 interface Props {
-  clip: RideClip;
+  /** Two pictures, and a film for both, one or neither of the two kinds of screen. */
+  clip: Partial<RideClip> & Pick<RideClip, "posterWide" | "posterPhone">;
+  /** Screens that get the upright picture and film. */
+  phoneMedia?: string;
   /** The opening film: poster at high priority, clip without waiting for a scroll. */
   eager?: boolean;
   /** Moved by scrolling where SCRUB_MEDIA matches (scrub.ts), a normal loop elsewhere. */
@@ -14,12 +17,12 @@ interface Props {
   class?: string;
 }
 
-const { clip, eager = false, scrub = false, class: className } = Astro.props;
+const { clip, phoneMedia = PHONE_MEDIA, eager = false, scrub = false, class: className } = Astro.props;
 ---
 
 <div class:list={["film", className]} aria-hidden="true">
   <picture>
-    <source media={PHONE_MEDIA} srcset={withBase(clip.posterPhone)} />
+    <source media={phoneMedia} srcset={withBase(clip.posterPhone)} />
     <img
       src={withBase(clip.posterWide)}
       alt=""
@@ -28,15 +31,21 @@ const { clip, eager = false, scrub = false, class: className } = Astro.props;
       fetchpriority={eager ? "high" : undefined}
     />
   </picture>
-  <video
-    muted
-    loop
-    playsinline
-    preload="none"
-    tabindex="-1"
-    data-film={eager ? "eager" : scrub ? "scrub" : ""}
-    data-wide={withBase(clip.wide)}
-    data-phone={withBase(clip.phone)}></video>
+  {
+    (clip.wide || clip.phone) && (
+      <video
+        muted
+        loop
+        playsinline
+        preload="none"
+        tabindex="-1"
+        data-film={eager ? "eager" : scrub ? "scrub" : ""}
+        data-wide={clip.wide && withBase(clip.wide)}
+        data-phone={clip.phone && withBase(clip.phone)}
+        data-phone-media={phoneMedia === PHONE_MEDIA ? undefined : phoneMedia}
+      />
+    )
+  }
 </div>
 
 <style is:global>

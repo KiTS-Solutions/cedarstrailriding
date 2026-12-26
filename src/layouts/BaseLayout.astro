@@ -9,7 +9,7 @@ import StickyCta from "../components/StickyCta.astro";
 import JsonLd from "../components/JsonLd.astro";
 import { breadcrumbSchema } from "../data/jsonld";
 import ConsentBanner from "../components/ConsentBanner.astro";
-import { openingPosterPreloads } from "../data/rideMedia";
+import type { OwnMeta } from "../data/ridePage";
 import { analyticsEnabled, ga4Id } from "../data/analytics";
 import { CONSENT_KEY, GTAG_SRC, googleConsentState } from "../scripts/consent";
 
@@ -18,9 +18,15 @@ interface Props {
   route: string;
   jsonLd?: Record<string, unknown>[];
   breadcrumbs?: { name: string; url: string }[];
-  /** Home pages: preload the hero poster (LCP). */
-  heroPreload?: boolean;
-  /** "ride": the bold look (src/styles/ride.css). Homepage only until stage 3 makes it site-wide. */
+  /** Title, description and share image of a page that is not in pageMeta.ts (ride pages). */
+  meta?: OwnMeta;
+  /** The page opens with a full-screen picture ([data-hero]): the header lies over it. */
+  overlay?: boolean;
+  /** Where the header's and the phone bar's booking buttons go (default: the contact page). */
+  bookRoute?: string;
+  /** Head preloads for the page's opening picture (LCP). */
+  preloads?: { href: string; media: string }[];
+  /** "ride": the bold look (src/styles/ride.css). Other pages follow in stage 3. */
   look?: "ride";
   /** 404 pages: noindex, no canonical/hreflang, switcher points at locale homes. */
   notFound?: boolean;
@@ -31,7 +37,10 @@ const {
   route,
   jsonLd = [],
   breadcrumbs,
-  heroPreload = false,
+  meta: ownMeta,
+  overlay = false,
+  bookRoute,
+  preloads = [],
   notFound = false,
   look,
 } = Astro.props;
@@ -41,14 +50,28 @@ const isArabic = locale === "ar";
 const isRide = look === "ride";
 // Every page has its own title and description (src/data/pageMeta.ts); a missing entry or an
 // untranslated key fails the build rather than falling back to the home copy or to English.
-const meta = PAGE_META[route];
-if (!meta) throw new Error(`No title/description for route "${route}": add it to src/data/pageMeta.ts.`);
-for (const key of [meta.title, meta.desc, "meta.brand", "meta.ogImageAlt"]) {
-  if (!hasTranslation(locale, key)) throw new Error(`Missing "${key}" in ${locale}.json (page ${route}).`);
-}
 const brandName = t("meta.brand");
-const pageTitle = meta.fullTitle ? t(meta.title) : `${t(meta.title)} — ${brandName}`;
-const pageDescription = t(meta.desc);
+const { pageTitle, pageDescription, shareImage, shareImageAlt } = ownMeta
+  ? {
+      pageTitle: `${ownMeta.title} — ${brandName}`,
+      pageDescription: ownMeta.description,
+      shareImage: ownMeta.image,
+      shareImageAlt: ownMeta.imageAlt,
+    }
+  : metaFromKeys();
+function metaFromKeys() {
+  const meta = PAGE_META[route];
+  if (!meta) throw new Error(`No title/description for route "${route}": add it to src/data/pageMeta.ts.`);
+  for (const key of [meta.title, meta.desc, "meta.brand", "meta.ogImageAlt"]) {
+    if (!hasTranslation(locale, key)) throw new Error(`Missing "${key}" in ${locale}.json (page ${route}).`);
+  }
+  return {
+    pageTitle: meta.fullTitle ? t(meta.title) : `${t(meta.title)} — ${brandName}`,
+    pageDescription: t(meta.desc),
+    shareImage: OG_IMAGE.src as string,
+    shareImageAlt: t("meta.ogImageAlt"),
+  };
+}
 const canonicalURL = new URL(path(route, locale), Astro.site);
 // Demo/staging builds (PUBLIC_NOINDEX=true) and 404 pages must never be indexed.
 const noindex = import.meta.env.PUBLIC_NOINDEX === "true" || notFound;
@@ -100,10 +123,9 @@ if (/tennessee/i.test(pageTitle) || /tennessee/i.test(pageDescription)) {
     {!notFound && <link rel="canonical" href={canonicalURL} />}
     <title>{pageTitle}</title>
     {
-      heroPreload &&
-        openingPosterPreloads.map((p) => (
-          <link rel="preload" as="image" type="image/webp" href={withBase(p.href)} media={p.media} fetchpriority="high" />
-        ))
+      preloads.map((p) => (
+        <link rel="preload" as="image" type="image/webp" href={withBase(p.href)} media={p.media} fetchpriority="high" />
+      ))
     }
     {/* Every page gets all the @font-face sets (unused ones never download); only the faces this
         page's look and script use are preloaded. */}
@@ -131,13 +153,13 @@ if (/tennessee/i.test(pageTitle) || /tennessee/i.test(pageDescription)) {
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={pageDescription} />
     {!notFound && <meta property="og:url" content={canonicalURL} />}
-    <meta property="og:image" content={new URL(withBase(OG_IMAGE.src), Astro.site)} />
+    <meta property="og:image" content={new URL(withBase(shareImage), Astro.site)} />
     <meta property="og:image:type" content={OG_IMAGE.type} />
     <meta property="og:image:width" content={String(OG_IMAGE.width)} />
     <meta property="og:image:height" content={String(OG_IMAGE.height)} />
-    <meta property="og:image:alt" content={t("meta.ogImageAlt")} />
+    <meta property="og:image:alt" content={shareImageAlt} />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image:alt" content={t("meta.ogImageAlt")} />
+    <meta name="twitter:image:alt" content={shareImageAlt} />
 
     {allSchemas.map((schema) => <JsonLd data={schema} />)}
 
@@ -186,11 +208,11 @@ if (/tennessee/i.test(pageTitle) || /tennessee/i.test(pageDescription)) {
       {t("a11y.skip")}
     </a>
     {analyticsEnabled && <ConsentBanner locale={locale} />}
-    <Header locale={locale} route={route} switcherRoute={notFound ? "/" : undefined} />
+    <Header locale={locale} route={route} switcherRoute={notFound ? "/" : undefined} overlay={overlay} bookRoute={bookRoute} />
     <main id="main" class="flex-1">
       <slot />
     </main>
     <Footer locale={locale} />
-    <StickyCta locale={locale} />
+    <StickyCta locale={locale} bookRoute={bookRoute} />
   </body>
 </html>

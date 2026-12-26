@@ -1,6 +1,6 @@
 // The rides behind the homepage's three choices (YourTurn.astro). Facts and prices come from
 // brief/05_site_facts.json through trails.ts; only the grouping is decided here.
-import { pricing, trails, type Trail } from "./trails";
+import { pricing, rideHref, trails, type Trail } from "./trails";
 
 export type GroupOffer = {
   /** An event-price row ("30min", "half-day"…), "private-tours" or "hiking". */
@@ -19,12 +19,6 @@ function ride(id: string): Trail {
   const trail = trails.find((item) => item.id === id);
   if (!trail) throw new Error(`yourTurn: no trail "${id}" in brief/05_site_facts.json`);
   return trail;
-}
-
-/** Where a ride is described. Stage 2 gives every ride its own page: only this function changes. */
-export function rideHref(trail: Trail): string {
-  const page = trail.group === "multiday" || trail.group === "private" ? "/treks/" : "/trails/";
-  return `${page}#${trail.id}`;
 }
 
 const { events } = pricing;

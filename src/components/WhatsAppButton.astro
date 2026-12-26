@@ -1,5 +1,5 @@
 ---
-import { contact } from "../data/siteSettings";
+import { whatsappHref } from "../data/whatsapp";
 import Icon from "./Icon.astro";
 
 interface Props {
@@ -28,8 +28,7 @@ const {
 } = Astro.props;
 const isLink = !iconOnly && variant === "link";
 
-const phoneDigits = contact.whatsapp.replace(/[^0-9]/g, "");
-const href = `https://wa.me/${phoneDigits}?text=${encodeURIComponent(message)}`;
+const href = whatsappHref(message);
 ---
 
 <a
