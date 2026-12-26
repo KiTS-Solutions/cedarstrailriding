@@ -7,6 +7,7 @@ import Crew from "../components/ride/Crew.astro";
 import Ride from "../components/ride/Ride.astro";
 import Crossing from "../components/ride/Crossing.astro";
 import YourTurn from "../components/ride/YourTurn.astro";
+import Sunset from "../components/ride/Sunset.astro";
 
 interface Props {
   locale: Locale;
@@ -20,3 +21,4 @@ const { locale } = Astro.props;
 <Ride locale={locale} />
 <Crossing locale={locale} />
 <YourTurn locale={locale} />
+<Sunset locale={locale} />

@@ -1,0 +1,22 @@
+---
+// "Send to a friend": opens WhatsApp with a ready message and no recipient, so the visitor picks one.
+import { path, type Locale } from "../i18n";
+import { fill } from "../data/trails";
+
+interface Props {
+  locale: Locale;
+  /** Page to share, without the locale prefix ("/"). */
+  route: string;
+  /** The button's words. */
+  label: string;
+  /** The message; `{url}` becomes the page's public address in this language. */
+  message: string;
+  class?: string;
+}
+
+const { locale, route, label, message, class: className } = Astro.props;
+const url = new URL(path(route, locale), Astro.site).href;
+const href = `https://wa.me/?text=${encodeURIComponent(fill(message, { url }))}`;
+---
+
+<a href={href} target="_blank" rel="noopener noreferrer" class={className} data-hero-cta="share">{label}</a>

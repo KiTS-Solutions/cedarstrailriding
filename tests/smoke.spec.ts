@@ -951,9 +951,9 @@ test.describe("Analytics consent @consent", () => {
     await expect(banner(page)).toBeVisible();
     const bar = page.locator("#sticky-cta");
     await expect(bar).toBeVisible();
-    const [b, s] = await Promise.all([banner(page).boundingBox(), bar.boundingBox()]);
-    expect(b!.y + b!.height).toBeLessThanOrEqual(s!.y);
-    expect(b!.y).toBeGreaterThanOrEqual(0);
+    // Polled: the banner slides in, so an early look can catch it a fraction of a pixel low.
+    await expect.poll(async () => (await banner(page).boundingBox())!.y + (await banner(page).boundingBox())!.height - (await bar.boundingBox())!.y).toBeLessThanOrEqual(0);
+    expect((await banner(page).boundingBox())!.y).toBeGreaterThanOrEqual(0);
 
     // On the booking form the bar slides away and the banner drops to the bottom edge.
     await page.goto("/contact/", { waitUntil: "domcontentloaded" });

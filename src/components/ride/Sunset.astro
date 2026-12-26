@@ -1,0 +1,117 @@
+---
+// Chapter 6: the invitation. Upright phones get the film full screen with the words in the sky; wide
+// screens get it as a tall panel with the words beside it (the master is vertical, and type must never
+// cross the rider).
+import { path, useTranslations, type Locale } from "../../i18n";
+import { rideClips } from "../../data/rideMedia";
+import ShareButton from "../ShareButton.astro";
+import Film from "./Film.astro";
+import FilmToggle from "./FilmToggle.astro";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = useTranslations(locale);
+---
+
+<section id="contact" class="ride-chapter sunset" data-chapter="sunset" data-sticky-yield>
+  <div class="panel">
+    <Film clip={rideClips.sunset} />
+    <FilmToggle locale={locale} />
+  </div>
+  <div class="ride-pad words">
+    <h2 class="ride-lg">{t("ride.sunset.title")}</h2>
+    <div class="actions">
+      <a href={path("/contact/", locale)} class="ride-btn" data-hero-cta="book">{t("cta.book")}</a>
+      <ShareButton
+        locale={locale}
+        route="/"
+        label={t("ride.share.cta")}
+        message={t("ride.share.message")}
+        class="ride-btn share"
+      />
+    </div>
+  </div>
+</section>
+
+<style>
+  .sunset {
+    --phone-bar: 0rem; /* the bar is away on this screen */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    height: 100vh;
+    height: 100svh;
+  }
+  .panel {
+    position: relative;
+    grid-area: 1 / 2;
+    height: 100%;
+    max-width: 52vw; /* upright tablets: leave room for the words */
+    aspect-ratio: 9 / 16;
+    overflow: clip;
+  }
+  .words {
+    display: flex;
+    grid-area: 1 / 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: clamp(1.25rem, 5svh, 3rem);
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .actions :global(.share) {
+    border: 2px solid var(--snow);
+    background-color: transparent;
+    color: var(--snow);
+  }
+  .actions :global(.share:hover) {
+    background-color: rgb(246 248 244 / 0.15);
+  }
+
+  @media (max-width: 767px) and (orientation: portrait) {
+    .sunset {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .panel {
+      grid-area: 1 / 1;
+      width: 100%;
+      max-width: none;
+      aspect-ratio: auto;
+    }
+    .panel::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(rgb(14 38 70 / 0.5), transparent 42%, transparent 60%, rgb(20 22 8 / 0.8));
+    }
+    .words {
+      position: relative;
+      z-index: 2;
+      justify-content: space-between;
+      padding-block: clamp(2.5rem, 8svh, 5rem) clamp(1.5rem, 5svh, 3rem);
+      pointer-events: none; /* the pause button lies under this layer */
+    }
+    /* Side by side, so they stay under the horse; the pause button moves above them. */
+    .actions {
+      flex-wrap: nowrap;
+      pointer-events: auto;
+    }
+    .actions > :global(a) {
+      flex: 1 1 auto;
+      padding-inline: 0.5em;
+      font-size: clamp(0.95rem, 4.6vw, 1.125rem);
+      white-space: nowrap;
+    }
+    .panel {
+      --phone-bar: 4.25rem;
+    }
+    .actions :global(.share) {
+      background-color: rgb(20 26 6 / 0.45);
+    }
+  }
+</style>

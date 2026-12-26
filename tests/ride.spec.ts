@@ -463,3 +463,59 @@ test.describe("Your turn", () => {
     });
   });
 });
+
+test.describe("Sunset", () => {
+  const sunset = (page: Page) => chapter(page, "sunset");
+
+  for (const [base, book, share] of [
+    ["/", "Book Today", "Send to a friend"],
+    ["/ar/", "احجز اليوم", "أرسلوها لصديق"],
+    ["/fr/", "Réserver", "Envoyer à un ami"],
+  ] as const) {
+    test(`book, or send the page to a friend (${base})`, async ({ page }) => {
+      await page.goto(base);
+      await expect(sunset(page).getByRole("link", { name: book })).toHaveAttribute("href", `${base}contact/`);
+      const href = await sunset(page).getByRole("link", { name: share }).getAttribute("href");
+      const url = new URL(href!);
+      const canonical = await page.locator("link[rel=canonical]").getAttribute("href");
+      expect(`${url.origin}${url.pathname}`, "no phone number: WhatsApp asks who to send it to").toBe("https://wa.me/");
+      expect(url.searchParams.get("text")).toContain(canonical!);
+      expect(url.searchParams.get("text")).not.toContain("{");
+    });
+  }
+
+  for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    test(`old links to a part of the homepage land on its chapter (${size.width})`, async ({ page }) => {
+      await page.setViewportSize(size);
+      for (const [hash, name] of [["about", "crew"], ["treks", "crossing"], ["trails", "turn"], ["contact", "sunset"]] as const) {
+        await page.goto("about:blank");
+        await page.goto(`/#${hash}`);
+        await expect.poll(() => chapter(page, name).evaluate((e) => Math.abs(Math.round(e.getBoundingClientRect().top))), hash).toBeLessThanOrEqual(2);
+      }
+    });
+  }
+
+  test("type never crosses the rider on wide screens: words beside the film", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const base of ["/", "/ar/"]) {
+      await page.goto(base);
+      const film = (await sunset(page).locator(".film").boundingBox())!;
+      const words = (await sunset(page).locator("h2").boundingBox())!;
+      expect(words.x + words.width <= film.x || words.x >= film.x + film.width, base).toBe(true);
+      expect(film.width / film.height).toBeCloseTo(9 / 16, 1);
+    }
+  });
+
+  test.describe("phone", () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    test("the action bar is away where a chapter has its own button", async ({ page }) => {
+      await page.goto("/");
+      const bar = page.locator("#sticky-cta");
+      await expect(bar).toHaveAttribute("data-hidden", "true");
+      await scrollScene(page, "#trails", 0);
+      await expect(bar).toHaveAttribute("data-hidden", "false");
+      await scrollScene(page, "#contact", 0);
+      await expect(bar).toHaveAttribute("data-hidden", "true");
+    });
+  });
+});

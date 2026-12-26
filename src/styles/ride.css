@@ -47,12 +47,16 @@ html[data-look="ride"][lang="fr"] {
 @media (max-width: 767px) and (orientation: portrait) {
   html[data-look="ride"] {
     --type-xl: min(34vw, 13rem);
+    --type-lg: min(17.2vw, 8rem);
+    --type-md: min(13.1vw, 6rem);
   }
   html[data-look="ride"][lang="fr"] {
     --type-xl: min(26vw, 10rem);
   }
   html[data-look="ride"][dir="rtl"] {
     --type-xl: min(29vw, 11rem);
+    --type-lg: min(12.3vw, 6rem);
+    --type-md: min(9.6vw, 4.5rem);
   }
 }
 @media (max-width: 639px) {
@@ -205,7 +209,7 @@ html[data-look="ride"] .site-header[data-state="top"][data-scrolled] .site-heade
 html[data-look="ride"] .site-header[data-state="top"][data-scrolled] .site-header__bar::before {
   opacity: 1;
 }
-html[data-look="ride"] .site-header[data-hidden] .site-header__bar {
+html[data-look="ride"] .site-header[data-hidden][data-scrolled] .site-header__bar {
   box-shadow: none; /* or its shadow falls on the top of the chapter */
 }
 html[data-look="ride"] .site-header .book-cta {
