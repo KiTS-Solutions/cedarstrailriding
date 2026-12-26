@@ -1,6 +1,6 @@
 # "Ride with us": homepage and ride pages redesign
 
-Date: 2026-12-26. Status: **draft, waiting for KiTS approval**. Nothing is built yet.
+Date: 2026-12-26. Status: **approved by KiTS on 2026-12-26**. Stage 1 plan: `docs/superpowers/plans/2026-12-26-ride-with-us-stage-1-homepage.md`.
 
 Working mockup of chapters 1, 2 and 4 (throwaway, git-ignored, this disk only):
 `.superpowers/brainstorm/1840989-1798309447/content/three-chapters.html`.
