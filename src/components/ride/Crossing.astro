@@ -225,6 +225,12 @@ const plan = fill(t("ride.cross.plan"), { km: String(crossing.plannedKm), days: 
     inset: clamp(3rem, 9svh, 6rem) var(--gutter) auto;
     max-width: 7.6em;
   }
+  /* French needs the longer lines to stay above the riders. */
+  @media (orientation: landscape) {
+    :global(html[lang="fr"]) .crossing[data-live] .cap {
+      max-width: 11em;
+    }
+  }
   .crossing[data-live] .cap[data-off] {
     pointer-events: none;
   }
@@ -235,7 +241,7 @@ const plan = fill(t("ride.cross.plan"), { km: String(crossing.plannedKm), days: 
     max-width: 5em;
   }
   @media (orientation: portrait) {
-    .crossing[data-live] .stage .end p {
+    .crossing[data-live] .stage :is(.join, .end p) {
       max-width: 8em;
       font-size: var(--type-md);
     }

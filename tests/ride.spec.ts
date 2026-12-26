@@ -519,3 +519,131 @@ test.describe("Sunset", () => {
     });
   });
 });
+
+test.describe("The whole homepage", () => {
+  const bases = ["/", "/ar/", "/fr/"] as const;
+
+  /** Scrolls to the end in half-screen steps, calling `each` at every stop. */
+  async function ridePage(page: Page, each: () => Promise<void> = async () => {}) {
+    for (let y = 0; ; y += 0.5) {
+      const more = await page.evaluate((screens) => {
+        scrollTo({ top: screens * innerHeight, behavior: "instant" });
+        return new Promise<boolean>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(scrollY + innerHeight < document.documentElement.scrollHeight - 1))));
+      }, y);
+      await each();
+      if (!more) return;
+    }
+  }
+
+  for (const base of bases) {
+    test(`nothing sticks out sideways, from small phones to big screens (${base})`, async ({ page }) => {
+      for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1440, 900], [1920, 1080]] as const) {
+        await page.setViewportSize({ width, height });
+        await page.goto(base);
+        await ridePage(page, async () => {
+          const wide = await page.evaluate(() => [document.documentElement.scrollWidth - document.documentElement.clientWidth, scrollX]);
+          expect(wide, `${width}px`).toEqual([0, 0]);
+        });
+        // The page may not scroll sideways and still cut words off, so check the words themselves.
+        const cut = await page.locator("main :is(h1, h2, h3, p, a, summary, blockquote, li span)").evaluateAll((els) =>
+          els
+            .filter((el) => el.checkVisibility() && !el.closest("[aria-hidden=true], svg"))
+            .filter((el) => {
+              const r = el.getBoundingClientRect();
+              return r.width > 1 && (r.left < -1 || r.right > innerWidth + 1 || el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== "inline");
+            })
+            .map((el) => el.textContent!.trim().slice(0, 40)),
+        );
+        expect(cut, `${width}px`).toEqual([]);
+      }
+    });
+
+    test(`headings are in order and every control has a name (${base})`, async ({ page }) => {
+      await page.goto(base);
+      const levels = await page.locator("main :is(h1, h2, h3, h4, h5, h6)").evaluateAll((hs) => hs.map((h) => Number(h.tagName[1])));
+      expect(levels.filter((l) => l === 1)).toHaveLength(1);
+      expect(levels[0]).toBe(1);
+      levels.forEach((l, i) => i && expect(l - levels[i - 1]!, `heading ${i + 1}`).toBeLessThanOrEqual(1));
+      const nameless = await page.locator("main :is(a, button, summary)").evaluateAll((els) =>
+        els.filter((el) => !(el.getAttribute("aria-label") ?? el.textContent ?? "").trim()).map((el) => el.outerHTML.slice(0, 80)),
+      );
+      expect(nameless).toEqual([]);
+    });
+  }
+
+  /** The boxes of each line of words in `selector`, tighter than the block they sit in. */
+  const words = (page: Page, selector: string) =>
+    page.locator(selector).evaluateAll((els) =>
+      els.filter((el) => el.checkVisibility({ opacityProperty: true })).flatMap((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return [...range.getClientRects()].map(({ left, right, top, bottom }) => ({ left, right, top, bottom }));
+      }),
+    );
+  type Box = { left: number; right: number; top: number; bottom: number };
+  const touching = (a: Box[], b: Box[]) => a.filter((x) => b.some((y) => x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom));
+  const boxes = (page: Page, selector: string) =>
+    page.locator(selector).evaluateAll((els) =>
+      els
+        .filter((el) => el.checkVisibility({ opacityProperty: true }))
+        .map((el) => el.getBoundingClientRect())
+        .map(({ left, right, top, bottom }) => ({ left, right, top, bottom })),
+    );
+
+  for (const [width, height] of [[320, 568], [375, 667], [390, 844], [768, 1024], [1024, 768], [1440, 900], [1920, 1080], [2560, 1080]] as const) {
+    for (const base of bases) {
+      const at = `${width}x${height}`;
+      test(`words stay off the riders, the town names and the pause button (${base} ${at})`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await page.goto(base);
+
+        await scrollScene(page, "[data-scrub]", 0.9);
+        expect.soft(touching(await words(page, ".wave-screen p"), await boxes(page, ".wave-screen .film-toggle")), `crew ${at}`).toEqual([]);
+
+        // Where the three heads are in the photo: across and up from the bottom, in shares of its width.
+        await scrollScene(page, ".friends", 0);
+        if (width >= 768) {
+          const heads = await page.locator(".friends img").evaluate((img) => {
+            const r = img.getBoundingClientRect();
+            return [[0.185, 0.215, 0.437], [0.46, 0.5, 0.466], [0.837, 0.88, 0.498]].map(([from, to, up]) => ({
+              left: r.left + from! * r.width,
+              right: r.left + to! * r.width,
+              top: r.bottom - up! * r.width,
+              bottom: r.bottom,
+            }));
+          });
+          expect.soft(touching(await words(page, ".friends h2"), heads), `friends ${at}`).toEqual([]);
+        }
+
+        for (const p of [0.06, 0.52, 1]) {
+          await scrollScene(page, "[data-crossing]", p, 6);
+          await page.waitForTimeout(450); // names fade in
+          const map = [...(await boxes(page, "[data-rider]")), ...(await boxes(page, "[data-stop][data-reached] text"))];
+          expect(map.length).toBeGreaterThan(4);
+          const said = [...(await words(page, ".crossing .cap:not([data-off]) p, .crossing .cap:is(h2, p):not([data-off])")), ...(await boxes(page, ".crossing .cap:not([data-off]) a"))];
+          expect(said.length).toBeGreaterThan(0);
+          expect.soft(touching(said, map), `crossing ${p} ${at}`).toEqual([]);
+        }
+      });
+    }
+  }
+
+  for (const [width, height, limit] of [[1440, 900, 12], [390, 844, 5]] as const) {
+    test(`a full scroll downloads at most ${limit} MB of film at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Network.enable");
+      const films = new Set<string>();
+      let bytes = 0;
+      cdp.on("Network.responseReceived", (e) => void (e.response.url.includes(".mp4") && films.add(e.requestId)));
+      cdp.on("Network.dataReceived", (e) => void (films.has(e.requestId) && (bytes += e.dataLength)));
+      await page.goto("/");
+      await ridePage(page, () => page.waitForTimeout(150));
+      await expect(chapter(page, "sunset").locator("video")).toHaveAttribute("data-playing", "true");
+      await page.waitForLoadState("networkidle");
+      expect(films.size).toBeGreaterThan(3);
+      expect(bytes).toBeLessThanOrEqual(limit * 1024 * 1024);
+      console.log(`film bytes at ${width}px: ${(bytes / 1048576).toFixed(2)} MB in ${films.size} requests`);
+    });
+  }
+});

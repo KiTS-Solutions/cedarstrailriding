@@ -87,6 +87,11 @@ const dir = locale === "ar" ? "rtl" : "ltr";
   .wave-screen p {
     max-width: 13em;
   }
+  @media (max-width: 767px) {
+    .wave-screen p {
+      padding-inline-end: calc(var(--gutter) + 2.75rem); /* the pause button */
+    }
+  }
   .wave-toggle {
     display: contents;
   }
@@ -124,9 +129,17 @@ const dir = locale === "ar" ? "rtl" : "ltr";
     z-index: 2;
     max-width: 11em;
   }
+  /* The tallest rider is on the right, where Arabic starts: those words go over the low left side. */
+  @media (orientation: landscape) {
+    :global([dir="rtl"]) .friends h2 {
+      width: fit-content;
+      margin-inline-start: auto;
+    }
+  }
   .friends img {
     position: absolute;
-    inset: auto 0 -6vw;
+    /* Lower on wider screens, where the photo would otherwise reach up into the words. */
+    inset: auto 0 calc(-6vw - max(0px, 100vw - 160svh) * 0.3);
     width: 100%;
     max-width: none;
     height: auto;

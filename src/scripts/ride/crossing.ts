@@ -27,8 +27,22 @@ export function initCrossing(section: HTMLElement): void {
   const dayText = day.dataset.day ?? "";
   section.dataset.live = "";
 
+  // The free space between the closing words and the plan, where the whole country goes on phones.
+  const end = section.querySelector<HTMLElement>(".end");
+  const count = section.querySelector<HTMLElement>(".count");
+  const planLine = count?.querySelector<HTMLElement>("p");
+  let room: { top: number; bottom: number } | undefined;
+  let size = "";
+  const measure = (w: number, h: number): void => {
+    if (size === `${w} ${h}` || !end || !count || !planLine) return;
+    size = `${w} ${h}`;
+    room = { top: end.offsetTop + end.offsetHeight + 16, bottom: count.offsetTop + planLine.offsetTop - 8 };
+  };
+  void document.fonts.ready.then(() => (size = ""));
+
   onChapterScroll(section, (p) => {
-    const view = camera(p, svg.clientWidth, svg.clientHeight, rtl);
+    measure(svg.clientWidth, svg.clientHeight);
+    const view = camera(p, svg.clientWidth, svg.clientHeight, rtl, room);
     const unit = view.w / svg.clientWidth; // map units per pixel
     const t = routeProgress(p);
     const back = pulledBack(p);

@@ -112,26 +112,27 @@ export function pulledBack(p: number): number {
 
 /**
  * What the screen (`w` by `h`) shows of the map at share `p` of the scene. It follows the lead rider, a
- * little off centre to leave room for the words (on the other side in Arabic), then pulls back.
+ * little off centre to leave room for the words (on the other side in Arabic), then pulls back. On
+ * upright screens the whole country then fits in `room`, the free pixels between the words.
  */
-export function camera(p: number, w: number, h: number, rtl = false): ViewBox {
+export function camera(p: number, w: number, h: number, rtl = false, room = { top: h * 0.3, bottom: h * 0.8 }): ViewBox {
   const upright = w < h;
   const back = pulledBack(p);
   const mix = (near: number, far: number): number => near * (1 - back) + far * back;
   const rider = pointAt(routeProgress(p));
 
   const close = Math.max(w, h) / (upright ? 470 : 430); // pixels per map unit
-  const whole = Math.min((h * 0.9) / 1240, (w * 0.86) / 1010);
+  const whole = Math.min((upright ? room.bottom - room.top : h * 0.9) / 1240, (w * 0.86) / 1010);
   const settle = ease(p / 0.1);
   const near = close * (1.35 - 0.35 * settle);
   const zoom = near * (whole / near) ** back; // even to the eye, and the riders never leave the screen
 
   const side = mix(upright ? 0.56 : 0.6, upright ? 0.5 : 0.72);
   const screenX = w * (rtl ? 1 - side : side);
-  const screenY = h * mix(upright ? 0.5 : 0.52, upright ? 0.54 : 0.5);
+  const screenY = mix(h * (upright ? 0.5 : 0.52), upright ? (room.top + room.bottom) / 2 : h * 0.5);
   return {
     x: mix(rider.x, 638) - screenX / zoom,
-    y: mix(rider.y, upright ? 575 : 644) - screenY / zoom,
+    y: mix(rider.y, 644) - screenY / zoom,
     w: w / zoom,
     h: h / zoom,
   };
