@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import TrailsSection from "../../sections/TrailsSection.astro";
+import { listPicture, picturePreloads } from "../../data/rideMedia";
 
 import { useTranslations, type Locale } from "../../i18n";
 
@@ -12,6 +13,9 @@ const t = useTranslations(locale);
 <BaseLayout
   locale={locale}
   route={route}
+  look="ride"
+  overlay
+  preloads={picturePreloads(listPicture)}
   breadcrumbs={[
     { name: t("nav.home"), url: "/" },
     { name: t("nav.trails"), url: route },

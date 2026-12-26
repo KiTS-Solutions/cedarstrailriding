@@ -115,7 +115,7 @@ test.describe("Header", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/trails/");
+    await page.goto("/groups/");
     await expect(header(page)).not.toHaveAttribute("data-overlay", "");
     await expect(header(page)).not.toHaveAttribute("data-state", /.*/);
     const strip = page.locator("[data-topbar]");
@@ -128,7 +128,7 @@ test.describe("Header", () => {
 
   test("the logo lockup does not mirror on /ar/", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/ar/trails/");
+    await page.goto("/ar/groups/");
     const mark = (await page.locator(".logo-mark").boundingBox())!;
     const word = (await page.locator(".logo-word").boundingBox())!;
     expect(mark.x).toBeLessThan(word.x);
@@ -227,9 +227,9 @@ test.describe("Booking form", () => {
 });
 
 test.describe("Prices (owner's list, USD per person)", () => {
-  test("trail cards show the owner's prices and durations", async ({ page }) => {
+  test("the ride list shows the owner's prices and durations", async ({ page }) => {
     await page.goto("/trails/");
-    const card = (name: string) => page.locator("[data-trail-card]").filter({ has: page.getByRole("heading", { name, exact: true }) });
+    const card = (name: string) => page.locator("[data-ride]").filter({ has: page.getByRole("heading", { name, exact: true }) });
     await expect(card("Mini Trail")).toContainText("$30");
     await expect(card("Mini Trail")).toContainText("40 min");
     await expect(card("Wild Pines")).toContainText("$40");
@@ -240,7 +240,7 @@ test.describe("Prices (owner's list, USD per person)", () => {
     await expect(card("Barouk Cedars Trail")).toContainText("Price on request");
     await expect(card("Mini Trail")).toContainText("per person");
     await expect(page.locator("[data-price-rule]").first()).toContainText("First hour $40 · $15 per extra 30 minutes");
-    await expect(page.locator('[data-trail-group="national"]')).toContainText("First hour $50 · $35 per extra hour");
+    await expect(page.locator('[data-saddle]')).toContainText("First hour $50 · $35 per extra hour");
   });
 
   test("the treks page shows only multi-day offerings, not short rides", async ({ page }) => {
@@ -263,11 +263,11 @@ test.describe("Prices (owner's list, USD per person)", () => {
 
   test("Arabic prices keep Latin digits and read LTR", async ({ page }) => {
     await page.goto("/ar/trails/");
-    const price = page.locator("[data-trail-card]").first().locator("[data-trail-price] bdi");
+    const price = page.locator("[data-ride]").first().locator(".price bdi");
     await expect(price).toHaveText("$30");
     await expect(price).toHaveAttribute("dir", "ltr");
-    await expect(page.locator("[data-trail-card]").first()).toContainText("للشخص");
-    await expect(page.locator("[data-trail-card]").first()).toContainText("40 دقيقة");
+    await expect(page.locator("[data-ride]").first()).toContainText("للشخص");
+    await expect(page.locator("[data-ride]").first()).toContainText("40 دقيقة");
   });
 
   test("Arabic sentences render the $ on the left of the digits", async ({ page }) => {
@@ -375,7 +375,7 @@ test.describe("Mobile layout", () => {
   test("sticky Book/WhatsApp bar shows on content pages and yields to the booking form", async ({
     page,
   }) => {
-    await page.goto("/trails/");
+    await page.goto("/groups/");
     const bar = page.locator("#sticky-cta");
     await expect(bar).toBeVisible();
     await expect(bar).not.toHaveAttribute("data-hidden", "true");
@@ -472,7 +472,7 @@ test.describe("Design foundation", () => {
   });
 
   test("brand fonts are self-hosted and load (Latin)", async ({ page }) => {
-    await page.goto("/trails/");
+    await page.goto("/groups/");
     await page.evaluate(() => document.fonts.ready);
     const loaded = await page.evaluate(() =>
       [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family),
@@ -486,7 +486,7 @@ test.describe("Design foundation", () => {
   });
 
   test("Arabic pages use El Messiri headings and IBM Plex Sans Arabic body", async ({ page }) => {
-    await page.goto("/ar/trails/");
+    await page.goto("/ar/groups/");
     await page.evaluate(() => document.fonts.ready);
     const h1Font = await page
       .getByRole("heading", { level: 1 })
@@ -598,7 +598,7 @@ test.describe("Site credit", () => {
 });
 
 test.describe("Page bands and cards", () => {
-  const innerPages = ["/trails/", "/treks/", "/groups/", "/horses/", "/about/", "/gallery/", "/faq/", "/contact/", "/privacy/"];
+  const innerPages = ["/treks/", "/groups/", "/horses/", "/about/", "/gallery/", "/faq/", "/contact/", "/privacy/"];
 
   for (const route of innerPages) {
     test(`${route} opens with a page band: breadcrumb + h1`, async ({ page }) => {
@@ -620,13 +620,13 @@ test.describe("Page bands and cards", () => {
     expect(videos).toEqual([]);
   });
 
-  test("trail cards: one per trail, each with a prefilled WhatsApp ask link", async ({ page }) => {
-    await page.goto("/trails/");
+  test("trail cards: one per multi-day or private ride, each with a prefilled WhatsApp ask link", async ({ page }) => {
+    await page.goto("/treks/");
     const cards = page.locator("[data-trail-card]");
-    await expect(cards).toHaveCount(12);
-    const href = await cards.filter({ hasText: "Wild Pines" }).first().getByRole("link", { name: "Ask about this trail" }).getAttribute("href");
+    await expect(cards).toHaveCount(3);
+    const href = await cards.filter({ hasText: "Marj Bisri Trail" }).first().getByRole("link", { name: "Ask about this trail" }).getAttribute("href");
     expect(href).toMatch(/^https:\/\/wa\.me\/96170211041\?text=/);
-    expect(decodeURIComponent(href!.split("text=")[1])).toContain("Wild Pines");
+    expect(decodeURIComponent(href!.split("text=")[1])).toContain("Marj Bisri Trail");
   });
 
   test("no client- or developer-facing copy leaks onto pages", async ({ page }) => {
@@ -1153,17 +1153,17 @@ test.describe("Phase 6 QA: metadata, 404, i18n chrome, a11y", () => {
   });
 
   test("each 'Ask about this trail' link names its trail", async ({ page }) => {
-    await page.goto("/trails/");
+    await page.goto("/treks/");
     const asks = page.locator(".trail-card__ask");
     const names = await asks.evaluateAll((els) => els.map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim()));
-    expect(names.length).toBeGreaterThan(3);
+    expect(names.length).toBe(3);
     expect(new Set(names).size).toBe(names.length);
     await expect(asks.first()).toHaveAccessibleName(/^Ask about this trail \(.+\)$/);
   });
 
   test("top bar and phone action bar sit inside landmarks", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/trails/");
+    await page.goto("/groups/");
     await expect(page.getByRole("complementary", { name: "Quick facts and contact" })).toContainText("info@cedarstrailriding.com");
     await page.setViewportSize({ width: 375, height: 667 });
     await expect(page.getByRole("navigation", { name: "Quick contact" })).toHaveAttribute("id", "sticky-cta");
@@ -1251,10 +1251,10 @@ test.describe("Phase 8: performance and CSP", () => {
   });
 
   test("trail and experience cards show footage stills; horses stay placeholders", async ({ page }) => {
-    await page.goto("/trails/");
+    await page.goto("/treks/");
     const cards = page.locator("[data-trail-card]");
     const n = await cards.count();
-    expect(n).toBeGreaterThan(10);
+    expect(n).toBe(3);
     // Every card carries a decorative still with a 640/960 srcset, and the files exist.
     const imgs = page.locator("[data-trail-card] .trail-card__media img");
     await expect(imgs).toHaveCount(n);
@@ -1345,7 +1345,7 @@ test.describe("Trail cards", () => {
   test.describe("trail card tilt on inner pages", () => {
     test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
 
-    for (const route of ["/trails/", "/ar/trails/", "/treks/"]) {
+    for (const route of ["/treks/", "/ar/treks/"]) {
       test(`trail cards tilt toward a fine pointer (${route})`, async ({ page }) => {
         await page.goto(route);
         const card = page.locator("[data-trail-card][data-tilt]").first();
@@ -1370,7 +1370,7 @@ test.describe("Tilt cards", () => {
     test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
 
     test("tilt cards keep their own transitions and add transform", async ({ page }) => {
-      await page.goto("/trails/");
+      await page.goto("/treks/");
       const card = page.locator("[data-trail-card][data-tilt]").first();
       expect(await card.count(), "a trail card is a tilt card").toBeGreaterThan(0);
       const props = await card.evaluate((el) => getComputedStyle(el).transitionProperty.split(",").map((p) => p.trim()));
@@ -1383,7 +1383,7 @@ test.describe("Tilt cards", () => {
     test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } });
 
     test("coarse pointers get no tilt", async ({ page }) => {
-      await page.goto("/trails/");
+      await page.goto("/treks/");
       const card = page.locator("[data-trail-card][data-tilt]").first();
       expect(await card.count(), "a trail card is a tilt card").toBeGreaterThan(0);
       await card.scrollIntoViewIfNeeded();

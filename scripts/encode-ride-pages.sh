@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One picture per ride page (src/data/rideMedia.ts, ridePictures), cut from CTR's own masters.
+# One picture per ride page, and one for the list (src/data/rideMedia.ts, ridePictures), cut from CTR's own masters.
 # They are *representative*: riders come first, and no town or landmark is the subject. Every crop keeps
 # the riders in the upper part and plain ground below, where the ride's name and buttons go. After a new
 # crop, update that ride's `riders` boxes: tests/ride.spec.ts checks the words against them.
@@ -60,3 +60,31 @@ cut north-to-south-wide     DJI_20250323165133_0029_D.MP4 17 2400:1350:900:450
 cut north-to-south-phone    DJI_20250323165133_0029_D.MP4 17 1215:2160:1360:0
 cut private-tours-wide      9P5A8051.JPG 0 "iw*0.84:iw*0.84*9/16:iw*0.03:ih*0.17"
 cut private-tours-phone     9P5A8051.JPG 0 "ih*9/16:ih:0:0"
+
+# The top of the ride list, /trails/ (listPicture): the riders come down the upper left.
+cut trails-wide             9P5A8037.JPG 0 "iw:iw*9/16:0:ih*0.08"
+cut trails-phone            9P5A8037.JPG 0 "ih*0.6:ih*0.75:iw*0.3:ih*0.2"
+
+# The same pictures closer in, for the ride list: 16:10, 800 px, <= 125 KB. Left, top and width of the
+# crop as shares of the ride page's own picture (or its film's poster), so list and page always match.
+card() {
+  local name="$1-card" from="public/images/${5:-rides/$1}-wide.webp" q
+  [ "$ONLY" = "  " ] || [[ "$ONLY" == *" $name "* ]] || return 0
+  for q in 78 70 60 50; do
+    ffmpeg -nostdin -v error -y -i "$from" -vf "crop=iw*$4:iw*$4*10/16:iw*$2:ih*$3,scale=800:500:flags=lanczos" -c:v libwebp -quality $q "$OUT/$name.webp"
+    [ "$(stat -c %s "$OUT/$name.webp")" -le 125000 ] && break
+  done
+  echo "$name: $(stat -c %s "$OUT/$name.webp") bytes, q$q"
+}
+card mini-trail          0.18 0.2  0.62
+card wild-pines          0.05 0.12 0.55
+card pines-wild-pines    0.42 0.05 0.55
+card rocky-trail         0.13 0.05 0.8
+card green-fields        0.3  0.1  0.65
+card panoramic-trail     0.02 0.16 0.75 ride/ridge
+card mir-amin-palace     0.15 0.05 0.8
+card beiteddine-palace   0.35 0.15 0.5
+card barouk-cedars-trail 0.4  0.3  0.42 ride/open
+card marj-bisri-trail    0.05 0.1  0.8  ride/river
+card north-to-south      0.12 0.1  0.65
+card private-tours       0.2  0.08 0.75

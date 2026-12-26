@@ -1,10 +1,14 @@
 ---
-import { useTranslations, path, type Locale } from "../i18n";
-import { trailsIn, withPrices } from "../data/trails";
-import TrailCard from "../components/TrailCard.astro";
-import PageBand from "../components/PageBand.astro";
-import WhatsAppButton from "../components/WhatsAppButton.astro";
-import { v2Clips } from "../data/heroMedia";
+// Every ride, by area, with filters for time and level (src/scripts/ride/filters.ts). A fact the owner
+// has not given is left out or "on request"; such rides go to the "ask us" list when a filter needs it.
+import { path, useTranslations, withBase, type Locale } from "../i18n";
+import Film from "../components/ride/Film.astro";
+import RidePrice from "../components/ride/RidePrice.astro";
+import { homeStats } from "../data/homeStats";
+import { listPicture, ridePictures, UPRIGHT_MEDIA } from "../data/rideMedia";
+import { bookHref, fill, lengthText, levelText, rideHref, trails, trailsIn, withPrices } from "../data/trails";
+import { whatsappHref } from "../data/whatsapp";
+import { levelOf, timeOf } from "../scripts/ride/filters";
 
 interface Props {
   locale: Locale;
@@ -14,61 +18,394 @@ const { locale } = Astro.props;
 const t = useTranslations(locale);
 const tp = withPrices(t, locale);
 
+const sub = fill(t("ride.open.sub"), {
+  min: String(homeStats.shortestRideMinutes),
+  days: String(homeStats.longestTrekDays),
+});
 const groups = [
-  { id: "shouf", heading: t("trails.shouf.heading"), lead: t("trails.shouf.area"), trails: trailsIn("shouf") },
-  { id: "historical", heading: t("trails.historical.heading"), lead: t("trails.historical.lead"), trails: trailsIn("historical") },
+  { id: "shouf", heading: t("trails.shouf.heading"), lead: t("trails.shouf.area"), rule: tp("trails.shouf.rule"), rides: trailsIn("shouf") },
+  { id: "historical", heading: t("trails.historical.heading"), lead: t("trails.historical.lead"), rule: tp("trails.shouf.rule"), rides: trailsIn("historical") },
+  { id: "more", heading: t("trails.more.heading"), rides: trailsIn("special", "multiday", "private") },
 ];
-const more = trailsIn("special", "multiday", "private");
+const filters = [
+  {
+    name: "time",
+    legend: t("trails.filter.time"),
+    options: [
+      { value: "", label: t("trails.filter.any") },
+      { value: "short", label: t("trails.filter.short") },
+      { value: "long", label: t("trails.filter.long") },
+      { value: "days", label: t("trails.filter.days") },
+    ],
+  },
+  {
+    name: "level",
+    legend: t("trails.filter.level"),
+    options: [
+      { value: "", label: t("trails.filter.any") },
+      { value: "beginner", label: t("chip.beginner") },
+      { value: "scenic", label: t("chip.scenic") },
+      { value: "adventure", label: t("chip.adventure") },
+    ],
+  },
+];
 ---
 
-<PageBand
-  locale={locale}
-  title={t("home.trailsHeading")}
-  crumb={t("nav.trails")}
-  lead={t("trails.intro")}
-  media={v2Clips.gallop}
-/>
+<section class="ride-chapter top" data-hero data-sticky-yield style={`--room-wide: ${listPicture.room}; --chars: ${t("trails.page.title").length}`}>
+  <Film clip={{ posterWide: listPicture.wide, posterPhone: listPicture.phone }} phoneMedia={UPRIGHT_MEDIA} eager />
+  <div class="ride-pad words">
+    <h1 class="ride-lg">{t("trails.page.title")}</h1>
+    <p class="ride-body">{sub}</p>
+  </div>
+</section>
 
-<section class="mx-auto max-w-6xl space-y-16 px-4 py-12 sm:px-6 sm:py-16">
+<div class="ride-pad list">
+  <form class="filters ride-body" data-filters autocomplete="off">
+    {
+      filters.map(({ name, legend, options }) => (
+        <fieldset>
+          <legend>{legend}</legend>
+          <div class="options">
+            {options.map(({ value, label }, i) => (
+              <label>
+                <input type="radio" name={name} value={value} checked={i === 0} />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ))
+    }
+    <div class="result">
+      <p role="status" data-count data-some={t("trails.filter.count")} data-none={t("trails.filter.none")}>
+        {fill(t("trails.filter.count"), { n: String(trails.length) })}
+      </p>
+      <button type="button" data-clear hidden>{t("trails.filter.clear")}</button>
+    </div>
+  </form>
+
   {
     groups.map((group) => (
-      <section aria-labelledby={`trails-${group.id}`} data-trail-group={group.id}>
-        <h2 id={`trails-${group.id}`} class="font-display text-3xl font-semibold text-cedar-deep">{group.heading}</h2>
-        <span class="gold-rule mt-4"></span>
-        <p dir="auto" class="mt-4 text-ink/80">{group.lead}</p>
-        <p dir="auto" class="mt-1 text-sm font-semibold text-cedar-soft" data-price-rule>{tp("trails.shouf.rule")}</p>
-        <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {group.trails.map((trail) => <TrailCard trail={trail} locale={locale} />)}
-        </div>
+      <section class="group" aria-labelledby={`trails-${group.id}`} data-trail-group={group.id}>
+        <h2 id={`trails-${group.id}`} class="ride-md">
+          {group.heading}
+        </h2>
+        {group.lead && <p class="ride-body lead">{group.lead}</p>}
+        {group.rule && (
+          <p class="ride-body rule" data-price-rule>
+            {group.rule}
+          </p>
+        )}
+        <ul class="rides">
+          {group.rides.map((trail) => (
+            <li id={trail.id} data-ride={trail.id} data-time={timeOf(trail)} data-level={levelOf(trail)}>
+              <a href={path(rideHref(trail), locale)}>
+                <img
+                  src={withBase(ridePictures[trail.id]!.card)}
+                  alt=""
+                  width="800"
+                  height="500"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <h3 class="ride-latin">
+                  <bdi dir="ltr">{trail.name}</bdi>
+                </h3>
+                <p class="ride-body facts">
+                  {lengthText(trail, t) && <span>{lengthText(trail, t)}</span>}
+                  {levelText(trail, t) && <span>{levelText(trail, t)}</span>}
+                  <span class="price">
+                    <RidePrice amount={trail.priceUsd} locale={locale} />
+                  </span>
+                </p>
+              </a>
+            </li>
+          ))}
+        </ul>
       </section>
     ))
   }
 
-  <article
-    class="card topo-bg grid gap-6 overflow-hidden p-8 text-cedar-deep sm:p-10 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
-    aria-labelledby="trails-saddle"
-    data-trail-group="national"
-  >
-    <div>
-      <h2 id="trails-saddle" class="font-display text-h2 font-semibold">{t("trails.saddle.heading")}</h2>
-      <span class="gold-rule mt-5"></span>
-      <p dir="auto" class="mt-5 max-w-xl text-ink/80">{t("trails.saddle.body")}</p>
-      <p dir="auto" class="mt-3 font-semibold text-cedar-soft" data-price-rule>{tp("trails.saddle.rule")}</p>
-    </div>
-    <WhatsAppButton label={t("cta.whatsapp")} message={t("trail.askMessage").replace("{trail}", t("trails.saddle.heading"))} />
-  </article>
-
-  <section aria-labelledby="trails-more" data-trail-group="more">
-    <h2 id="trails-more" class="font-display text-3xl font-semibold text-cedar-deep">{t("trails.more.heading")}</h2>
-    <span class="gold-rule mt-4"></span>
-    <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-      {more.map((trail) => <TrailCard trail={trail} locale={locale} />)}
-    </div>
+  <section class="group" aria-labelledby="trails-ask" data-ask hidden>
+    <h2 id="trails-ask" class="ride-body lead">{t("trails.filter.ask")}</h2>
+    <ul class="rides"></ul>
   </section>
+</div>
 
-  <div class="text-center">
-    <p dir="auto" class="text-sm text-ink/70" data-price-note>{t("price.note")}</p>
-    <p dir="auto" class="mt-2 text-sm text-ink/70">{t("trails.customNote")}</p>
-    <a href={path("/contact/", locale)} class="btn-primary mt-4 inline-flex">{t("cta.plan")}</a>
-  </div>
+<section class="ride-pad saddle" aria-labelledby="trails-saddle" data-saddle>
+  <h2 id="trails-saddle" class="ride-md ride-latin"><bdi dir="ltr">{t("trails.saddle.heading")}</bdi></h2>
+  <p class="ride-body">{t("trails.saddle.body")}</p>
+  <p class="ride-body rule" data-price-rule>{tp("trails.saddle.rule")}</p>
+  <a
+    href={whatsappHref(fill(t("trail.askMessage"), { trail: t("trails.saddle.heading") }))}
+    target="_blank"
+    rel="noopener noreferrer"
+    class="ride-btn">{t("ride.page.ask")}</a
+  >
 </section>
+
+<div class="ride-pad ride-body notes">
+  <p>{t("trails.intro")}</p>
+  <p>{t("trails.customNote")}</p>
+  <p data-price-note>{t("price.note")}</p>
+  <a href={path(bookHref(), locale)} class="ride-btn plan">{t("cta.plan")}</a>
+</div>
+
+<script>
+  import { initFilters } from "../scripts/ride/filters";
+  const form = document.querySelector<HTMLFormElement>("[data-filters]");
+  if (form) initFilters(form);
+</script>
+
+<style>
+  .top {
+    --phone-bar: 0rem; /* the bar is away while this is on screen */
+    --film-at: 0% 62%;
+    --room: var(--room-wide);
+    /* One line, in the width beside the first rider and low enough to stay under the others. A letter is
+       about a third of an em wide, half in Arabic. */
+    --fit: calc((100vw * var(--room) - 2 * var(--gutter)) / (var(--chars) * var(--letter, 0.35)));
+    --type-lg: min(11rem, 13svh, var(--fit));
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    height: 76vh;
+    height: 76svh;
+    min-height: 0;
+  }
+  .top::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(rgb(14 38 70 / 0.4), transparent 26%, transparent 44%, rgb(20 22 8 / 0.72) 78%, rgb(20 22 8 / 0.92));
+    pointer-events: none;
+  }
+  /* The riders come down the left of the picture, which is not mirrored: the words keep to the right. */
+  .words {
+    position: relative;
+    z-index: 2;
+    width: calc(100vw * var(--room));
+    margin-right: 0;
+    margin-left: auto;
+    padding-bottom: clamp(1rem, 5svh, 3rem);
+  }
+  :global([dir="rtl"]) .top {
+    --letter: 0.5;
+    --type-lg: min(8rem, 9.5svh, var(--fit));
+  }
+  h1 {
+    white-space: nowrap;
+  }
+  .words p {
+    margin-top: 0.4rem;
+  }
+  @media (orientation: portrait) {
+    .top {
+      --room: 1;
+    }
+  }
+  @media (max-height: 480px) and (orientation: landscape) {
+    .top {
+      height: 100svh;
+    }
+    .words {
+      padding-bottom: 0.65rem;
+    }
+  }
+
+  .list {
+    padding-block: clamp(2rem, 6svh, 4rem) clamp(4rem, 12svh, 8rem);
+    background-color: var(--snow);
+    color: var(--ride-ink);
+  }
+  .filters {
+    display: grid;
+    gap: 1.25rem 3rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 2px solid var(--ride-ink);
+  }
+  @media (scripting: none) {
+    .filters {
+      display: none;
+    }
+  }
+  @media (min-width: 1100px) {
+    .filters {
+      grid-template-columns: auto auto;
+      justify-content: start;
+    }
+    .result {
+      grid-column: 1 / -1;
+    }
+  }
+  legend {
+    margin-bottom: 0.5rem;
+    font-weight: 700;
+  }
+  .options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  label {
+    position: relative;
+    cursor: pointer;
+  }
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  label span {
+    display: grid;
+    min-height: 2.75rem;
+    align-items: center;
+    padding: 0.4em 0.95em;
+    border: 2px solid var(--ride-ink);
+    border-radius: 0.35rem;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  label:hover span {
+    background-color: rgb(89 101 47 / 0.12);
+  }
+  input:checked + span {
+    background-color: var(--night);
+    color: var(--snow);
+  }
+  input:focus-visible + span {
+    outline: 3px solid var(--route);
+    outline-offset: 3px;
+  }
+  .result {
+    display: flex;
+    min-height: 2.75rem;
+    align-items: center;
+    gap: 1.25rem;
+    font-weight: 700;
+  }
+  .result button {
+    min-height: 2.75rem;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .group {
+    margin-top: clamp(3rem, 9svh, 6rem);
+    scroll-margin-top: var(--site-header-h);
+  }
+  .group h2:not(.lead) {
+    color: var(--olive);
+  }
+  .group h2 + .lead {
+    margin-top: 0.75rem;
+  }
+  .lead {
+    max-width: 44ch;
+  }
+  h2.lead,
+  .rule {
+    font-weight: 700;
+  }
+  .group h2.lead {
+    font-family: var(--font-body);
+    letter-spacing: 0;
+  }
+  .rides {
+    display: grid;
+    gap: clamp(2rem, 5svh, 3.25rem) clamp(1rem, 1.8vw, 2rem);
+    margin-top: clamp(1.25rem, 3.5svh, 2.25rem);
+  }
+  @media (min-width: 640px) {
+    .rides {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 1100px) {
+    .rides {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .rides li {
+    scroll-margin-top: calc(var(--site-header-h) + 1rem);
+  }
+  .rides a {
+    display: block;
+  }
+  .rides img {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+  }
+  .rides h3 {
+    --latin-size: clamp(2.2rem, 3.1vw, 3.6rem);
+    margin-top: 0.7rem;
+    font-family: var(--font-sofia-cond);
+    font-size: var(--latin-size);
+    font-weight: 900;
+    letter-spacing: -0.012em;
+    line-height: 0.95;
+  }
+  .rides a:hover h3 {
+    color: var(--olive);
+    text-decoration: underline;
+    text-decoration-thickness: 0.07em;
+    text-underline-offset: 0.12em;
+  }
+  .rides a:focus-visible {
+    outline: 3px solid var(--ride-ink);
+    outline-offset: 4px;
+  }
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.1em;
+    margin-top: 0.3rem;
+  }
+  .price {
+    font-weight: 700;
+  }
+  .price :global(small) {
+    font-size: 0.85em;
+    font-weight: 400;
+  }
+
+  .saddle {
+    padding-block: clamp(3.5rem, 10svh, 7rem);
+    background-color: var(--night);
+    color: var(--snow);
+  }
+  .saddle p {
+    max-width: 52ch;
+    margin-top: 0.9rem;
+  }
+  .saddle a {
+    margin-top: 1.75rem;
+  }
+
+  .notes {
+    display: grid;
+    gap: 0.9rem;
+    padding-block: clamp(3rem, 9svh, 6rem);
+    background-color: var(--snow);
+    color: var(--ride-ink);
+  }
+  .notes p {
+    max-width: 60ch;
+  }
+  .plan {
+    justify-self: start;
+    margin-top: 0.75rem;
+    background-color: var(--night);
+    color: var(--snow);
+  }
+  .plan:hover {
+    background-color: var(--olive);
+  }
+</style>

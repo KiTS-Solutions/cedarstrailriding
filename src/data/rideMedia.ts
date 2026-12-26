@@ -47,6 +47,8 @@ export type RidePicture = {
   wide: string;
   /** For upright screens (UPRIGHT_MEDIA). */
   phone: string;
+  /** Closer in, for the ride list. */
+  card: string;
   /** Films from the homepage, where their bottom part stays free of riders. */
   clipWide?: string;
   clipPhone?: string;
@@ -64,6 +66,12 @@ export type RidePicture = {
 /** Screens that get a ride page's upright picture: phones and tablets held upright. */
 export const UPRIGHT_MEDIA = "(orientation: portrait)";
 
+/** Head preloads for such a picture, the page's LCP image. */
+export const picturePreloads = (p: Pick<RidePicture, "wide" | "phone">) => [
+  { href: p.phone, media: UPRIGHT_MEDIA },
+  { href: p.wide, media: `not all and ${UPRIGHT_MEDIA}` },
+];
+
 const picture = (
   id: string,
   focus: number,
@@ -73,6 +81,7 @@ const picture = (
 ): RidePicture => ({
   wide: `/images/rides/${id}-wide.webp`,
   phone: `/images/rides/${id}-phone.webp`,
+  card: `/images/rides/${id}-card.webp`,
   side: "left",
   room: 1,
   focus,
@@ -113,3 +122,12 @@ export const ridePictures: Record<string, RidePicture> = {
   "north-to-south": picture("north-to-south", 40, [[0.2, 0.34, 0.67, 0.58]], [[0.02, 0.42, 0.97, 0.57]]),
   "private-tours": picture("private-tours", 60, [[0.15, 0.13, 0.4, 0.53], [0.6, 0.21, 0.92, 0.82]], [[0.42, 0.3, 0.97, 0.55]], { room: 0.55 }),
 };
+
+/** The top of the ride list, /trails/. Its upright picture is 4:5, because that screen is not a full one. */
+export const listPicture: Omit<RidePicture, "card"> = picture(
+  "trails",
+  0,
+  [[0.03, 0.34, 0.19, 0.74], [0.3, 0.31, 0.41, 0.66], [0.44, 0.27, 0.54, 0.58], [0.54, 0.26, 0.63, 0.56], [0.6, 0.22, 0.68, 0.5], [0.69, 0.24, 0.77, 0.5], [0.85, 0.17, 0.92, 0.42]],
+  [[0.02, 0.18, 0.28, 0.59], [0.35, 0.14, 0.6, 0.5], [0.61, 0.13, 0.79, 0.48], [0.76, 0.09, 0.95, 0.4]],
+  { side: "right", room: 0.78 },
+);

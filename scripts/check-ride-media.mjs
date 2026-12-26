@@ -1,6 +1,6 @@
 // Budget gate for the "Ride with us" media. Homepage films: every clip exists, has no audio track and
 // fits its budget, posters are <= 250 KB, and all clips together stay <= 12 MB (wide) and <= 5 MB
-// (phone). Ride pages: every ride in the owner's list has both pictures and its share image
+// (phone). Ride pages: every ride in the owner's list has its three pictures and its share image
 // (npm run share-images), within their limits.
 // Run: npm run check:media
 import { execFileSync } from "node:child_process";
@@ -52,7 +52,7 @@ for (const { name } of facts.offerings.trail_rides) {
     errors.push(`no picture for the ride "${id}" (ridePictures, src/data/rideMedia.ts)`);
     continue;
   }
-  for (const [path, limit] of [[picture.wide, 250_000], [picture.phone, 200_000], [`/images/share/${id}.jpg`, 300_000]]) {
+  for (const [path, limit] of [[picture.wide, 250_000], [picture.phone, 200_000], [picture.card, 125_000], [`/images/share/${id}.jpg`, 300_000]]) {
     const file = `public${path}`;
     if (!existsSync(file)) errors.push(`missing ${file}`);
     else if (statSync(file).size > limit) errors.push(`${file}: over ${limit / 1000} KB`);

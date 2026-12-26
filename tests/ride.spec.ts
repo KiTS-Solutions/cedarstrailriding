@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { test, expect, type Page } from "@playwright/test";
-import { ridePictures } from "../src/data/rideMedia";
+import { test, expect, type Locator, type Page } from "@playwright/test";
+import { listPicture, ridePictures, type RidePicture } from "../src/data/rideMedia";
 
 // The "Ride with us" homepage (docs/superpowers/specs/2026-12-26-ride-with-us-design.md): six
 // full-screen chapters. Everything about the other pages stays in smoke.spec.ts.
@@ -817,6 +817,25 @@ type Fact = { name: string; group: string; duration: string | null; duration_min
 const facts = JSON.parse(readFileSync("brief/05_site_facts.json", "utf8")) as { offerings: { trail_rides: Fact[] } };
 const rides = facts.offerings.trail_rides.map((r) => ({ ...r, id: r.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") }));
 const prefixes = ["", "/ar", "/fr"] as const;
+const screens = [[320, 568], [375, 667], [390, 844], [430, 932], [768, 1024], [667, 375], [844, 390], [1024, 768], [1280, 600], [1440, 900], [1920, 1080], [2560, 1080]] as const;
+
+/** Where a picture's riders are on this screen, after it has been cropped to fit. */
+async function ridersOn(img: Locator, picture: Omit<RidePicture, "card">, width: number, height: number): Promise<Box[]> {
+  await expect.poll(() => img.evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  const view = await img.evaluate((el) => {
+    const i = el as HTMLImageElement;
+    const r = i.getBoundingClientRect();
+    const scale = Math.max(r.width / i.naturalWidth, r.height / i.naturalHeight);
+    const [w, h] = [i.naturalWidth * scale, i.naturalHeight * scale];
+    const [px, py] = getComputedStyle(i).objectPosition.split(" ").map((v) => parseFloat(v) / 100);
+    return { src: i.currentSrc, w, h, left: r.left + (r.width - w) * px!, top: r.top + (r.height - h) * py! };
+  });
+  const upright = height > width;
+  expect(view.src).toContain(upright ? picture.phone : picture.wide);
+  return picture.riders[upright ? "phone" : "wide"].map(([l, t, r, b]) => ({
+    what: "rider", left: view.left + l * view.w, right: view.left + r * view.w, top: view.top + t * view.h, bottom: view.top + b * view.h,
+  }));
+}
 
 test.describe("Ride pages", () => {
   const hero = (page: Page) => page.locator("[data-ride-hero]");
@@ -944,7 +963,7 @@ test.describe("Ride pages", () => {
   });
 
   // Words never cross a rider, horse or face, on any ride page, in any language.
-  for (const [width, height] of [[320, 568], [375, 667], [390, 844], [430, 932], [768, 1024], [667, 375], [844, 390], [1024, 768], [1280, 600], [1440, 900], [1920, 1080], [2560, 1080]] as const) {
+  for (const [width, height] of screens) {
     for (const prefix of prefixes) {
       test(`words stay on screen and off the riders (${prefix || "/en"} ${width}x${height})`, async ({ page }) => {
         await page.setViewportSize({ width, height });
@@ -952,21 +971,7 @@ test.describe("Ride pages", () => {
           await page.goto(`${prefix}/trails/${ride.id}/`, { waitUntil: "domcontentloaded" });
           await page.evaluate(() => document.fonts.ready);
           const img = hero(page).locator("img");
-          await expect.poll(() => img.evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-          const view = await img.evaluate((el) => {
-            const i = el as HTMLImageElement;
-            const r = i.getBoundingClientRect();
-            const scale = Math.max(r.width / i.naturalWidth, r.height / i.naturalHeight);
-            const [w, h] = [i.naturalWidth * scale, i.naturalHeight * scale];
-            const [px, py] = getComputedStyle(i).objectPosition.split(" ").map((v) => parseFloat(v) / 100);
-            return { src: i.currentSrc, w, h, left: r.left + (r.width - w) * px!, top: r.top + (r.height - h) * py! };
-          });
-          const picture = ridePictures[ride.id]!;
-          const upright = height > width;
-          expect(view.src, ride.id).toContain(upright ? picture.phone : picture.wide);
-          const kept = picture.riders[upright ? "phone" : "wide"].map(([l, t, r, b]) => ({
-            what: "rider", left: view.left + l * view.w, right: view.left + r * view.w, top: view.top + t * view.h, bottom: view.top + b * view.h,
-          }));
+          const kept = await ridersOn(img, ridePictures[ride.id]!, width, height);
           const said = [
             ...(await words(page, "[data-ride-hero] :is(h1, [data-ride-facts])")),
             ...(await boxes(page, "[data-ride-hero] a")),
@@ -978,5 +983,118 @@ test.describe("Ride pages", () => {
         }
       });
     }
+  }
+});
+
+test.describe("The ride list", () => {
+  const filters = (page: Page) => page.locator("[data-filters]");
+  const pick = (page: Page, name: string) => filters(page).getByRole("radio", { name, exact: true }).check();
+  const names = (list: Locator) => list.locator("[data-ride]:visible h3").allInnerTexts();
+  const fits = async (page: Page) => (await Promise.all((await page.locator("[data-trail-group]").all()).map(names))).flat();
+  const asks = (page: Page) => names(page.locator("[data-ask]"));
+
+  for (const prefix of prefixes) {
+    test(`all twelve rides, each a link to its own page (${prefix || "/en"})`, async ({ page }) => {
+      await page.goto(`${prefix}/trails/`);
+      const links = page.locator("[data-trail-group] [data-ride] a");
+      expect((await links.evaluateAll((as) => as.map((a) => a.getAttribute("href")))).sort()).toEqual(rides.map((r) => `${prefix}/trails/${r.id}/`).sort());
+      await expect(page.locator("html")).toHaveAttribute("data-look", "ride");
+      // Links from before every ride had its page (#wild-pines) still land on the ride.
+      for (const ride of rides) await expect(page.locator(`#${ride.id}`)).toHaveCount(1);
+    });
+  }
+
+  test("length, level and price are the owner's, and nothing he has not given", async ({ page }) => {
+    await page.goto("/trails/");
+    const text = async (id: string) => (await page.locator(`#${id}`).innerText()).replace(/\s+/g, " ").trim();
+    expect(await text("wild-pines")).toBe("Wild Pines 1 h Beginner-Friendly $40 per person");
+    expect(await text("panoramic-trail")).toBe("Panoramic Trail 2 h 30 min Scenic Ride $85 per person");
+    expect(await text("mini-trail")).toBe("Mini Trail 40 min $30 per person");
+    expect(await text("barouk-cedars-trail")).toBe("Barouk Cedars Trail Price on request");
+    expect(await text("marj-bisri-trail")).toBe("Marj Bisri Trail 1 to 3 days Price on request");
+  });
+
+  test("filters: a ride we cannot place goes to the list to ask about", async ({ page }) => {
+    await page.goto("/trails/");
+    const count = page.locator("[data-count]");
+    await expect(count).toHaveText("Rides shown: 12");
+    await expect(page.locator("[data-ask]")).toBeHidden();
+    await pick(page, "1 hour or less");
+    await expect(count).toHaveText("Rides shown: 2");
+    expect(await fits(page)).toEqual(["Mini Trail", "Wild Pines"]);
+    expect(await asks(page)).toEqual(["Barouk Cedars Trail", "Private Tours"]);
+    await expect(page.locator('[data-trail-group="historical"]')).toBeHidden();
+    await pick(page, "Beginner-Friendly");
+    expect(await fits(page)).toEqual(["Wild Pines"]);
+    expect(await asks(page)).toEqual(["Mini Trail", "Barouk Cedars Trail", "Private Tours"]);
+    await pick(page, "Adventure / Challenging");
+    await expect(count).toHaveText("No exact match.");
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    await expect(count).toHaveText("Rides shown: 12");
+    await expect(page).toHaveURL(/\/trails\/$/);
+    expect(await fits(page)).toEqual(rides.map((r) => r.name));
+    await expect(filters(page).locator("input").first()).toBeFocused();
+  });
+
+  test("filters stay on after opening a ride and going back, and can be linked to", async ({ page }) => {
+    await page.goto("/trails/");
+    await pick(page, "Over 1 hour");
+    await pick(page, "Scenic Ride");
+    await expect(page).toHaveURL(/\?time=long&level=scenic$/);
+    await page.locator("#panoramic-trail a").click();
+    await expect(page).toHaveURL(/\/trails\/panoramic-trail\/$/);
+    await page.goBack();
+    await expect(page.locator("[data-count]")).toHaveText("Rides shown: 1");
+    await expect(filters(page).locator('input[value="scenic"]')).toBeChecked();
+    await page.goto("/ar/trails/?time=days");
+    await expect(filters(page).locator('input[value="days"]')).toBeChecked();
+    expect(await fits(page)).toEqual(["Marj Bisri Trail", "North to South"]);
+    await page.goto("/trails/?time=forever&level=__proto__");
+    await expect(page.locator("[data-count]")).toHaveText("Rides shown: 12");
+  });
+
+  test("filters work from the keyboard, and the count is announced", async ({ page }) => {
+    await page.goto("/trails/");
+    await filters(page).locator('input[name="time"]').first().focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(filters(page).getByRole("radio", { name: "1 hour or less" })).toBeChecked();
+    await expect(page.getByRole("status")).toHaveText("Rides shown: 2");
+    await expect(filters(page).getByRole("group", { name: "How long?" })).toBeVisible();
+  });
+
+  test.describe("without JavaScript", () => {
+    test.use({ javaScriptEnabled: false });
+    test("the whole list, and no filters that do nothing", async ({ page }) => {
+      await page.goto("/trails/");
+      await expect(page.locator("[data-ride]:visible")).toHaveCount(12);
+      await expect(filters(page)).toBeHidden();
+      await expect(page.locator("[data-ask]")).toBeHidden();
+    });
+  });
+
+  test("showing the filters does not move the page", async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { shift: number };
+      w.shift = 0;
+      new PerformanceObserver((l) => l.getEntries().forEach((e) => (w.shift += (e as unknown as { value: number }).value))).observe({ type: "layout-shift", buffered: true });
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/trails/", { waitUntil: "networkidle" });
+    expect(await page.evaluate(() => (window as unknown as { shift: number }).shift)).toBeLessThan(0.05);
+  });
+
+  for (const [width, height] of screens) {
+    test(`the headline stays on screen and off the riders (${width}x${height})`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      for (const prefix of prefixes) {
+        await page.goto(`${prefix}/trails/`);
+        await page.evaluate(() => document.fonts.ready);
+        const kept = await ridersOn(page.locator("[data-hero] img"), listPicture, width, height);
+        const said = await words(page, "[data-hero] :is(h1, p)");
+        expect(said.length).toBeGreaterThan(1);
+        expect.soft(faults(said, kept, width, height), prefix).toEqual([]);
+        expect.soft(kept.some((k) => k.right > 0 && k.left < width && k.bottom > 64), `${prefix} shows riders`).toBe(true);
+      }
+    });
   }
 });
