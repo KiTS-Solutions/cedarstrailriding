@@ -747,7 +747,7 @@ test.describe("Page content", () => {
 
   test("gallery alt text is localized on /ar/", async ({ page }) => {
     await page.goto("/ar/gallery/");
-    const alts = await page.locator("[data-gallery-image]").evaluateAll((imgs) => imgs.map((i) => i.getAttribute("alt") ?? ""));
+    const alts = await page.locator("[data-photo] img").evaluateAll((imgs) => imgs.map((i) => i.getAttribute("alt") ?? ""));
     expect(alts.length).toBeGreaterThan(5);
     for (const alt of alts) expect(alt).toMatch(/[؀-ۿ]/);
   });
@@ -1300,12 +1300,6 @@ test.describe("Phase 8: performance and CSP", () => {
     expect(biz.logo).toMatch(/\/images\/brand\/ctr-logo\.webp$/);
     expect(biz.image[0]).toMatch(/\/og-image\.jpg$/);
     expect(biz.openingHoursSpecification).toBeUndefined(); // unknown until the owner says
-  });
-
-  test("the gallery closes on a loop", async ({ page }) => {
-    // The gallery closes on a decorative loop, not a "coming soon" tile.
-    await page.goto("/gallery/");
-    await expect(page.locator("[data-gallery-loop] [data-ambient-video]")).toHaveCount(1);
   });
 
   test("no per-frame compositor filters or blends over moving footage", async ({ page }) => {

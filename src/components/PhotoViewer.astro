@@ -1,0 +1,96 @@
+---
+// One photo at a time, full screen, for the links marked [data-photo] on the page. A native modal dialog:
+// it holds the focus, closes with Escape, and global.css keeps the page behind it still.
+import { useTranslations, type Locale } from "../i18n";
+import Icon from "./Icon.astro";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = useTranslations(locale);
+---
+
+<dialog class="viewer" aria-label={t("gallery.viewer")} data-viewer>
+  <div class="frame">
+    <p class="count" data-count dir="ltr"></p>
+    <button type="button" class="close" aria-label={t("gallery.close")} data-go="close"><Icon name="close" class="size-7" /></button>
+    <div class="stage" data-stage></div>
+    <button type="button" aria-label={t("gallery.prev")} data-go="prev"><Icon name="arrow" class="size-7 -scale-x-100 rtl:scale-x-100" /></button>
+    <p class="ride-body" aria-live="polite" data-caption></p>
+    <button type="button" aria-label={t("gallery.next")} data-go="next" autofocus><Icon name="arrow" class="size-7 rtl:-scale-x-100" /></button>
+  </div>
+</dialog>
+
+<script>
+  import { initViewer } from "../scripts/ride/viewer";
+  const dialog = document.querySelector<HTMLDialogElement>("[data-viewer]");
+  if (dialog) initViewer(dialog, [...document.querySelectorAll<HTMLAnchorElement>("a[data-photo]")]);
+</script>
+
+<style>
+  .viewer {
+    width: 100vw;
+    max-width: none;
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background-color: var(--night);
+    color: var(--snow);
+  }
+  .frame {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / auto minmax(0, 1fr) auto;
+    align-items: center;
+    height: 100%;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .count {
+    grid-column: 1 / 3;
+    justify-self: start;
+    padding-inline: 1rem;
+    font-size: 1.125rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .stage {
+    display: grid;
+    grid-column: 1 / -1;
+    height: 100%;
+    place-items: center;
+    container-type: size;
+  }
+  /* As large as the screen allows, never larger than the file. Its place is right before it arrives. */
+  .stage :global(img) {
+    width: min(100cqw, var(--w) * 1px, 100cqh * var(--w) / var(--h));
+    max-width: none;
+    height: auto;
+    aspect-ratio: var(--w) / var(--h);
+    background-size: 100% 100%;
+  }
+  button {
+    display: grid;
+    width: 3.25rem;
+    height: 3.25rem;
+    margin: 0.25rem;
+    place-items: center;
+    border-radius: 0.35rem;
+    cursor: pointer;
+  }
+  button:hover {
+    background-color: rgb(246 248 244 / 0.15);
+  }
+  button:focus-visible {
+    outline-offset: -3px;
+  }
+  [data-caption] {
+    padding: 0.4rem 0.25rem;
+    line-height: 1.3;
+    text-align: center;
+    text-wrap: balance;
+  }
+</style>

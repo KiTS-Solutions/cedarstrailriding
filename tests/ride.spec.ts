@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { pagePictures, ridePictures, type PageId, type RidePicture } from "../src/data/rideMedia";
+import { galleryImages } from "../src/data/gallery";
 import { privacySections } from "../src/data/privacy";
 
 // The "Ride with us" homepage (docs/superpowers/specs/2026-12-26-ride-with-us-design.md): six
@@ -1334,6 +1335,187 @@ test.describe("About, FAQ, horses, privacy and 404", () => {
       await page.goto("/faq/");
       await page.locator("main summary").first().click();
       await expect(page.locator("main details").first().locator("p")).toBeVisible();
+    });
+  });
+});
+
+test.describe("Gallery", () => {
+  const copy = (prefix: string) => JSON.parse(readFileSync(`src/i18n/locales/${prefix.slice(1) || "en"}.json`, "utf8")) as Record<string, string>;
+  const photos = (page: Page) => page.locator("[data-photo]");
+  const viewer = (page: Page) => page.locator("[data-viewer]");
+  const shown = (page: Page) => viewer(page).locator("img");
+  const file = async (page: Page) => (await shown(page).getAttribute("src"))!.split("/").pop();
+  const at = (i: number) => galleryImages.at(i % galleryImages.length)!;
+  const expectPhoto = async (page: Page, i: number) => {
+    await expect(viewer(page).locator("[data-count]")).toHaveText(`${(i % galleryImages.length) + 1} / ${galleryImages.length}`);
+    expect(await file(page)).toBe(at(i).src.split("/").pop());
+    await expect(shown(page)).toHaveCount(1);
+  };
+
+  for (const prefix of prefixes) {
+    test(`fifteen different photos, each opening full screen with its description (${prefix || "/en"})`, async ({ page }) => {
+      const t = copy(prefix);
+      await page.goto(`${prefix}/gallery/`);
+      await expect(photos(page)).toHaveCount(15);
+      const alts = await photos(page).locator("img").evaluateAll((is) => is.map((i) => i.getAttribute("alt")));
+      expect(alts).toEqual(galleryImages.map((g) => t[g.altKey]));
+      expect(new Set(await photos(page).evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href))).size).toBe(15);
+      await expect(page.locator("main video")).toHaveCount(0);
+      await photos(page).nth(2).click();
+      await expect(page.getByRole("dialog", { name: t["gallery.viewer"]! })).toBeVisible();
+      await expectPhoto(page, 2);
+      await expect(viewer(page)).toContainText(t[at(2).altKey]!);
+      const box = (await viewer(page).boundingBox())!;
+      expect([box.x, box.y, box.width, box.height]).toEqual([0, 0, 1280, 720]);
+      for (const key of ["gallery.prev", "gallery.next", "gallery.close"]) {
+        const b = (await viewer(page).getByRole("button", { name: t[key]! }).boundingBox())!;
+        expect(Math.min(b.width, b.height), key).toBeGreaterThanOrEqual(44);
+      }
+    });
+
+    test(`arrows, buttons and Escape (${prefix || "/en"})`, async ({ page }) => {
+      const t = copy(prefix);
+      const [forward, back] = prefix === "/ar" ? ["ArrowLeft", "ArrowRight"] : ["ArrowRight", "ArrowLeft"];
+      await page.goto(`${prefix}/gallery/`);
+      await photos(page).first().focus();
+      await page.keyboard.press("Enter");
+      await expectPhoto(page, 0);
+      await page.keyboard.press(forward);
+      await expectPhoto(page, 1);
+      await page.keyboard.press(back);
+      await page.keyboard.press(back);
+      await expectPhoto(page, 14);
+      const next = viewer(page).getByRole("button", { name: t["gallery.next"]! });
+      const prev = viewer(page).getByRole("button", { name: t["gallery.prev"]! });
+      await next.click();
+      await next.click();
+      await expectPhoto(page, 1);
+      // "Next" lies in the reading direction.
+      const [n, p] = [(await next.boundingBox())!, (await prev.boundingBox())!];
+      expect(prefix === "/ar" ? p.x - n.x : n.x - p.x).toBeGreaterThan(0);
+      await page.keyboard.press("Escape");
+      await expect(viewer(page)).toBeHidden();
+      await expect(photos(page).nth(1)).toBeFocused();
+      await photos(page).nth(3).click();
+      await prev.click();
+      await viewer(page).getByRole("button", { name: t["gallery.close"]! }).click();
+      await expect(photos(page).nth(2)).toBeFocused();
+    });
+
+    test.describe("touch", () => {
+      test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+      test(`a swipe turns the page; a drag down or two fingers do not (${prefix || "/en"})`, async ({ page }) => {
+        const swipe = (dx: number, dy: number, fingers = 1) =>
+          shown(page).evaluate(
+            (img, [dx, dy, fingers]) => {
+              const touches = (x: number, y: number) => Array.from({ length: fingers }, (_, i) => new Touch({ identifier: i, target: img, clientX: x + i * 60, clientY: y }));
+              const fire = (type: string, list: Touch[], changed: Touch[]) => img.dispatchEvent(new TouchEvent(type, { touches: list, changedTouches: changed, bubbles: true }));
+              fire("touchstart", touches(200, 400), touches(200, 400));
+              fire("touchend", [], touches(200 + dx, 400 + dy));
+            },
+            [dx, dy, fingers] as const,
+          );
+        const sign = prefix === "/ar" ? 1 : -1;
+        await page.goto(`${prefix}/gallery/`);
+        await photos(page).first().tap();
+        await expectPhoto(page, 0);
+        await swipe(sign * 90, 10);
+        await expectPhoto(page, 1);
+        await swipe(20, 200);
+        await swipe(sign * 90, 10, 2);
+        await swipe(8, 0);
+        await expectPhoto(page, 1);
+        await swipe(-sign * 90, 10);
+        await expectPhoto(page, 0);
+      });
+    });
+  }
+
+  test("on a slow line the last photo is gone at once, the number is right, and close works", async ({ page }) => {
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route(`**${at(1).src}`, async (route) => {
+      await held;
+      await route.continue().catch(() => {}); // the page may have moved on
+    });
+    await page.goto("/gallery/");
+    await photos(page).first().click();
+    await expect.poll(() => shown(page).evaluate((i) => (i as HTMLImageElement).complete)).toBe(true);
+    await page.keyboard.press("ArrowRight");
+    await expectPhoto(page, 1);
+    expect(await shown(page).evaluate((i) => (i as HTMLImageElement).complete)).toBe(false);
+    expect((await shown(page).boundingBox())!.height).toBeGreaterThan(300); // its place is kept
+    await page.keyboard.press("Escape");
+    await expect(viewer(page)).toBeHidden();
+    await photos(page).nth(5).click();
+    release();
+    await page.waitForTimeout(300);
+    await expectPhoto(page, 5);
+  });
+
+  test("the whole photo fits, also after turning the phone, and none is blown up", async ({ page }) => {
+    await page.goto("/gallery/");
+    await photos(page).first().click();
+    for (let i = 0; i < 15; i++) {
+      for (const [width, height] of [[320, 568], [844, 390], [1920, 1080]] as const) {
+        await page.setViewportSize({ width, height });
+        const box = (await shown(page).boundingBox())!;
+        const where = `${at(i).id} ${width}x${height}`;
+        expect.soft(box.x, where).toBeGreaterThanOrEqual(0);
+        expect.soft(box.y, where).toBeGreaterThanOrEqual(0);
+        expect.soft(box.x + box.width, where).toBeLessThanOrEqual(width + 0.5);
+        expect.soft(box.y + box.height, where).toBeLessThanOrEqual(height + 0.5);
+        expect.soft(box.width, where).toBeLessThanOrEqual(at(i).width + 0.5);
+        expect.soft(box.width / box.height, where).toBeCloseTo(at(i).width / at(i).height, 1);
+        // As large as the screen allows: at least one side is nearly full.
+        expect.soft(Math.max(box.width / Math.min(width, at(i).width), box.height / (height - 170)), where).toBeGreaterThan(0.9);
+        const over = await page.evaluate(() => {
+          const img = document.querySelector("[data-viewer] img")!.getBoundingClientRect();
+          return [...document.querySelectorAll("[data-viewer] :is(button, p)")].filter((e) => {
+            const r = e.getBoundingClientRect();
+            return r.left < img.right - 1 && r.right > img.left + 1 && r.top < img.bottom - 1 && r.bottom > img.top + 1;
+          }).length;
+        });
+        expect.soft(over, `${where} covered`).toBe(0);
+      }
+      await page.keyboard.press("ArrowRight");
+    }
+  });
+
+  test("the page behind stays put, and only neighbours are fetched in full", async ({ page }) => {
+    const full: string[] = [];
+    page.on("request", (r) => {
+      const hit = galleryImages.find((g) => new URL(r.url()).pathname.endsWith(g.src));
+      if (hit) full.push(hit.id);
+    });
+    await page.goto("/gallery/");
+    await photos(page).nth(5).scrollIntoViewIfNeeded();
+    await page.waitForLoadState("networkidle");
+    expect(full).toEqual([]);
+    await photos(page).nth(5).click();
+    const before = await page.evaluate(() => scrollY);
+    await page.mouse.move(600, 300);
+    await page.mouse.wheel(0, 900);
+    await expect.poll(() => [...new Set(full)].sort()).toEqual([at(4).id, at(5).id, at(6).id].sort());
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => scrollY)).toBe(before);
+    expect(new Set(full).size).toBe(3);
+  });
+
+  test("a click meant for a new tab is left to the browser", async ({ page, context }) => {
+    await page.goto("/gallery/");
+    const opened = context.waitForEvent("page");
+    await photos(page).first().click({ modifiers: ["ControlOrMeta"] });
+    expect((await opened).url()).toContain(at(0).src);
+    await expect(viewer(page)).toBeHidden();
+  });
+
+  test.describe("without JavaScript", () => {
+    test.use({ javaScriptEnabled: false });
+    test("a click opens the photo itself", async ({ page }) => {
+      await page.goto("/gallery/");
+      await photos(page).first().click();
+      await expect(page).toHaveURL(new RegExp(`${at(0).src}$`));
     });
   });
 });
