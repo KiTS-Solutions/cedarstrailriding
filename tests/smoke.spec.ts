@@ -597,19 +597,6 @@ test.describe("Mobile layout", () => {
     await expect(bar).toHaveAttribute("data-hidden", "true");
   });
 
-  test("shows one compact horse placeholder on phones, not three", async ({
-    page,
-  }) => {
-    await page.goto("/horses/");
-    const placeholders = page.getByText("Coming soon", { exact: false });
-    await expect(placeholders).toHaveCount(3);
-    const visible = await placeholders.evaluateAll(
-      (els) =>
-        els.filter((el) => (el as HTMLElement).offsetParent !== null).length,
-    );
-    expect(visible).toBe(1);
-  });
-
   test("form controls are 48px tall and paired fields sit side by side", async ({
     page,
   }) => {
@@ -773,47 +760,9 @@ test.describe("Page content", () => {
 });
 
 test.describe("Motion system", () => {
-  const centerAll = (page: Page) =>
-    page.evaluate(async () => {
-      const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-      const stuck: string[] = [];
-      for (const el of document.querySelectorAll<HTMLElement>("[data-reveal]")) {
-        // A display:none element (e.g. a phone-hidden horse slot) has no box to reveal.
-        if ((el as HTMLElement).offsetParent === null && getComputedStyle(el).position !== "fixed") continue;
-        el.scrollIntoView({ block: "center", behavior: "instant" });
-        await wait(150);
-        if (parseFloat(getComputedStyle(el).opacity) < 0.99) stuck.push(`${el.tagName}.${String(el.className).slice(0, 20)}: ${el.textContent?.trim().slice(0, 30)}`);
-      }
-      return stuck;
-    });
-
-  for (const route of ["/about/", "/gallery/", "/ar/about/"]) {
-    test(`every revealed element ends fully visible (${route})`, async ({ page }) => {
-      await page.goto(route);
-      expect(await centerAll(page)).toEqual([]);
-    });
-  }
-
-  test("reveals start hidden below the fold and run on scroll", async ({ page }) => {
-    await page.goto("/about/");
-    const opacityAt = (offset: number) =>
-      page.evaluate((off) => {
-        const h2 = [...document.querySelectorAll<HTMLElement>("[data-reveal]")].find((el) => el.offsetTop > innerHeight * 1.2)!;
-        window.scrollTo({ top: h2.getBoundingClientRect().top + window.scrollY - off, behavior: "instant" });
-        return new Promise<number>((r) => setTimeout(() => r(parseFloat(getComputedStyle(h2).opacity)), 120));
-      }, offset);
-    const vh = page.viewportSize()!.height;
-    expect(await opacityAt(vh - 3)).toBeLessThan(0.3);
-    expect(await opacityAt(vh / 3)).toBe(1);
-  });
-
   test("FAQ answers open one at a time", async ({ page }) => {
     await page.goto("/faq/");
     const items = page.locator("details.faq-item");
-    // The reveal still holds a question 28px low for a frame after a jump, and a robot's click can fall
-    // in that frame and miss: bring them up the screen and let them settle first.
-    await items.nth(0).evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
-    for (const i of [0, 1]) await expect(items.nth(i)).toHaveCSS("translate", /^(none|0px)$/);
     await items.nth(0).locator("summary").click();
     await items.nth(1).locator("summary").click();
     await expect(items.nth(1)).toHaveAttribute("open", "");
@@ -823,13 +772,9 @@ test.describe("Motion system", () => {
   test.describe("reduced motion", () => {
     test.use({ reducedMotion: "reduce" });
 
-    test("no scroll-driven animation and no page transitions", async ({ page }) => {
+    test("no page transitions", async ({ page }) => {
       await page.goto("/about/");
-      const state = await page.evaluate(() => ({
-        reveal: getComputedStyle(document.querySelector("[data-reveal]")!).animationName,
-        headerVT: getComputedStyle(document.getElementById("site-header")!).viewTransitionName,
-      }));
-      expect(state).toEqual({ reveal: "none", headerVT: "none" });
+      expect(await page.evaluate(() => getComputedStyle(document.getElementById("site-header")!).viewTransitionName)).toBe("none");
     });
   });
 });
@@ -1379,41 +1324,5 @@ test.describe("Phase 8: performance and CSP", () => {
     const plexWeights = [...html.matchAll(/@font-face\s*\{[^}]*IBM Plex Sans Arabic[^}]*font-weight:\s*(\d+)/g)].map((m) => m[1]);
     expect(plexWeights.length).toBeGreaterThan(0);
     expect(plexWeights).not.toContain("700");
-  });
-});
-
-test.describe("Horses, FAQ and contact", () => {
-  const readLocale = (locale: "en" | "ar" | "fr"): Record<string, string> =>
-    JSON.parse(
-      readFileSync(fileURLToPath(new URL(`../src/i18n/locales/${locale}.json`, import.meta.url)), "utf8"),
-    );
-
-  test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
-
-  for (const [route, locale] of [["/horses/", "en"], ["/ar/horses/", "ar"], ["/fr/horses/", "fr"]] as const) {
-    test(`horse placeholders invent nothing (${route})`, async ({ page }) => {
-      await page.goto(route);
-      const cards = page.locator("[data-horse-card]");
-      expect(await cards.count(), "horse cards exist").toBeGreaterThan(0);
-      const texts = await cards.evaluateAll((els) =>
-        els.filter((el) => (el as HTMLElement).offsetParent !== null).map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim()),
-      );
-      expect(texts.length).toBeGreaterThan(0);
-      for (const text of texts) expect(text).toBe(readLocale(locale)["horses.comingSoon"]);
-      await expect(page.locator("[data-horse-card][data-tilt='plain']").first()).toBeAttached();
-    });
-  }
-
-  test("an open FAQ item draws a gold rule", async ({ page }) => {
-    await page.goto("/faq/");
-    const item = page.locator(".faq-item").first();
-    await item.locator("summary").click();
-    await expect(item).toHaveAttribute("open", "");
-    const rule = await item.locator("summary").evaluate((el) => {
-      const s = getComputedStyle(el, "::after");
-      return { content: s.content, animation: s.animationName };
-    });
-    expect(rule.content).not.toBe("none");
-    expect(rule.animation).toBe("ctr-draw");
   });
 });

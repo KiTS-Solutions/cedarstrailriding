@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { pagePictures, ridePictures, type PageId, type RidePicture } from "../src/data/rideMedia";
+import { privacySections } from "../src/data/privacy";
 
 // The "Ride with us" homepage (docs/superpowers/specs/2026-12-26-ride-with-us-design.md): six
 // full-screen chapters. Everything about the other pages stays in smoke.spec.ts.
@@ -1092,7 +1093,7 @@ test.describe("Page tops", () => {
     ["trails", "trails.page.title"],
     ["treks", "home.treksHeading", "home.treksLead"],
     ["groups", "home.groupsHeading", "nav.groupsDesc"],
-    ["horses", "home.horsesHeading", "home.horsesIntro"],
+    ["horses", "home.horsesHeading", "horses.line"],
     ["about", "about.heading", "nav.aboutDesc"],
     ["gallery", "gallery.heading", "gallery.intro"],
     ["faq", "faq.heading", "nav.faqDesc"],
@@ -1241,6 +1242,99 @@ test.describe("Treks, groups and contact", () => {
     await expect(name).toHaveCSS("outline-color", "rgb(224, 102, 47)");
     await expect(page.locator("#booking-form [data-failed]")).toHaveCSS("border-top-color", "rgb(224, 102, 47)");
     await expect(page.locator("#booking-form")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  });
+});
+
+test.describe("About, FAQ, horses, privacy and 404", () => {
+  const copy = (prefix: string) => JSON.parse(readFileSync(`src/i18n/locales/${prefix.slice(1) || "en"}.json`, "utf8")) as Record<string, string>;
+
+  for (const prefix of prefixes) {
+    test(`horses: one picture, one honest sentence, one button (${prefix || "/en"})`, async ({ page }) => {
+      const t = copy(prefix);
+      await page.goto(`${prefix}/horses/`);
+      await expect(page.locator("main img")).toHaveCount(1);
+      const said = (await page.locator("main").innerText()).split("\n").map((l) => l.trim()).filter(Boolean);
+      expect(said).toEqual([t["home.horsesHeading"], t["horses.line"], t["cta.plan"]]);
+      await expect(page.locator("main a")).toHaveAttribute("href", `${prefix}/contact/`);
+    });
+
+    test(`about: story, quote, who can ride, the credential and seven values (${prefix || "/en"})`, async ({ page }) => {
+      const t = copy(prefix);
+      await page.goto(`${prefix}/about/`);
+      const main = page.locator("main");
+      for (const key of ["about.body1", "about.body2", "about.whoHeading", "about.whoBody", "about.credentialHeading", "about.credential", "about.valuesHeading"]) await expect(main).toContainText(t[key]!);
+      const quote = page.locator("blockquote");
+      await expect(quote).toContainText(t["home.aboutQuote"]!);
+      expect(await quote.evaluate((q) => parseFloat(getComputedStyle(q).fontSize))).toBeGreaterThan(40);
+      const values = Object.keys(t).filter((k) => k.startsWith("value."));
+      expect(values).toHaveLength(7);
+      await expect(page.locator("[data-values] li")).toHaveText(values.map((k) => t[k]!));
+    });
+
+    test(`FAQ: fourteen questions, one open at a time, by keyboard (${prefix || "/en"})`, async ({ page }) => {
+      await page.goto(`${prefix}/faq/`);
+      const items = page.locator("main details");
+      await expect(items).toHaveCount(14);
+      await items.nth(0).locator("summary").focus();
+      await page.keyboard.press("Enter");
+      await expect(items.nth(0)).toHaveAttribute("open", "");
+      await expect(items.nth(0).locator("p")).toBeVisible();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Space");
+      await expect(items.nth(1)).toHaveAttribute("open", "");
+      await expect(items.nth(0)).not.toHaveAttribute("open", "");
+      expect(await items.nth(0).locator("summary").evaluate((s) => parseFloat(getComputedStyle(s).fontSize))).toBeGreaterThan(22);
+      expect(await items.evaluateAll((all) => Math.min(...all.map((d) => d.querySelector("summary")!.getBoundingClientRect().height)))).toBeGreaterThanOrEqual(44);
+    });
+
+    test(`privacy: every section keeps its address, in lines short enough to read (${prefix || "/en"})`, async ({ page }) => {
+      const t = copy(prefix);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`${prefix}/privacy/`);
+      await expect(page.locator("main")).toContainText(t["privacy.updated"]!);
+      const sections = page.locator("main article section");
+      expect(await sections.evaluateAll((all) => all.map((s) => s.id))).toEqual(privacySections.map((s) => s.id));
+      await expect(sections.locator("h2")).toHaveText(privacySections.map((s) => t[s.heading]!));
+      const longest = await page.locator("main article p").evaluateAll((ps) => {
+        const range = document.createRange();
+        return Math.max(
+          ...ps.map((p) => {
+            range.selectNodeContents(p);
+            const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top / 8))).size;
+            return lines < 3 ? 0 : p.textContent!.trim().length / lines;
+          }),
+        );
+      });
+      expect(longest).toBeGreaterThan(30);
+      expect(longest).toBeLessThanOrEqual(75);
+      await page.goto(`${prefix}/privacy/#${privacySections.at(-2)!.id}`);
+      const heading = page.locator(`#${privacySections.at(-2)!.id} h2`);
+      await expect.poll(async () => (await heading.boundingBox())!.y).toBeGreaterThan(72);
+    });
+
+    test(`404: four ways back (${prefix || "/en"})`, async ({ page }) => {
+      await page.goto(prefix ? `${prefix}/404/` : "/no-such-page/");
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+      const back = page.locator("main li a");
+      expect(await back.evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual(["/", "/trails/", "/treks/", "/contact/"].map((r) => `${prefix}${r}`));
+      expect(await back.first().evaluate((a) => parseFloat(getComputedStyle(a.firstElementChild!).fontSize))).toBeGreaterThan(28);
+    });
+  }
+
+  test("nothing on these pages sits in a box or waits to fade in", async ({ page }) => {
+    for (const route of ["/about/", "/faq/", "/horses/", "/privacy/", "/no-such-page/", "/treks/", "/groups/", "/contact/"]) {
+      await page.goto(route);
+      await expect(page.locator("main :is(.card, .topo-bg, .gold-rule, [data-reveal], [data-horse-card], .eyebrow)"), route).toHaveCount(0);
+    }
+  });
+
+  test.describe("without JavaScript", () => {
+    test.use({ javaScriptEnabled: false });
+    test("the answers still open", async ({ page }) => {
+      await page.goto("/faq/");
+      await page.locator("main summary").first().click();
+      await expect(page.locator("main details").first().locator("p")).toBeVisible();
+    });
   });
 });
 

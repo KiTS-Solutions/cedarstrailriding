@@ -16,47 +16,95 @@ const valueKey = (value: string) => `value.${value.toLowerCase().replace(/[^a-z0
 
 <PageTop page="about" title={t("about.heading")} />
 
-<div class="ride-page">
-<p class="ride-pad ride-lead">{t("nav.aboutDesc")}</p>
-
-<section class="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-16">
-  <div class="text-lg text-ink/85">
+<div class="ride-page story">
+  <p class="ride-pad ride-lead">{t("nav.aboutDesc")}</p>
+  <div class="ride-pad ride-body body">
     <p>{t("about.body1")}</p>
-    <p class="mt-5">{t("about.body2")}</p>
-
-    <blockquote data-reveal class="mt-10 border-s-2 border-gold ps-6 font-display text-2xl italic leading-snug text-cedar-deep">
-      “{t("home.aboutQuote")}”
-    </blockquote>
+    <p>{t("about.body2")}</p>
   </div>
-
-  <aside class="flex flex-col gap-6">
-    <div class="card topo-bg p-6 text-cedar-deep" data-reveal>
-      <h2 class="font-display text-xl font-semibold">{t("about.whoHeading")}</h2>
-      <span class="gold-rule mt-4"></span>
-      <p class="mt-4 text-ink/80">{t("about.whoBody")}</p>
-    </div>
-
-    <div class="rounded-2xl border border-gold/40 bg-warm-white p-6" data-reveal>
-      <h2 class="font-display text-xl font-semibold text-cedar-deep">{t("about.credentialHeading")}</h2>
-      <p class="mt-2 text-sm text-ink/80">{t("about.credential")}</p>
-    </div>
-  </aside>
-</section>
-
-<section class="topo-bg bg-sand py-14 text-cedar-deep sm:py-16">
-  <div class="mx-auto max-w-6xl px-4 sm:px-6">
-    <h2 class="font-display text-h2 font-semibold">{t("about.valuesHeading")}</h2>
-    <span class="gold-rule mt-5"></span>
-    <ul class="mt-8 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3" role="list">
-      {
-        values.map((value, i) => (
-          <li class="flex items-baseline gap-4 border-t border-cedar-deep/15 pt-4" data-reveal>
-            <span class="font-display text-sm font-semibold text-gold-deep">{String(i + 1).padStart(2, "0")}</span>
-            <span class="text-lg text-ink">{t(valueKey(value))}</span>
-          </li>
-        ))
-      }
-    </ul>
-  </div>
-</section>
 </div>
+
+<section class="ride-pad ride-band">
+  <blockquote class="ride-md"><q>{t("home.aboutQuote")}</q></blockquote>
+</section>
+
+<div class="ride-page ride-pad">
+  <div class="columns">
+    <section>
+      <h2 class="ride-md">{t("about.whoHeading")}</h2>
+      <p class="ride-body">{t("about.whoBody")}</p>
+    </section>
+    <section>
+      <h2 class="ride-md">{t("about.credentialHeading")}</h2>
+      <p class="ride-body">{t("about.credential")}</p>
+    </section>
+  </div>
+  <section class="values" data-values>
+    <h2 class="ride-md">{t("about.valuesHeading")}</h2>
+    <ul>
+      {values.map((value) => <li>{t(valueKey(value))}</li>)}
+    </ul>
+  </section>
+</div>
+
+<style>
+  .story {
+    padding-bottom: clamp(3rem, 9svh, 6rem);
+  }
+  .body {
+    display: grid;
+    gap: 1.25rem clamp(2rem, 6vw, 7rem);
+    margin-top: clamp(1.5rem, 5svh, 3rem);
+  }
+  .columns {
+    display: grid;
+    gap: clamp(2.5rem, 8svh, 5rem) clamp(2rem, 6vw, 7rem);
+  }
+  @media (min-width: 900px) {
+    .body,
+    .columns {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  .ride-band blockquote.ride-md {
+    max-width: 17em;
+    line-height: 0.95; /* several lines: French accents need the room */
+  }
+  :global([dir="rtl"]) .ride-band blockquote.ride-md {
+    line-height: 1.3;
+  }
+  h2 {
+    color: var(--olive);
+  }
+  .columns p {
+    max-width: 58ch;
+    margin-top: 0.75rem;
+  }
+  .values {
+    margin-top: clamp(3.5rem, 11svh, 7rem);
+  }
+  .values ul {
+    display: grid;
+    column-gap: clamp(2rem, 6vw, 7rem);
+    margin-top: clamp(1rem, 3svh, 2rem);
+  }
+  @media (min-width: 900px) {
+    .values ul {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  li {
+    padding-block: 0.45em 0.5em;
+    border-top: 1px solid var(--rule);
+    font-family: var(--font-display);
+    font-size: clamp(1.9rem, 2.7vw, 3rem);
+    font-weight: var(--type-weight);
+    letter-spacing: var(--type-tracking);
+    line-height: 1;
+    text-wrap: balance;
+  }
+  :global([dir="rtl"]) li {
+    font-size: clamp(1.4rem, 2vw, 2.2rem);
+    line-height: 1.3;
+  }
+</style>

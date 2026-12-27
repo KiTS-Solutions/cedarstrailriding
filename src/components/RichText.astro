@@ -15,7 +15,7 @@ const parts = text.split(/(\{email\}|\{address\})/);
 {
   parts.map((part) =>
     part === "{email}" ? (
-      <a href={`mailto:${contact.email}`} class="font-medium text-cedar-deep underline underline-offset-4">
+      <a href={`mailto:${contact.email}`} class="font-bold underline underline-offset-4">
         <bdi dir="ltr">{contact.email}</bdi>
       </a>
     ) : part === "{address}" ? (

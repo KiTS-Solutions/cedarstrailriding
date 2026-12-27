@@ -17,11 +17,12 @@ const items = localizedFaqItems(t, locale);
 <PageTop page="faq" title={t("faq.heading")} />
 
 <div class="ride-page">
-<p class="ride-pad ride-lead">{t("nav.faqDesc")}</p>
-
-<section class="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
-  <div>
-    <FaqAccordion items={items} />
-  </div>
-</section>
+  <p class="ride-pad ride-lead">{t("nav.faqDesc")}</p>
+  <div class="ride-pad answers"><FaqAccordion items={items} /></div>
 </div>
+
+<style>
+  .answers {
+    margin-top: clamp(2rem, 6svh, 4rem);
+  }
+</style>
