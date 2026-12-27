@@ -5,7 +5,7 @@ import { path, useTranslations, withBase, type Locale } from "../i18n";
 import Film from "../components/ride/Film.astro";
 import RidePrice from "../components/ride/RidePrice.astro";
 import { homeStats } from "../data/homeStats";
-import { LIST_UPRIGHT_MEDIA, listPicture, ridePictures } from "../data/rideMedia";
+import { PAGE_UPRIGHT_MEDIA, pagePictures, ridePictures } from "../data/rideMedia";
 import { bookHref, fill, lengthText, levelText, rideHref, trails, trailsIn, withPrices } from "../data/trails";
 import { whatsappHref } from "../data/whatsapp";
 import { levelOf, timeOf } from "../scripts/ride/filters";
@@ -51,8 +51,8 @@ const filters = [
 ];
 ---
 
-<section class="ride-chapter top" data-hero data-sticky-yield style={`--room-wide: ${listPicture.room}; --chars: ${t("trails.page.title").length}`}>
-  <Film clip={{ posterWide: listPicture.wide, posterPhone: listPicture.phone }} phoneMedia={LIST_UPRIGHT_MEDIA} eager />
+<section class="ride-chapter top" data-hero data-sticky-yield style={`--room-wide: ${pagePictures.trails.room}; --chars: ${t("trails.page.title").length}`}>
+  <Film clip={{ posterWide: pagePictures.trails.wide, posterPhone: pagePictures.trails.phone }} phoneMedia={PAGE_UPRIGHT_MEDIA} eager />
   <div class="ride-pad words">
     <h1 class="ride-lg">{t("trails.page.title")}</h1>
     <p class="ride-body">{sub}</p>

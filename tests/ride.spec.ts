@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { listPicture, ridePictures, type RidePicture } from "../src/data/rideMedia";
+import { pagePictures, ridePictures, type RidePicture } from "../src/data/rideMedia";
 
 // The "Ride with us" homepage (docs/superpowers/specs/2026-12-26-ride-with-us-design.md): six
 // full-screen chapters. Everything about the other pages stays in smoke.spec.ts.
@@ -1092,7 +1092,7 @@ test.describe("The ride list", () => {
       for (const prefix of prefixes) {
         await page.goto(`${prefix}/trails/`);
         await page.evaluate(() => document.fonts.ready);
-        const kept = await ridersOn(page.locator("[data-hero] img"), listPicture, width, height, height > width && width < 768);
+        const kept = await ridersOn(page.locator("[data-hero] img"), pagePictures.trails, width, height, height > width && width < 768);
         const said = await words(page, "[data-hero] :is(h1, p)");
         expect(said.length).toBeGreaterThan(1);
         expect.soft(faults(said, kept, width, height), prefix).toEqual([]);

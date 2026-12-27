@@ -2,8 +2,7 @@
 // Chapter 2: the people. Three scenes: the wave from above (scrolling moves the film on wide screens),
 // the promise to beginners over CTR's own photo, and a guest's words beside a canter.
 import { useTranslations, withBase, type Locale } from "../../i18n";
-import { photos } from "../../data/heroMedia";
-import { rideClips } from "../../data/rideMedia";
+import { rideClips, threeRiders } from "../../data/rideMedia";
 import Film from "./Film.astro";
 import FilmToggle from "./FilmToggle.astro";
 
@@ -13,7 +12,7 @@ interface Props {
 
 const { locale } = Astro.props;
 const t = useTranslations(locale);
-const photo = photos.threeRiders;
+const photo = threeRiders;
 const dir = locale === "ar" ? "rtl" : "ltr";
 ---
 
