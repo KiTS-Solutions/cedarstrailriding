@@ -65,7 +65,8 @@ export function initScrub(scene: HTMLElement): void {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         file = URL.createObjectURL(await res.blob());
       }
-      if (!media.matches || video.src === file) return; // the window became narrow meanwhile
+      if (!media.matches) return; // the window became narrow meanwhile
+      if (video.src === file) return start(); // paused all along, so film.ts never took it back
       delete video.dataset.playing;
       video.loop = false;
       video.preload = "auto";

@@ -230,8 +230,9 @@ const plan = fill(t("ride.cross.plan"), { km: String(crossing.plannedKm), days: 
     inset: clamp(3rem, 9svh, 6rem) var(--gutter) auto;
     max-width: 7.6em;
   }
-  /* Small screens: clear of the header, which comes back when scrolling up. */
-  @media (max-width: 767px) {
+  /* Small screens: clear of the header, which comes back when scrolling up. Lower and wider ones have no
+     room for that above the riders. */
+  @media (max-width: 767px) and (orientation: portrait) {
     .crossing[data-live] .cap {
       top: max(clamp(3rem, 9svh, 6rem), var(--site-header-h) + 0.25rem);
     }
@@ -270,7 +271,7 @@ const plan = fill(t("ride.cross.plan"), { km: String(crossing.plannedKm), days: 
     gap: 0.4rem;
   }
   /* Phones on their side: everything shares a very low screen. */
-  @media (max-height: 480px) {
+  @media (max-height: 480px) and (orientation: landscape) {
     .crossing[data-live] .stage :is(.ride-lg, .end p) {
       font-size: 15svh;
     }

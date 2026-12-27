@@ -107,7 +107,7 @@ src/
 - Every page opens with one sharp picture under its title (`PageTop.astro`; `pagePictures` in
   `src/data/rideMedia.ts` says which, and where its riders are, so tests can keep the title off them).
 - `scripts/encode-pages.sh <folder with the masters> [name…]` writes those pictures, the gallery, the three
-  pictures of the groups page and the site's share image. Two of them come from the 150 MB
+  pictures of the groups page and the site's share image. Some of them come from the 150 MB
   `horse-hero-v2/horse-lebflag.MOV`, which is git-ignored: keep it with the client's media.
 - `/gallery/`: 15 photos (`src/data/gallery.ts`). Each opens full screen; without JavaScript it opens as a file.
 - Files under `/images/` are cached for 30 days. When a picture changes after launch, give it a new name.

@@ -220,4 +220,4 @@ pages. `tests/ride.spec.ts` covers the homepage chapter by chapter (films, pinne
 ride list, sharing), the ride pages, the filterable list, page tops, the other pages, the gallery, and whole
 pages (overlaps, sideways scroll, headings, every internal link, film weight). Extend these two
 files rather than starting a third. A test that measures something moving must poll until it settles.
-`npm run test:unit` holds the scroll, route and tilt maths (`tests/unit/`).
+`npm run test:unit` holds the scroll and route maths (`tests/unit/`).

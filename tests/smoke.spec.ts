@@ -1358,6 +1358,14 @@ test.describe("Nothing of the earlier look is left", () => {
     for (const old of [/Fraunces/i, /\bInter\b/, /El Messiri/i, /#c9a227/i, /#fbf7ee/i, /#f5efe2/i, /#3c4710/i, /data-tilt/, /data-reveal/, /gold-rule/, /data-look/, /ambient-/]) expect(built.match(old)?.[0], String(old)).toBeUndefined();
   });
 
+  test("every CSS variable in use exists", () => {
+    const built = text("dist", /\.(html|css)$/);
+    const set = new Set([...built.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
+    const inScripts = text("src", /\.(ts|astro)$/);
+    const missing = [...new Set([...built.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1]!))].filter((v) => !set.has(v) && !inScripts.includes(`"${v}"`));
+    expect(missing).toEqual([]);
+  });
+
   test("every picture and film in the built site is shown somewhere", () => {
     const built = text("dist", /\.(html|css|js|xml)$/);
     const unused = files("dist/images").map((f) => f.slice("dist".length)).filter((f) => !built.includes(f));

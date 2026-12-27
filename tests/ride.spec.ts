@@ -291,6 +291,26 @@ test.describe("Crew", () => {
         expect(errors).toEqual([]);
       });
     }
+
+    test("paused, made narrow and wide again, the crew film still follows the scrolling", async ({ page }) => {
+      await page.goto("/");
+      const scene = chapter(page, "crew").locator("[data-scrub]");
+      const video = scene.locator("video");
+      await scrollScene(page, "[data-scrub]", 0.5);
+      await expect(video).toHaveAttribute("data-playing", "true");
+      await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+      await chapter(page, "open").getByRole("button", { name: "Pause video" }).click();
+      await scrollScene(page, "[data-scrub]", 0.5);
+      await page.waitForTimeout(500);
+      await page.setViewportSize({ width: 700, height: 600 });
+      await page.waitForTimeout(500);
+      await expect(video).toHaveAttribute("src", /^blob:/); // paused: nothing new is loaded
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await scrollScene(page, "[data-scrub]", 0);
+      await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.duration - v.currentTime)).toBeLessThan(0.2);
+      await scrollScene(page, "[data-scrub]", 1);
+      await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeLessThan(0.2);
+    });
   });
 
   test.describe("phone", () => {
@@ -668,7 +688,8 @@ test.describe("Whole pages", () => {
   const everyPage = bases.flatMap((base) => kinds.map((page) => (base + page === "/404/" ? "/no-such-page/" : base + page)));
   for (const base of everyPage) {
     test(`nothing sticks out sideways, from small phones to big screens (${base})`, async ({ page }) => {
-      for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1440, 900], [1920, 1080]] as const) {
+      // The first is a small phone with the browser's bars on it.
+      for (const [width, height] of [[320, 454], [375, 460], [320, 568], [390, 844], [768, 1024], [1440, 900], [1920, 1080]] as const) {
         await page.setViewportSize({ width, height });
         await page.goto(base);
         await ridePage(page, async () => {
@@ -1333,21 +1354,47 @@ test.describe("Treks, groups and contact", () => {
     });
   }
 
-  for (const [width, height] of [[390, 844], [1440, 900]] as const) {
-    test(`a link to a place on the page lands below the header (${width}x${height})`, async ({ page }) => {
-      await page.setViewportSize({ width, height });
-      for (const address of ["/groups/#event-prices", "/groups/#hiking", "/treks/#marj-bisri-trail", "/contact/?ride=group#booking-form", "/ar/groups/#event-prices"]) {
-        await page.goto(address);
-        const gap = () =>
-          page.evaluate(() => {
-            const target = document.querySelector(location.hash)!.getBoundingClientRect();
-            const bar = document.querySelector(".site-header__bar")!.getBoundingClientRect();
-            return target.top < innerHeight && target.top - Math.max(bar.bottom, 0);
-          });
-        await expect.poll(gap, address).toBeGreaterThanOrEqual(0);
+  // Without motion the header never slides away, so it is always in the way.
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    test.describe(`with motion: ${reducedMotion}`, () => {
+      test.use({ reducedMotion });
+      for (const [width, height] of [[390, 844], [1440, 900]] as const) {
+        test(`a link to a place on the page lands below the header (${width}x${height})`, async ({ page }) => {
+          await page.setViewportSize({ width, height });
+          for (const address of ["/groups/#event-prices", "/groups/#hiking", "/treks/#marj-bisri-trail", "/trails/#wild-pines", "/privacy/#who", "/contact/?ride=group#booking-form", "/ar/groups/#event-prices"]) {
+            await page.goto(address);
+            const gap = () =>
+              page.evaluate(() => {
+                const target = document.querySelector(location.hash)!.getBoundingClientRect();
+                const bar = document.querySelector(".site-header__bar")!.getBoundingClientRect();
+                return target.top < innerHeight && target.top - Math.max(bar.bottom, 0);
+              });
+            await expect.poll(gap, address).toBeGreaterThanOrEqual(0);
+            expect(await gap(), address).toBeLessThan(100);
+          }
+        });
       }
     });
   }
+
+  test("tabbing backwards never leaves the focus under the header", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const route of ["/contact/", "/faq/", "/trails/", "/ar/groups/"]) {
+      await page.goto(route);
+      await page.locator("footer a").first().focus();
+      const under: string[] = [];
+      for (let i = 0; i < 25; i++) {
+        await page.keyboard.press("Shift+Tab");
+        const hit = await page.evaluate(() => {
+          const el = document.activeElement!;
+          const bar = document.querySelector(".site-header__bar")!.getBoundingClientRect();
+          return el.closest("main") && el.tagName !== "IFRAME" /* the map: most of it is in view */ && el.getBoundingClientRect().top < bar.bottom - 1 && scrollY > 0 ? el.outerHTML.slice(0, 80) : "";
+        });
+        if (hit) under.push(hit);
+      }
+      expect(under, route).toEqual([]);
+    }
+  });
 
   test("the form's edges, its focus line and its error box can be seen on snow", async ({ page }) => {
     await page.goto("/contact/");

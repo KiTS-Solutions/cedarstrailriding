@@ -26,7 +26,12 @@ html {
   background-color: var(--night);
   font-synthesis: none;
   scroll-behavior: auto; /* links jump: gliding past a dozen screens is a blur, and loads their films */
-  scroll-padding-top: 0; /* chapters fill the screen, and the header is away while scrolling down */
+  /* Links to a part of a page, and the keyboard's focus, stop below the header. */
+  scroll-padding-top: calc(var(--site-header-h) + 1rem);
+}
+/* The homepage's chapters fill the screen, header included. */
+html:has([data-chapter]) {
+  scroll-padding-top: 0;
 }
 /* Lalezar comes in one weight that is already heavy, and runs wider than the condensed Latin. */
 html[dir="rtl"] {
@@ -66,7 +71,7 @@ html[lang="fr"] {
   }
 }
 /* Phones on their side. */
-@media (max-height: 480px) {
+@media (max-height: 480px) and (orientation: landscape) {
   html {
     --type-xl: 40svh;
     --type-lg: 26svh;
@@ -179,9 +184,6 @@ html[dir="rtl"] .ride-lead {
   .ride-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-}
-.ride-tile {
-  scroll-margin-top: calc(var(--site-header-h) + 1rem);
 }
 .ride-tile img {
   width: 100%;
