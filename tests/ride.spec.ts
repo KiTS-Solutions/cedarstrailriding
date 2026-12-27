@@ -7,6 +7,9 @@ import { privacySections } from "../src/data/privacy";
 // The "Ride with us" homepage (docs/superpowers/specs/2026-12-26-ride-with-us-design.md): six
 // full-screen chapters. Everything about the other pages stays in smoke.spec.ts.
 
+// The contact page's map comes from Google: a slow answer from there must not fail a test of this site.
+test.beforeEach(({ page }) => page.route("https://www.google.com/maps**", (route) => route.fulfill({ contentType: "text/html", body: "" })));
+
 test.describe("Look", () => {
   test("huge condensed headlines", async ({ page }) => {
     await page.goto("/");
@@ -661,8 +664,9 @@ test.describe("Whole pages", () => {
   }
 
   // One ride with every fact, one with a price on request.
-  const newLook = bases.flatMap((base) => ["", "trails/", "trails/wild-pines/", "trails/barouk-cedars-trail/"].map((page) => base + page));
-  for (const base of newLook) {
+  const kinds = ["", "trails/", "trails/wild-pines/", "trails/barouk-cedars-trail/", "treks/", "groups/", "horses/", "about/", "gallery/", "faq/", "contact/", "privacy/", "404/"];
+  const everyPage = bases.flatMap((base) => kinds.map((page) => (base + page === "/404/" ? "/no-such-page/" : base + page)));
+  for (const base of everyPage) {
     test(`nothing sticks out sideways, from small phones to big screens (${base})`, async ({ page }) => {
       for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1440, 900], [1920, 1080]] as const) {
         await page.setViewportSize({ width, height });
@@ -672,7 +676,7 @@ test.describe("Whole pages", () => {
           expect(wide, `${width}px`).toEqual([0, 0]);
         });
         // The page may not scroll sideways and still cut words off, so check the words themselves.
-        const cut = await page.locator("main :is(h1, h2, h3, p, a, summary, blockquote, li span)").evaluateAll((els) =>
+        const cut = await page.locator("main :is(h1, h2, h3, p, a, summary, blockquote, li span, label, button, th, td), footer :is(h2, p, a, summary)").evaluateAll((els) =>
           els
             .filter((el) => el.checkVisibility() && !el.closest("[aria-hidden=true], svg"))
             .filter((el) => {
@@ -691,12 +695,33 @@ test.describe("Whole pages", () => {
       expect(levels.filter((l) => l === 1)).toHaveLength(1);
       expect(levels[0]).toBe(1);
       levels.forEach((l, i) => i && expect(l - levels[i - 1]!, `heading ${i + 1}`).toBeLessThanOrEqual(1));
-      const nameless = await page.locator("main :is(a, button, summary)").evaluateAll((els) =>
-        els.filter((el) => !(el.getAttribute("aria-label") ?? el.textContent ?? "").trim()).map((el) => el.outerHTML.slice(0, 80)),
+      const nameless = await page.locator(":is(a, button, summary)").evaluateAll((els) =>
+        els.filter((el) => !(el.getAttribute("aria-label") || el.textContent!.trim() || el.querySelector("img")?.alt)).map((el) => el.outerHTML.slice(0, 80)),
       );
       expect(nameless).toEqual([]);
     });
   }
+
+  test("every link inside the site leads to a page, and to a part of it that exists", async ({ page, request }) => {
+    const links = new Map<string, string>();
+    for (const from of everyPage) {
+      await page.goto(from);
+      for (const href of await page.locator("a[href]").evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href).filter((h) => new URL(h).origin === location.origin))) links.set(href, from);
+    }
+    expect(links.size).toBeGreaterThan(80);
+    const pages = new Map<string, string>();
+    const broken: string[] = [];
+    for (const [href, from] of links) {
+      const { pathname, hash } = new URL(href);
+      if (!pages.has(pathname)) {
+        const res = await request.get(pathname);
+        pages.set(pathname, res.ok() ? await res.text() : "");
+      }
+      const html = pages.get(pathname)!;
+      if (html ? hash && !html.includes(`id="${hash.slice(1)}"`) : from !== pathname) broken.push(`${from} -> ${href}`);
+    }
+    expect(broken).toEqual([]);
+  });
 
   // Phones, tablets, and browser windows as laptops really show them (bars and taskbar taken off).
   const screens = [

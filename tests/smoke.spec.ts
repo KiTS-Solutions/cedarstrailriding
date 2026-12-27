@@ -9,6 +9,9 @@ const RIDES = (JSON.parse(readFileSync("brief/05_site_facts.json", "utf8")) as {
   ({ name }) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
 );
 
+// The contact page's map comes from Google: a slow answer from there must not fail a test of this site.
+test.beforeEach(({ page }) => page.route("https://www.google.com/maps**", (route) => route.fulfill({ contentType: "text/html", body: "" })));
+
 test.describe("Home page", () => {
 
   test("primary nav links resolve to real pages", async ({ page, request }) => {
@@ -1204,6 +1207,29 @@ test.describe("Phase 6 QA: metadata, 404, i18n chrome, a11y", () => {
       );
       expect(visible).toBe(code);
       await expect(link).toHaveAccessibleName(`${code} ${name}`);
+    }
+  });
+
+  test("on Arabic pages the Instagram names keep their @ in front", async ({ page }) => {
+    await page.goto("/ar/about/");
+    const names = page.locator("footer a[href*='instagram.com']").filter({ hasText: "@" });
+    await expect(names).toHaveCount(2);
+    for (const name of await names.all()) await expect(name.locator("bdi[dir=ltr]")).toHaveText(/^@\w+$/);
+  });
+
+  test("on an upright tablet the footer's columns have room for their words", async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    for (const route of ["/about/", "/ar/about/", "/fr/about/"]) {
+      await page.goto(route);
+      await page.locator("footer").scrollIntoViewIfNeeded();
+      const wrapped = await page.locator("footer :is([lang=en], h2, li a)").evaluateAll((els) =>
+        els.filter((el) => el.checkVisibility() && el.getClientRects().length > 0).filter((el) => {
+          const words = document.createRange();
+          words.selectNodeContents(el);
+          return new Set([...words.getClientRects()].map((r) => Math.round(r.bottom / 12))).size > 1;
+        }).map((el) => el.textContent!.trim()),
+      );
+      expect(wrapped, route).toEqual([]);
     }
   });
 

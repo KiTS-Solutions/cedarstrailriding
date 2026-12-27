@@ -209,9 +209,20 @@ languages), `/trails/` as one list with filters, a booking form with six questio
   the name, because Chrome does not count a picture that fills the screen; the picture itself (up to
   200 KB on phones) arrives a little later.
 - **Not checked yet:** a real iPhone and Android, and one real booking arriving in the owner's inbox.
-- **Next: stage 3**, the other pages in the new look, then the live upload.
 
-## Where we stopped (2026-12-10)
+**Stage 3 (the other pages and the cleanup) is built** (branch `feat/remaining-pages`; plan:
+`docs/superpowers/plans/2026-12-27-ride-with-us-stage-3-pages-and-cleanup.md`). About, groups, treks, horses,
+gallery, FAQ, contact, privacy and the 404 have the new look, each under one sharp full-width picture; horses
+is one picture and one sentence; the gallery opens full screen; the earlier look, its fonts, films, pictures
+and scripts are gone (tag `v2-launch` and commit `35e500c` keep them).
+
+- **Lighthouse (mobile profile, local server, median of 3):** `/horses/` 100, LCP 1.80 s; `/contact/` 100, 1.65 s;
+  `/trails/` 99, 2.25 s; `/gallery/` 98, 2.40 s; `/ar/groups/` 97, 2.48 s. CLS 0.001 at most; accessibility, best
+  practices and SEO 100. `/` came out at 3.3 / 1.05 / 3.3 s: an error of the estimate. With the slow line really
+  applied (`--throttling-method=devtools`) it is 1.65 / 1.64 / 1.60 s, and `/ar/groups/` 2.16 / 2.11 / 2.11 s.
+- **Next: the live upload**, once the first section of `PRELAUNCH_CHECKLIST.md` is done.
+
+## Where we stopped before that (2026-12-10)
 
 Redesign preview is complete: Phase 10 merged into `redesign/v2` (PR #39) and `/v2/` is redeployed with it.
 Final gate on the branch head (0840e70, host load 12-19): `npm run check` 0 errors, `npm run test:unit` 65 passed,
