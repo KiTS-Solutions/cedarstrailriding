@@ -1,10 +1,9 @@
 /* ===================================================================================== */
 /* "Ride with us" look: huge condensed lettering over sharp footage, dark olive and snow. */
-/* Scoped to html[data-look="ride"] (BaseLayout `look` prop): home and ride pages for now. */
 /* Spec: docs/superpowers/specs/2026-12-26-ride-with-us-design.md § 8                     */
 /* ===================================================================================== */
 
-html[data-look="ride"] {
+html {
   --night: #232b0c;
   --olive: #59652f;
   --snow: #f6f8f4;
@@ -30,7 +29,7 @@ html[data-look="ride"] {
   scroll-padding-top: 0; /* chapters fill the screen, and the header is away while scrolling down */
 }
 /* Lalezar comes in one weight that is already heavy, and runs wider than the condensed Latin. */
-html[data-look="ride"][dir="rtl"] {
+html[dir="rtl"] {
   --font-display: var(--font-lalezar);
   --font-body: var(--font-plex-arabic);
   --type-xl: clamp(4.75rem, min(16.2vw, 32svh), 19.4rem);
@@ -42,79 +41,79 @@ html[data-look="ride"][dir="rtl"] {
 }
 
 /* "Montez avec nous." is a third longer than "Ride with us." */
-html[data-look="ride"][lang="fr"] {
+html[lang="fr"] {
   --type-xl: clamp(5rem, min(14.8vw, 40svh), 19rem);
 }
 /* Phones upright: the opening line breaks in two and fills the width. */
 @media (max-width: 767px) and (orientation: portrait) {
-  html[data-look="ride"] {
+  html {
     --type-xl: min(34vw, 13rem);
     --type-lg: min(17.2vw, 8rem);
     --type-md: min(13.1vw, 6rem);
   }
-  html[data-look="ride"][lang="fr"] {
+  html[lang="fr"] {
     --type-xl: min(26vw, 10rem);
   }
-  html[data-look="ride"][dir="rtl"] {
+  html[dir="rtl"] {
     --type-xl: min(29vw, 11rem);
     --type-lg: min(12.3vw, 6rem);
     --type-md: min(9.6vw, 4.5rem);
   }
 }
 @media (max-width: 639px) {
-  html[data-look="ride"] {
+  html {
     --phone-bar: calc(4.5rem + env(safe-area-inset-bottom));
   }
 }
 /* Phones on their side. */
 @media (max-height: 480px) {
-  html[data-look="ride"] {
+  html {
     --type-xl: 40svh;
     --type-lg: 26svh;
     --type-md: 18svh;
   }
-  html[data-look="ride"][dir="rtl"] {
+  html[dir="rtl"] {
     --type-xl: 27svh;
     --type-lg: 18svh;
     --type-md: 13svh;
   }
 }
 
-html[data-look="ride"] body {
+html body {
   background-color: var(--night);
   -webkit-font-smoothing: antialiased;
 }
 
 /* Lettering. html-prefixed so the RTL heading rules in global.css can't outrank it. */
-html[data-look="ride"] :is(.ride-xl, .ride-lg, .ride-md) {
+html :is(.ride-xl, .ride-lg, .ride-md) {
   font-family: var(--font-display);
   font-weight: var(--type-weight);
   letter-spacing: var(--type-tracking);
   line-height: var(--type-leading);
   text-wrap-style: balance; /* the shorthand would undo a nowrap */
 }
-html[data-look="ride"] .ride-xl {
+html .ride-xl {
   font-size: var(--type-xl);
 }
-html[data-look="ride"] .ride-lg {
+html .ride-lg {
   font-size: var(--type-lg);
 }
-html[data-look="ride"] .ride-md {
+html .ride-md {
   font-size: var(--type-md);
 }
 /* A line left in English on an Arabic page. */
-html[data-look="ride"][dir="rtl"] .ride-latin {
+html[dir="rtl"] .ride-latin {
   font-family: var(--font-sofia-cond);
   font-size: var(--latin-size, calc(var(--type-md) * 1.35));
   font-weight: 900;
   letter-spacing: -0.012em;
   line-height: 0.82;
 }
-html[data-look="ride"] .ride-body {
+html .ride-body {
   font-size: clamp(1.1rem, 1.4vw, 1.5rem);
   line-height: 1.45;
 }
-html[data-look="ride"][dir="rtl"] .ride-body {
+html[dir="rtl"] .ride-body {
   line-height: 1.7;
 }
 
@@ -189,7 +188,7 @@ html[dir="rtl"] .ride-lead {
   aspect-ratio: 16 / 10;
   object-fit: cover;
 }
-html[data-look="ride"] .ride-tile :is(h2, h3) {
+html .ride-tile :is(h2, h3) {
   --latin-size: clamp(2.2rem, 3.1vw, 3.6rem);
   margin-top: 0.7rem;
   font-size: var(--latin-size);
@@ -198,11 +197,11 @@ html[data-look="ride"] .ride-tile :is(h2, h3) {
   line-height: 0.95;
   text-wrap: balance;
 }
-html[data-look="ride"][dir="rtl"] .ride-tile :is(h2, h3):not(.ride-latin) {
+html[dir="rtl"] .ride-tile :is(h2, h3):not(.ride-latin) {
   --latin-size: clamp(1.6rem, 2.3vw, 2.6rem);
   line-height: 1.25;
 }
-html[data-look="ride"][dir="rtl"] .ride-tile .ride-latin {
+html[dir="rtl"] .ride-tile .ride-latin {
   font-weight: 900;
 }
 
@@ -244,77 +243,7 @@ html[data-look="ride"][dir="rtl"] .ride-tile .ride-latin {
 .ride-btn-dark:hover {
   background-color: var(--olive);
 }
-html[data-look="ride"] :is(a, button, summary):focus-visible {
+html :is(a, button, summary):focus-visible {
   outline: 3px solid var(--route);
   outline-offset: 3px;
-}
-
-/* Shared chrome in this look: the gold pills become plain olive and snow buttons. */
-html[data-look="ride"] :is(.btn-primary, .btn-secondary) {
-  border-radius: 0.35rem;
-}
-html[data-look="ride"] .btn-primary {
-  background-color: var(--olive);
-  color: var(--snow);
-}
-html[data-look="ride"] .btn-primary:hover {
-  background-color: var(--night);
-}
-
-html[data-look="ride"] .site-header__bar {
-  background-color: var(--night);
-  border-color: transparent;
-  color: var(--snow);
-}
-html[data-look="ride"] .site-header .site-header__bar :is(.site-logo, .nav-link, .icon-btn) {
-  color: inherit;
-}
-html[data-look="ride"] .site-header .nav-link::after {
-  background: var(--snow);
-}
-/* The bar runs to the same edges as the lettering, except where seven links need the room. */
-html[data-look="ride"] .site-header__bar > div {
-  max-width: none;
-  padding-inline: var(--gutter);
-}
-@media (min-width: 1024px) and (max-width: 1279px) {
-  html[data-look="ride"] .site-header__bar > div {
-    padding-inline: 1.5rem;
-  }
-}
-html[data-look="ride"] .site-header__bar::before {
-  background: linear-gradient(to bottom, rgb(20 26 6 / 0.55), rgb(20 26 6 / 0));
-}
-html[data-look="ride"] .site-header[data-state="top"][data-scrolled] .site-header__bar {
-  background-color: transparent;
-}
-html[data-look="ride"] .site-header[data-state="top"][data-scrolled] .site-header__bar::before {
-  opacity: 1;
-}
-html[data-look="ride"] .site-header[data-hidden][data-scrolled] .site-header__bar {
-  box-shadow: none; /* or its shadow falls on the top of the chapter */
-}
-html[data-look="ride"] .site-header .book-cta {
-  background-color: var(--snow);
-  color: var(--ride-ink);
-}
-html[data-look="ride"] .site-header .book-cta:hover {
-  background-color: #fff;
-}
-
-/* The phone action bar, in the look's colours. No blur: it sits over moving footage. */
-html[data-look="ride"] .sticky-cta {
-  border-color: rgb(246 248 244 / 0.15);
-  background-color: var(--night);
-  backdrop-filter: none;
-}
-html[data-look="ride"] .sticky-cta a {
-  border: 1px solid rgb(246 248 244 / 0.4);
-  background-color: transparent !important;
-  color: var(--snow) !important;
-}
-html[data-look="ride"] .sticky-cta a:first-child {
-  border-color: var(--snow);
-  background-color: var(--snow) !important;
-  color: var(--ride-ink) !important;
 }

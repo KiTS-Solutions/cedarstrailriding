@@ -378,7 +378,7 @@
     "footer_map": {
       "required": true,
       "description": "District-accurate Lebanon map (Mount Lebanon tinted, pin at base coords), label 'We operate all over Lebanon.' Sourced from the client's current live site (cedarstrailriding.com footer), which already renders this exact map on a matching dark-olive background.",
-      "asset": "public/images/brand/lebanon-map.webp",
+      "asset": "public/images/brand/lebanon-map-clear.webp",
       "coords": { "lat": 33.6886625, "lng": 35.5894906 }
     },
     "brand_family_footer": {
@@ -388,20 +388,20 @@
         {
           "name": "Cedars Trail Riding",
           "site": "https://cedarstrailriding.com/",
-          "logo": "public/images/brand/ctr-badge-square.webp"
+          "logo": "public/images/brand/ctr-badge-clear.webp"
         },
         {
           "name": "Cedars Xtreme",
           "instagram": "https://www.instagram.com/cedarsxtreme/",
-          "logo": "public/images/brand/cedars-xtreme-logo.webp"
+          "logo": "public/images/brand/cedars-xtreme-logo-clear.webp"
         },
         {
           "name": "Cedars Cycling",
-          "logo": "public/images/brand/cedars-cycling-logo.webp"
+          "logo": "public/images/brand/cedars-cycling-logo-clear.webp"
         },
         {
           "name": "Cedars Outdoors",
-          "logo": "public/images/brand/cedars-outdoors-logo.webp"
+          "logo": "public/images/brand/cedars-outdoors-logo-clear.webp"
         }
       ],
       "note": "4 sibling-brand logos received directly this session, confirming the brand family is larger than the 2 previously evidenced from web research. URLs/Instagram handles for Cedars Cycling and Cedars Outdoors are still unconfirmed — see PRELAUNCH_CHECKLIST.md.",

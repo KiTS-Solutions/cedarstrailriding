@@ -6,59 +6,25 @@ interface Props {
   label: string;
   /** What the visitor's WhatsApp starts with, in the page's language. */
   message: string;
+  /** btn-primary on snow, btn-snow or btn-secondary on night (global.css). */
+  look?: "btn-primary" | "btn-snow" | "btn-secondary";
   class?: string;
-  /** Optional analytics hook: rendered as data-hero-cta when set. */
-  heroCta?: string;
   /** Render just the WhatsApp glyph (label kept as the accessible name and tooltip), unstyled so the caller sizes it. */
   iconOnly?: boolean;
-  /** "button" (default): gold pill. "link": inline text link with the glyph and an arrow (cards). */
-  variant?: "button" | "link";
-  /** Screen-reader-only words after the visible label (e.g. the trail name), so identical visible
-   *  links get distinct names while the name still starts with the visible text (WCAG 2.5.3). */
-  srSuffix?: string;
 }
 
-const {
-  label,
-  message,
-  class: className = "",
-  heroCta,
-  iconOnly = false,
-  variant = "button",
-  srSuffix,
-} = Astro.props;
-const isLink = !iconOnly && variant === "link";
-
-const href = whatsappHref(message);
+const { label, message, look = "btn-primary", class: className = "", iconOnly = false } = Astro.props;
 ---
 
 <a
-  href={href}
+  href={whatsappHref(message)}
   target="_blank"
   rel="noopener noreferrer"
-  data-hero-cta={heroCta}
   title={iconOnly ? label : undefined}
-  class:list={[
-    !iconOnly && !isLink && "btn-primary",
-    isLink &&
-      "group/wa inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-cedar-deep underline-offset-4 hover:underline",
-    className,
-  ]}
+  class:list={[!iconOnly && look, className]}
 >
   {
-    isLink ? (
-      <>
-        <Icon name="whatsapp" class="size-4 text-cedar-soft" />
-        <span>
-          {label}
-          {srSuffix && <span class="sr-only"> ({srSuffix})</span>}
-        </span>
-        <Icon
-          name="arrow"
-          class="size-4 transition-transform duration-200 group-hover/wa:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover/wa:-translate-x-0.5"
-        />
-      </>
-    ) : iconOnly ? (
+    iconOnly ? (
       <>
         <Icon name="whatsapp" class="size-5" />
         <span class="sr-only">{label}</span>

@@ -11,9 +11,8 @@ const { locale, route, class: className = "" } = Astro.props;
 const t = useTranslations(locale);
 ---
 
-{/* Colours come from currentColor, so the switcher follows its container — cedar on the solid
-    header, warm white over the hero. The current language gets a gold ring rather than a filled
-    pill, keeping the gold Book CTA the strongest element in the header.
+{/* Colours come from currentColor, so the switcher follows its container. The current language gets
+    a ring rather than a filled pill, keeping the Book button the strongest element in the header.
     Accessible name = visible code + the language's own name ("EN English", "ع العربية"), so it
     contains the visible label (WCAG 2.5.3 Label in Name); no aria-label overriding it. */}
 <div
@@ -35,7 +34,7 @@ const t = useTranslations(locale);
           // A lone Arabic letter reads smaller than Latin caps at the same size.
           loc === "ar" && "text-base leading-none",
           loc === locale
-            ? "font-semibold ring-2 ring-gold ring-inset"
+            ? "font-semibold ring-2 ring-current ring-inset"
             : "opacity-75 hover:bg-current/10 hover:opacity-100",
         ]}
       >

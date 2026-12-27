@@ -8,12 +8,8 @@ export const brand = siteFacts.brand;
 export const contact = siteFacts.contact;
 export const social = siteFacts.social;
 export const offerings = siteFacts.offerings;
-export const audiences = siteFacts.audiences;
-export const reviewsEvidence = siteFacts.reviews_evidence;
 export const values = siteFacts.values;
-export const seo = siteFacts.seo;
 export const buildDecisions = siteFacts.build_decisions;
-export const knownTeam = siteFacts.known_team;
 
 export const footerMap = buildDecisions.footer_map;
 export const footerMapSrc = toPublicPath(buildDecisions.footer_map.asset);
@@ -44,13 +40,3 @@ export const brandFamily =
           : undefined,
     logoSrc: toPublicPath(entry.logo),
   }));
-
-export const palette = {
-  cedarDeep: "#3C4710",
-  cedarSoft: "#596334",
-  sand: "#F5EFE2",
-  warmWhite: "#FBF7EE",
-  gold: "#C9A227",
-  ink: "#1C241F",
-  terracotta: "#B4552D",
-} as const;

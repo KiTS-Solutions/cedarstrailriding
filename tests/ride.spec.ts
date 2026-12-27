@@ -8,11 +8,9 @@ import { privacySections } from "../src/data/privacy";
 // full-screen chapters. Everything about the other pages stays in smoke.spec.ts.
 
 test.describe("Look", () => {
-  test("huge condensed headlines, and no strip above the header", async ({ page }) => {
+  test("huge condensed headlines", async ({ page }) => {
     await page.goto("/");
-    await expect(page.locator("html")).toHaveAttribute("data-look", "ride");
     expect(await page.locator("h1").evaluate((el) => getComputedStyle(el).fontFamily)).toContain("Sofia Sans Extra Condensed");
-    await expect(page.locator("[data-topbar]")).toHaveCount(0);
   });
 
   test("Arabic home headlines use Lalezar without tracking", async ({ page }) => {
@@ -921,13 +919,12 @@ test.describe("Ride pages", () => {
   const hero = (page: Page) => page.locator("[data-ride-hero]");
 
   for (const prefix of prefixes) {
-    test(`every ride has its page, named and in the new look (${prefix || "/en"})`, async ({ page }) => {
+    test(`every ride has its page, under its own name (${prefix || "/en"})`, async ({ page }) => {
       expect(rides).toHaveLength(12);
       for (const ride of rides) {
         const res = await page.goto(`${prefix}/trails/${ride.id}/`);
         expect(res?.status(), ride.id).toBe(200);
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(ride.name);
-        await expect(page.locator("html")).toHaveAttribute("data-look", "ride");
         expect(await page.locator("main").innerText(), ride.id).not.toMatch(/\{[a-zA-Z0-9]+\}/);
       }
     });
@@ -1080,7 +1077,6 @@ test.describe("The ride list", () => {
       await page.goto(`${prefix}/trails/`);
       const links = page.locator("[data-trail-group] [data-ride] a");
       expect((await links.evaluateAll((as) => as.map((a) => a.getAttribute("href")))).sort()).toEqual(rides.map((r) => `${prefix}/trails/${r.id}/`).sort());
-      await expect(page.locator("html")).toHaveAttribute("data-look", "ride");
       // Links from before every ride had its page (#wild-pines) still land on the ride.
       for (const ride of rides) await expect(page.locator(`#${ride.id}`)).toHaveCount(1);
     });
@@ -1204,8 +1200,6 @@ test.describe("Page tops", () => {
       test(`${id}: one sharp picture, loaded first, under the approved title (${prefix || "/en"})`, async ({ page }) => {
         const t = copy(prefix);
         await page.goto(address(id, prefix));
-        await expect(page.locator("html")).toHaveAttribute("data-look", "ride");
-        await expect(page.locator("[data-page-band]")).toHaveCount(0);
         const top = page.locator("[data-page-top]");
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(t[title]!);
         await expect(top.getByRole("heading", { level: 1 })).toHaveCount(1);
@@ -1416,13 +1410,6 @@ test.describe("About, FAQ, horses, privacy and 404", () => {
       expect(await back.first().evaluate((a) => parseFloat(getComputedStyle(a.firstElementChild!).fontSize))).toBeGreaterThan(28);
     });
   }
-
-  test("nothing on these pages sits in a box or waits to fade in", async ({ page }) => {
-    for (const route of ["/about/", "/faq/", "/horses/", "/privacy/", "/no-such-page/", "/treks/", "/groups/", "/contact/"]) {
-      await page.goto(route);
-      await expect(page.locator("main :is(.card, .topo-bg, .gold-rule, [data-reveal], [data-horse-card], .eyebrow)"), route).toHaveCount(0);
-    }
-  });
 
   test.describe("without JavaScript", () => {
     test.use({ javaScriptEnabled: false });

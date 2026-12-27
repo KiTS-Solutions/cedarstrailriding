@@ -1,6 +1,8 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { galleryImages } from "../src/data/gallery";
 
 // The owner's rides, by id.
 const RIDES = (JSON.parse(readFileSync("brief/05_site_facts.json", "utf8")) as { offerings: { trail_rides: { name: string }[] } }).offerings.trail_rides.map(
@@ -96,7 +98,6 @@ test.describe("Header", () => {
       page,
     }) => {
       await page.goto("/");
-      await expect(header(page)).toHaveAttribute("data-overlay", "");
       await expect(header(page)).toHaveAttribute("data-state", "top");
       // The hero starts under the header (overlay), not below it.
       const heroTop = await page
@@ -1318,5 +1319,33 @@ test.describe("Phase 8: performance and CSP", () => {
     const plexWeights = [...html.matchAll(/@font-face\s*\{[^}]*IBM Plex Sans Arabic[^}]*font-weight:\s*(\d+)/g)].map((m) => m[1]);
     expect(plexWeights.length).toBeGreaterThan(0);
     expect(plexWeights).not.toContain("700");
+  });
+});
+
+test.describe("Nothing of the earlier look is left", () => {
+  const files = (dir: string): string[] => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name));
+  const strings = (locale: string) => Object.keys(JSON.parse(readFileSync(`src/i18n/locales/${locale}.json`, "utf8")) as Record<string, string>).sort();
+  const text = (dir: string, kinds: RegExp) => files(dir).filter((f) => kinds.test(f)).map((f) => readFileSync(f, "utf8")).join("\n");
+
+  test("no old font, colour or effect in the built site", () => {
+    const built = text("dist", /\.(html|css|js)$/);
+    for (const old of [/Fraunces/i, /\bInter\b/, /El Messiri/i, /#c9a227/i, /#fbf7ee/i, /#f5efe2/i, /#3c4710/i, /data-tilt/, /data-reveal/, /gold-rule/, /data-look/, /ambient-/]) expect(built.match(old)?.[0], String(old)).toBeUndefined();
+  });
+
+  test("every picture and film in the built site is shown somewhere", () => {
+    const built = text("dist", /\.(html|css|js|xml)$/);
+    const unused = files("dist/images").map((f) => f.slice("dist".length)).filter((f) => !built.includes(f));
+    expect(unused).toEqual([]);
+  });
+
+  test("every string is used, and exists in all three languages", () => {
+    const [en, ar, fr] = ["en", "ar", "fr"].map(strings);
+    expect(ar).toEqual(en);
+    expect(fr).toEqual(en);
+    const source = text("src", /\.(astro|ts)$/);
+    // Put together in code from an id: nav.${key}, trail.${id}.descriptor, gallery.alt.${id} …
+    const built = /^((nav|faq|value|privacy|ride\.shot|ride\.town|groups\.events)\.|trail\.[a-z-]+\.(descriptor|duration)$)/;
+    const unused = en!.filter((key) => !source.includes(`"${key}"`) && !built.test(key) && !galleryImages.some((g) => g.altKey === key));
+    expect(unused).toEqual([]);
   });
 });
