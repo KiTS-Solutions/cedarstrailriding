@@ -2,8 +2,7 @@
 import { useTranslations, type Locale } from "../i18n";
 import { horses, HORSE_PLACEHOLDER_COUNT } from "../data/horses";
 import HorseCard from "../components/HorseCard.astro";
-import PageBand from "../components/PageBand.astro";
-import { photos } from "../data/heroMedia";
+import PageTop from "../components/PageTop.astro";
 
 interface Props {
   locale: Locale;
@@ -14,13 +13,10 @@ const t = useTranslations(locale);
 const horseSlots = horses.length > 0 ? horses : Array.from({ length: HORSE_PLACEHOLDER_COUNT }, () => undefined);
 ---
 
-<PageBand
-  locale={locale}
-  title={t("home.horsesHeading")}
-  crumb={t("nav.horsesShort")}
-  lead={t("home.horsesIntro")}
-  media={{ poster: `${photos.groupLine.src}-1600.webp` }}
-/>
+<PageTop page="horses" title={t("home.horsesHeading")} />
+
+<div class="ride-page">
+<p class="ride-pad ride-lead">{t("home.horsesIntro")}</p>
 
 <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 text-center">
   <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -29,3 +25,4 @@ const horseSlots = horses.length > 0 ? horses : Array.from({ length: HORSE_PLACE
       ))}
   </div>
 </section>
+</div>

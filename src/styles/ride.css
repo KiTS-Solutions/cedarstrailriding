@@ -146,6 +146,24 @@ html[data-look="ride"][dir="rtl"] .ride-body {
   padding-inline: var(--gutter);
 }
 
+/* Everything under a page's opening picture. */
+.ride-page {
+  padding-block: clamp(2.5rem, 8svh, 5.5rem) clamp(4rem, 12svh, 8rem);
+  background-color: var(--snow);
+  color: var(--ride-ink);
+}
+/* The page's opening sentence. */
+.ride-lead {
+  max-width: calc(24em + 2 * var(--gutter));
+  font-size: clamp(1.5rem, 2.6vw, 2.6rem);
+  font-weight: 600;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+html[dir="rtl"] .ride-lead {
+  line-height: 1.55;
+}
+
 .ride-btn {
   display: inline-flex;
   min-height: 3.25rem;

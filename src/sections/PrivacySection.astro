@@ -1,9 +1,8 @@
 ---
 import { useTranslations, type Locale } from "../i18n";
 import { privacySections } from "../data/privacy";
-import PageBand from "../components/PageBand.astro";
+import PageTop from "../components/PageTop.astro";
 import RichText from "../components/RichText.astro";
-import { v2Clips } from "../data/heroMedia";
 
 interface Props {
   locale: Locale;
@@ -13,13 +12,10 @@ const { locale } = Astro.props;
 const t = useTranslations(locale);
 ---
 
-<PageBand
-  locale={locale}
-  title={t("privacy.title")}
-  crumb={t("privacy.title")}
-  lead={t("privacy.lead")}
-  media={{ poster: v2Clips.flag.poster }}
-/>
+<PageTop page="privacy" title={t("privacy.title")} height="short" />
+
+<div class="ride-page">
+<p class="ride-pad ride-lead">{t("privacy.lead")}</p>
 
 <article class="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
   <p class="text-sm font-medium text-ink/70">{t("privacy.updated")}</p>
@@ -57,3 +53,4 @@ const t = useTranslations(locale);
     ))
   }
 </article>
+</div>

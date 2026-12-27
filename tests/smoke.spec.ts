@@ -116,19 +116,16 @@ test.describe("Header", () => {
     });
   });
 
-  test("inner pages: solid header with the location/contact strip on desktop", async ({
-    page,
-  }) => {
+  test("inner pages: the header lies over the picture and turns solid after it; call, WhatsApp and email are in reach", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/groups/");
-    await expect(header(page)).not.toHaveAttribute("data-overlay", "");
-    await expect(header(page)).not.toHaveAttribute("data-state", /.*/);
-    const strip = page.locator("[data-topbar]");
-    await expect(strip.locator('a[href="tel:+96170211041"]')).toBeVisible();
-    await expect(strip.locator('a[href="mailto:info@cedarstrailriding.com"]')).toBeVisible();
-    await expect(
-      header(page).locator('a[href^="https://wa.me/"]'),
-    ).toBeVisible();
+    await expect(header(page)).toHaveAttribute("data-state", "top");
+    await expect(page.locator("[data-topbar]")).toHaveCount(0);
+    await expect(header(page).locator('a[href^="https://wa.me/"]')).toBeVisible();
+    await page.evaluate(() => scrollTo({ top: innerHeight, behavior: "instant" }));
+    await expect(header(page)).toHaveAttribute("data-state", "solid");
+    await expect(page.locator('footer a[href="tel:+96170211041"]')).toBeAttached();
+    await expect(page.locator('footer a[href="mailto:info@cedarstrailriding.com"]')).toBeAttached();
   });
 
   test("the logo lockup does not mirror on /ar/", async ({ page }) => {
@@ -588,13 +585,14 @@ test.describe("Mobile layout", () => {
     }
   });
 
-  test("sticky Book/WhatsApp bar shows on content pages and yields to the booking form", async ({
+  test("sticky Book/WhatsApp bar shows once the opening picture has gone, and yields to the booking form", async ({
     page,
   }) => {
     await page.goto("/groups/");
     const bar = page.locator("#sticky-cta");
-    await expect(bar).toBeVisible();
-    await expect(bar).not.toHaveAttribute("data-hidden", "true");
+    await expect(bar).toHaveAttribute("data-hidden", "true");
+    await page.locator("#event-prices").scrollIntoViewIfNeeded();
+    await expect(bar).toHaveAttribute("data-hidden", "false");
     await page.goto("/contact/");
     await expect(bar).toHaveAttribute("data-hidden", "true");
   });
@@ -687,34 +685,22 @@ test.describe("Design foundation", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
 
-  test("brand fonts are self-hosted and load (Latin)", async ({ page }) => {
-    await page.goto("/groups/");
-    await page.evaluate(() => document.fonts.ready);
-    const loaded = await page.evaluate(() =>
-      [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family),
-    );
-    expect(loaded.join("|")).toMatch(/Fraunces/);
-    expect(loaded.join("|")).toMatch(/Inter/);
-    const h1Font = await page
-      .getByRole("heading", { level: 1 })
-      .evaluate((el) => getComputedStyle(el).fontFamily);
-    expect(h1Font).toMatch(/Fraunces/);
-  });
-
-  test("Arabic pages use El Messiri headings and IBM Plex Sans Arabic body", async ({ page }) => {
-    await page.goto("/ar/groups/");
-    await page.evaluate(() => document.fonts.ready);
-    const h1Font = await page
-      .getByRole("heading", { level: 1 })
-      .evaluate((el) => getComputedStyle(el).fontFamily);
-    expect(h1Font).toMatch(/El Messiri/);
-    const bodyFont = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
-    expect(bodyFont).toMatch(/IBM Plex Sans Arabic/);
-    const loaded = await page.evaluate(() =>
-      [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family),
-    );
-    expect(loaded.join("|")).toMatch(/El Messiri/);
-  });
+  for (const [route, head, body] of [
+    ["/groups/", "Sofia Sans Extra Condensed", "Sofia Sans"],
+    ["/ar/groups/", "Lalezar", "IBM Plex Sans Arabic"],
+  ] as const) {
+    test(`brand fonts are self-hosted and load (${route})`, async ({ page }) => {
+      const elsewhere: string[] = [];
+      page.on("request", (r) => r.resourceType() === "font" && new URL(r.url()).host !== new URL(page.url()).host && elsewhere.push(r.url()));
+      await page.goto(route);
+      await page.evaluate(() => document.fonts.ready);
+      const loaded = await page.evaluate(() => [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family));
+      for (const font of [head, body]) expect(loaded.some((f) => f.startsWith(font)), font).toBe(true);
+      expect(await page.getByRole("heading", { level: 1 }).evaluate((el) => getComputedStyle(el).fontFamily)).toContain(head);
+      expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toContain(body);
+      expect(elsewhere).toEqual([]);
+    });
+  }
 
   test("Horses is in the primary nav", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -729,56 +715,6 @@ test.describe("Design foundation", () => {
     await expect(
       page.locator('main a[href="mailto:info@cedarstrailriding.com"]'),
     ).toBeVisible();
-  });
-});
-
-test.describe("Ambient clips", () => {
-
-  for (const route of ["/treks/"]) {
-    test(`treks backdrop mirrors the panel clip on ${route}`, async ({
-      page,
-    }) => {
-      await page.goto(route);
-      const backdrop = page.locator(
-        "[data-ambient-scope] [data-ambient-backdrop]",
-      );
-      await expect(backdrop).toHaveCount(1);
-      await backdrop.scrollIntoViewIfNeeded();
-      // Mirrored, not a second copy of the clip.
-      await expect(page.locator("[data-ambient-scope] video")).toHaveCount(1);
-      await expect(backdrop).toHaveAttribute("data-drawn", "true");
-      await expect(backdrop).toHaveCSS("opacity", "1");
-    });
-  }
-
-  for (const route of ["/treks/", "/groups/"]) {
-    test(`render on ${route}`, async ({ page }) => {
-      await page.goto(route);
-      await expect(page.locator("[data-ambient-video]")).toHaveCount(1);
-    });
-  }
-
-  test.describe("reduced motion", () => {
-    test.use({ reducedMotion: "reduce" });
-
-    test("keep the poster and never load the clip", async ({ page }) => {
-      await page.goto("/groups/");
-      const group = page.locator("[data-ambient-video]");
-      await group.scrollIntoViewIfNeeded();
-      await page.waitForTimeout(500);
-      await expect(group).not.toHaveAttribute("src", /.*/);
-      await expect(
-        page.locator("[data-ambient-poster]"),
-      ).toHaveAttribute("src", /ambient-vineyard\.webp$/);
-      await expect(page.locator("[data-ambient-poster]")).toBeVisible();
-    });
-
-    test("backdrops keep the blurred poster and never draw", async ({ page }) => {
-      await page.goto("/treks/");
-      await expect(page.locator(".ambient-backdrop img").first()).toBeVisible();
-      await page.waitForTimeout(500);
-      await expect(page.locator("[data-ambient-backdrop]")).not.toHaveAttribute("data-drawn", /.*/);
-    });
   });
 });
 
@@ -813,29 +749,7 @@ test.describe("Site credit", () => {
   });
 });
 
-test.describe("Page bands and cards", () => {
-  const innerPages = ["/treks/", "/groups/", "/horses/", "/about/", "/gallery/", "/faq/", "/contact/", "/privacy/"];
-
-  for (const route of innerPages) {
-    test(`${route} opens with a page band: breadcrumb + h1`, async ({ page }) => {
-      await page.goto(route);
-      const band = page.locator("[data-page-band]");
-      await expect(band).toHaveCount(1);
-      await expect(band.getByRole("heading", { level: 1 })).toBeVisible();
-      await expect(band.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Home" })).toBeVisible();
-      await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-    });
-  }
-
-  test("band clip stays off phones (panel hidden, no video fetched)", async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    const videos: string[] = [];
-    page.on("request", (r) => r.url().endsWith(".mp4") && videos.push(r.url()));
-    await page.goto("/about/");
-    await page.waitForTimeout(800);
-    expect(videos).toEqual([]);
-  });
-
+test.describe("Page content", () => {
   test("trail cards: one per multi-day or private ride, each with a prefilled WhatsApp ask link", async ({ page }) => {
     await page.goto("/treks/");
     const cards = page.locator("[data-trail-card]");
@@ -966,7 +880,7 @@ test.describe("Privacy policy", () => {
     expect(text).not.toMatch(/certif|data protection officer|\bDPO\b|registered (under|with)|Tennessee/i);
   });
 
-  test("breadcrumb data and the page band's hreflang alternates cover all locales", async ({ page }) => {
+  test("breadcrumb data and the hreflang alternates cover all locales", async ({ page }) => {
     await page.goto("/privacy/");
     const ld = await page.locator('script[type="application/ld+json"]').allInnerTexts();
     const crumbs = ld.map((j) => JSON.parse(j)).find((j) => j["@type"] === "BreadcrumbList");
@@ -1374,10 +1288,8 @@ test.describe("Phase 6 QA: metadata, 404, i18n chrome, a11y", () => {
     await expect(asks.first()).toHaveAccessibleName(/^Ask about this trail \(.+\)$/);
   });
 
-  test("top bar and phone action bar sit inside landmarks", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
+  test("the phone action bar sits inside a landmark", async ({ page }) => {
     await page.goto("/groups/");
-    await expect(page.getByRole("complementary", { name: "Quick facts and contact" })).toContainText("info@cedarstrailriding.com");
     await page.setViewportSize({ width: 375, height: 667 });
     await expect(page.getByRole("navigation", { name: "Quick contact" })).toHaveAttribute("id", "sticky-cta");
   });
@@ -1463,7 +1375,7 @@ test.describe("Phase 8: performance and CSP", () => {
     expect(biz.openingHoursSpecification).toBeUndefined(); // unknown until the owner says
   });
 
-  test("trail and experience cards show footage stills; horses stay placeholders", async ({ page }) => {
+  test("trail and experience cards show footage stills", async ({ page }) => {
     await page.goto("/treks/");
     const cards = page.locator("[data-trail-card]");
     const n = await cards.count();
@@ -1483,8 +1395,6 @@ test.describe("Phase 8: performance and CSP", () => {
     // The gallery closes on a decorative loop, not a "coming soon" tile.
     await page.goto("/gallery/");
     await expect(page.locator("[data-gallery-loop] [data-ambient-video]")).toHaveCount(1);
-    await page.goto("/horses/");
-    await expect(page.locator("main img")).toHaveCount(await page.locator("main .page-band img").count());
   });
 
   test("no per-frame compositor filters or blends over moving footage", async ({ page }) => {
@@ -1494,8 +1404,6 @@ test.describe("Phase 8: performance and CSP", () => {
     );
     expect(layers).toBe(0);
     expect(await page.locator(".site-header__bar").evaluate((e) => getComputedStyle(e).backdropFilter)).toBe("none");
-    await page.goto("/about/");
-    expect(await page.locator(".grain").first().evaluate((e) => getComputedStyle(e, "::after").mixBlendMode)).toBe("normal");
   });
 
   test("text is compressed and Arabic pages declare no 700-weight Plex face", async ({ request }) => {

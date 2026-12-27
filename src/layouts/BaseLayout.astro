@@ -7,6 +7,7 @@ import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import StickyCta from "../components/StickyCta.astro";
 import JsonLd from "../components/JsonLd.astro";
+import { PAGE_UPRIGHT_MEDIA, pagePictures, picturePreloads, type PageId, type PagePicture } from "../data/rideMedia";
 import { breadcrumbSchema } from "../data/jsonld";
 import ConsentBanner from "../components/ConsentBanner.astro";
 import type { OwnMeta } from "../data/ridePage";
@@ -26,9 +27,9 @@ interface Props {
   bookRoute?: string;
   /** What the phone bar's WhatsApp button writes, when the page is about one ride. */
   askMessage?: string;
-  /** Head preloads for the page's opening picture (LCP). */
+  /** Head preloads for the page's opening picture (LCP). Default: the page's own in pagePictures. */
   preloads?: { href: string; media: string }[];
-  /** "ride": the bold look (src/styles/ride.css). Other pages follow in stage 3. */
+  /** The bold look (src/styles/ride.css). */
   look?: "ride";
   /** 404 pages: noindex, no canonical/hreflang, switcher points at locale homes. */
   notFound?: boolean;
@@ -40,17 +41,19 @@ const {
   jsonLd = [],
   breadcrumbs,
   meta: ownMeta,
-  overlay = false,
+  overlay = true,
   bookRoute,
   askMessage,
-  preloads = [],
+  preloads: ownPreloads,
   notFound = false,
-  look,
+  look = "ride",
 } = Astro.props;
 
 const t = useTranslations(locale);
 const isArabic = locale === "ar";
 const isRide = look === "ride";
+const picture = pagePictures[route.replaceAll("/", "") as PageId] as PagePicture | undefined;
+const preloads = ownPreloads ?? (picture ? picturePreloads(picture, PAGE_UPRIGHT_MEDIA) : []);
 // Every page has its own title and description (src/data/pageMeta.ts); a missing entry or an
 // untranslated key fails the build rather than falling back to the home copy or to English.
 const brandName = t("meta.brand");

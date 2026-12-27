@@ -1,18 +1,16 @@
 import { readFileSync } from "node:fs";
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { pagePictures, ridePictures, type RidePicture } from "../src/data/rideMedia";
+import { pagePictures, ridePictures, type PageId, type RidePicture } from "../src/data/rideMedia";
 
 // The "Ride with us" homepage (docs/superpowers/specs/2026-12-26-ride-with-us-design.md): six
 // full-screen chapters. Everything about the other pages stays in smoke.spec.ts.
 
 test.describe("Look", () => {
-  test("home uses the ride look; inner pages keep theirs", async ({ page }) => {
+  test("huge condensed headlines, and no strip above the header", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator("html")).toHaveAttribute("data-look", "ride");
     expect(await page.locator("h1").evaluate((el) => getComputedStyle(el).fontFamily)).toContain("Sofia Sans Extra Condensed");
     await expect(page.locator("[data-topbar]")).toHaveCount(0);
-    await page.goto("/groups/");
-    await expect(page.locator("html")).not.toHaveAttribute("data-look", "ride");
   });
 
   test("Arabic home headlines use Lalezar without tracking", async ({ page }) => {
@@ -822,17 +820,17 @@ const prefixes = ["", "/ar", "/fr"] as const;
 const screens = [[320, 568], [360, 640], [375, 667], [390, 844], [430, 932], [768, 1024], [820, 1180], [568, 320], [667, 375], [740, 360], [800, 360], [844, 390], [932, 430], [1024, 600], [1024, 768], [1180, 820], [1280, 600], [1366, 650], [1440, 900], [1920, 1080], [2560, 1080]] as const;
 
 /** Where a picture's riders are on this screen, after it has been cropped to fit. */
-async function ridersOn(img: Locator, picture: Omit<RidePicture, "card" | "cardSmall">, width: number, height: number, upright = height > width): Promise<Box[]> {
-  await expect.poll(() => img.evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+async function ridersOn(img: Locator, picture: Pick<RidePicture, "wide" | "phone" | "riders">, width: number, height: number, upright = height > width): Promise<Box[]> {
+  // After a resize the browser changes to the other picture in its own time.
+  await expect.poll(() => img.evaluate((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0 && (i as HTMLImageElement).currentSrc)).toContain(upright ? picture.phone : picture.wide);
   const view = await img.evaluate((el) => {
     const i = el as HTMLImageElement;
     const r = i.getBoundingClientRect();
     const scale = Math.max(r.width / i.naturalWidth, r.height / i.naturalHeight);
     const [w, h] = [i.naturalWidth * scale, i.naturalHeight * scale];
     const [px, py] = getComputedStyle(i).objectPosition.split(" ").map((v) => parseFloat(v) / 100);
-    return { src: i.currentSrc, w, h, left: r.left + (r.width - w) * px!, top: r.top + (r.height - h) * py! };
+    return { w, h, left: r.left + (r.width - w) * px!, top: r.top + (r.height - h) * py! };
   });
-  expect(view.src).toContain(upright ? picture.phone : picture.wide);
   return picture.riders[upright ? "phone" : "wide"].map(([l, t, r, b]) => ({
     what: "rider", left: view.left + l * view.w, right: view.left + r * view.w, top: view.top + t * view.h, bottom: view.top + b * view.h,
   }));
@@ -1085,20 +1083,66 @@ test.describe("The ride list", () => {
     await page.goto("/trails/", { waitUntil: "networkidle" });
     expect(await page.evaluate(() => (window as unknown as { shift: number }).shift)).toBeLessThan(0.05);
   });
+});
 
-  for (const [width, height] of screens) {
-    test(`the headline stays on screen and off the riders (${width}x${height})`, async ({ page }) => {
-      await page.setViewportSize({ width, height });
-      for (const prefix of prefixes) {
-        await page.goto(`${prefix}/trails/`);
+test.describe("Page tops", () => {
+  const copy = (prefix: string) => JSON.parse(readFileSync(`src/i18n/locales/${prefix.slice(1) || "en"}.json`, "utf8")) as Record<string, string>;
+  // Page, its approved title, and its opening sentence (the ride list has its own line instead).
+  const tops: [PageId, string, string?][] = [
+    ["trails", "trails.page.title"],
+    ["treks", "home.treksHeading", "home.treksLead"],
+    ["groups", "home.groupsHeading", "nav.groupsDesc"],
+    ["horses", "home.horsesHeading", "home.horsesIntro"],
+    ["about", "about.heading", "nav.aboutDesc"],
+    ["gallery", "gallery.heading", "gallery.intro"],
+    ["faq", "faq.heading", "nav.faqDesc"],
+    ["contact", "home.contactHeading", "contact.body"],
+    ["privacy", "privacy.title", "privacy.lead"],
+    ["404", "notFound.heading", "notFound.body"],
+  ];
+  const address = (id: PageId, prefix: string) => (id === "404" && !prefix ? "/no-such-page/" : `${prefix}/${id}/`);
+
+  for (const prefix of prefixes) {
+    for (const [id, title, lead] of tops) {
+      test(`${id}: one sharp picture, loaded first, under the approved title (${prefix || "/en"})`, async ({ page }) => {
+        const t = copy(prefix);
+        await page.goto(address(id, prefix));
+        await expect(page.locator("html")).toHaveAttribute("data-look", "ride");
+        await expect(page.locator("[data-page-band]")).toHaveCount(0);
+        const top = page.locator("[data-page-top]");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(t[title]!);
+        await expect(top.getByRole("heading", { level: 1 })).toHaveCount(1);
+        const preloads = await page.locator('link[rel="preload"][as="image"]').evaluateAll((ls) => ls.map((l) => ({ href: (l as HTMLLinkElement).href, media: (l as HTMLLinkElement).media })));
+        for (const [width, height] of [[390, 844], [820, 1180], [1440, 900]] as const) {
+          await page.setViewportSize({ width, height });
+          const wanted = await page.evaluate((all) => all.filter((p) => matchMedia(p.media).matches).map((p) => p.href), preloads);
+          expect(wanted, `${width}`).toHaveLength(1);
+          await expect.poll(() => top.locator("img").evaluate((i) => (i as HTMLImageElement).currentSrc)).toBe(wanted[0]);
+          expect(await top.locator("img").evaluate((i) => getComputedStyle(i).filter)).toBe("none");
+        }
+        if (lead) {
+          const line = page.locator(".ride-lead").first();
+          await expect(line).toHaveText(t[lead]!);
+          expect((await line.boundingBox())!.y).toBeGreaterThanOrEqual((await top.boundingBox())!.height);
+        }
+      });
+
+      test(`${id}: the words stay on screen and off the riders (${prefix || "/en"})`, async ({ page }) => {
+        await page.goto(address(id, prefix));
         await page.evaluate(() => document.fonts.ready);
-        const kept = await ridersOn(page.locator("[data-hero] img"), pagePictures.trails, width, height, height > width && width < 768);
-        const said = await words(page, "[data-hero] :is(h1, p)");
-        expect(said.length).toBeGreaterThan(1);
-        expect.soft(faults(said, kept, width, height), prefix).toEqual([]);
-        expect.soft(kept.some((k) => k.right > 0 && k.left < width && k.bottom > 64), `${prefix} shows riders`).toBe(true);
-      }
-    });
+        for (const [width, height] of screens) {
+          await page.setViewportSize({ width, height });
+          const picture = pagePictures[id];
+          const kept = await ridersOn(page.locator("[data-page-top] img"), picture, width, height, height > width && width < 768);
+          const said = await words(page, "[data-page-top] :is(h1, p)");
+          const header = (await boxes(page, ".site-header__bar")).map((b) => ({ ...b, what: "header" }));
+          expect(said.length).toBeGreaterThan(0);
+          const floor = (await page.locator("[data-page-top]").boundingBox())!.height;
+          expect.soft(faults(said, [...kept, ...header], width, Math.min(height, floor)), `${width}x${height}`).toEqual([]);
+          if (kept.length) expect.soft(kept.some((k) => k.right > 8 && k.left < width - 8 && k.bottom > 72 && k.top < floor - 8), `${width}x${height} shows riders`).toBe(true);
+        }
+      });
+    }
   }
 });
 

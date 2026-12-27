@@ -1,8 +1,7 @@
 ---
 import { path, useTranslations, type Locale } from "../i18n";
-import PageBand from "../components/PageBand.astro";
+import PageTop from "../components/PageTop.astro";
 import Icon from "../components/Icon.astro";
-import { v2Clips } from "../data/heroMedia";
 
 interface Props {
   locale: Locale;
@@ -20,13 +19,10 @@ const links = [
 ];
 ---
 
-<PageBand
-  locale={locale}
-  title={t("notFound.heading")}
-  crumb={t("meta.notFound.title")}
-  lead={t("notFound.body")}
-  media={{ poster: v2Clips.ridge.poster }}
-/>
+<PageTop page="404" title={t("notFound.heading")} height="short" />
+
+<div class="ride-page">
+<p class="ride-pad ride-lead">{t("notFound.body")}</p>
 
 <section class="mx-auto max-w-4xl px-4 py-12 sm:px-6 sm:py-16">
   <p class="eyebrow">{t("notFound.eyebrow")}</p>
@@ -51,3 +47,4 @@ const links = [
     }
   </ul>
 </section>
+</div>

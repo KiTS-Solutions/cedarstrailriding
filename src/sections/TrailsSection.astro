@@ -2,10 +2,10 @@
 // Every ride, by area, with filters for time and level (src/scripts/ride/filters.ts). A fact the owner
 // has not given is left out or "on request"; such rides go to the "ask us" list when a filter needs it.
 import { path, useTranslations, withBase, type Locale } from "../i18n";
-import Film from "../components/ride/Film.astro";
+import PageTop from "../components/PageTop.astro";
 import RidePrice from "../components/ride/RidePrice.astro";
 import { homeStats } from "../data/homeStats";
-import { PAGE_UPRIGHT_MEDIA, pagePictures, ridePictures } from "../data/rideMedia";
+import { ridePictures } from "../data/rideMedia";
 import { bookHref, fill, lengthText, levelText, rideHref, trails, trailsIn, withPrices } from "../data/trails";
 import { whatsappHref } from "../data/whatsapp";
 import { levelOf, timeOf } from "../scripts/ride/filters";
@@ -51,13 +51,9 @@ const filters = [
 ];
 ---
 
-<section class="ride-chapter top" data-hero data-sticky-yield style={`--room-wide: ${pagePictures.trails.room}; --chars: ${t("trails.page.title").length}`}>
-  <Film clip={{ posterWide: pagePictures.trails.wide, posterPhone: pagePictures.trails.phone }} phoneMedia={PAGE_UPRIGHT_MEDIA} eager />
-  <div class="ride-pad words">
-    <h1 class="ride-lg">{t("trails.page.title")}</h1>
-    <p class="ride-body">{sub}</p>
-  </div>
-</section>
+<PageTop page="trails" title={t("trails.page.title")}>
+  <p class="ride-body">{sub}</p>
+</PageTop>
 
 <div class="ride-pad list">
   <form class="filters ride-body" data-filters autocomplete="off">
@@ -160,61 +156,6 @@ const filters = [
 </script>
 
 <style>
-  .top {
-    --phone-bar: 0rem; /* the bar is away while this is on screen */
-    --film-at: 0% 62%;
-    --room: var(--room-wide);
-    /* One line, in the width beside the first rider and low enough to stay under the others. A letter is
-       about a third of an em wide, half in Arabic. */
-    --fit: calc((100vw * var(--room) - 2 * var(--gutter)) / (var(--chars) * var(--letter, 0.35)));
-    --type-lg: min(11rem, 13svh, var(--fit));
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    height: 76vh;
-    height: 76svh;
-    min-height: 0;
-  }
-  .top::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(rgb(14 38 70 / 0.4), transparent 26%, transparent 44%, rgb(20 22 8 / 0.72) 78%, rgb(20 22 8 / 0.92));
-    pointer-events: none;
-  }
-  /* The riders come down the left of the picture, which is not mirrored: the words keep to the right. */
-  .words {
-    position: relative;
-    z-index: 2;
-    width: calc(100vw * var(--room));
-    margin-right: 0;
-    margin-left: auto;
-    padding-bottom: clamp(1rem, 5svh, 3rem);
-  }
-  :global([dir="rtl"]) .top {
-    --letter: 0.5;
-    --type-lg: min(8rem, 9.5svh, var(--fit));
-  }
-  h1 {
-    white-space: nowrap;
-  }
-  .words p {
-    margin-top: 0.4rem;
-  }
-  @media (orientation: portrait) {
-    .top {
-      --room: 1;
-    }
-  }
-  @media (max-height: 480px) and (orientation: landscape) {
-    .top {
-      height: 100svh;
-    }
-    .words {
-      padding-bottom: 0.65rem;
-    }
-  }
-
   .list {
     padding-block: clamp(2rem, 6svh, 4rem) clamp(4rem, 12svh, 8rem);
     background-color: var(--snow);

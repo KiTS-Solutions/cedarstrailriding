@@ -1,8 +1,7 @@
 ---
 import { useTranslations, path, type Locale } from "../i18n";
 import ExperienceCard from "../components/ExperienceCard.astro";
-import PageBand from "../components/PageBand.astro";
-import { footageClips } from "../data/heroMedia";
+import PageTop from "../components/PageTop.astro";
 import { bookHref, formatDuration, pricing, usd } from "../data/trails";
 
 interface Props {
@@ -21,13 +20,10 @@ const eventRows = events.per_person.map((row) => ({
 }));
 ---
 
-<PageBand
-  locale={locale}
-  title={t("home.groupsHeading")}
-  crumb={t("nav.groups")}
-  lead={t("nav.groupsDesc")}
-  media={footageClips.vineyard}
-/>
+<PageTop page="groups" title={t("home.groupsHeading")} />
+
+<div class="ride-page">
+<p class="ride-pad ride-lead">{t("nav.groupsDesc")}</p>
 
 <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
   <div class="grid gap-6 sm:grid-cols-3">
@@ -69,3 +65,4 @@ const eventRows = events.per_person.map((row) => ({
     <a href={path(bookHref("group"), locale)} class="btn-primary">{t("cta.tellUsYourIdea")}</a>
   </div>
 </section>
+</div>

@@ -1,8 +1,7 @@
 ---
 import { useTranslations, type Locale } from "../i18n";
 import { values } from "../data/siteSettings";
-import { footageClips } from "../data/heroMedia";
-import PageBand from "../components/PageBand.astro";
+import PageTop from "../components/PageTop.astro";
 
 interface Props {
   locale: Locale;
@@ -15,13 +14,10 @@ const t = useTranslations(locale);
 const valueKey = (value: string) => `value.${value.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 ---
 
-<PageBand
-  locale={locale}
-  title={t("about.heading")}
-  crumb={t("nav.about")}
-  lead={t("nav.aboutDesc")}
-  media={footageClips.river}
-/>
+<PageTop page="about" title={t("about.heading")} />
+
+<div class="ride-page">
+<p class="ride-pad ride-lead">{t("nav.aboutDesc")}</p>
 
 <section class="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-16">
   <div class="text-lg text-ink/85">
@@ -63,3 +59,4 @@ const valueKey = (value: string) => `value.${value.toLowerCase().replace(/[^a-z0
     </ul>
   </div>
 </section>
+</div>
