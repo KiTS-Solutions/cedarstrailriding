@@ -22,18 +22,19 @@ const telHref = `tel:${contact.phones[0]?.replace(/\s+/g, "")}`;
   id="sticky-cta"
   aria-label={t("a11y.quickContact")}
   data-sticky-contact
-  class="sticky-cta fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-cedar-deep/10 bg-warm-white/95 px-3 pt-3 backdrop-blur sm:hidden"
+  class="sticky-cta fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-snow/15 bg-night px-3 pt-3 text-snow sm:hidden"
 >
-  <a href={path(bookRoute, locale)} class="btn-primary min-h-12 flex-1 !px-2 text-sm">{t("cta.book")}</a>
+  <a href={path(bookRoute, locale)} class="btn-snow min-h-12 flex-1 !px-2 text-sm">{t("cta.book")}</a>
   <WhatsAppButton
     label={t("cta.whatsapp")}
-    message={askMessage}
-    class="min-h-12 flex-1 !bg-cedar-deep !px-2 text-sm !text-warm-white hover:!bg-cedar-soft"
+    message={askMessage ?? t("form.failed.message")}
+    look="btn-secondary"
+    class="min-h-12 flex-1 !px-2 text-sm"
   />
   <a href={telHref} class="btn-secondary min-h-12 flex-1 !px-2 text-sm">{t("cta.call")}</a>
 </nav>
 {/* Reserves the bar's height so it never covers the footer's last line. */}
-<div class="h-[calc(4.5rem+env(safe-area-inset-bottom))] bg-cedar-deep sm:hidden" aria-hidden="true"></div>
+<div class="h-[calc(4.5rem+env(safe-area-inset-bottom))] bg-night sm:hidden" aria-hidden="true"></div>
 
 <style>
   .sticky-cta {

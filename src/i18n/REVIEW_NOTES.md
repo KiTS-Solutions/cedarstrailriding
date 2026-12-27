@@ -177,3 +177,17 @@ files as the client approves more translated copy.
   - Numbers are tokens filled from `05_site_facts.json` (`{maxWeight}`, `{arriveEarly}`) or counted (`{n}`).
   - Ride names stay in English in every language.
   - Gone because nothing uses them: `form.interest*`, `form.trailOrDuration`, `home.trailsHeading`.
+
+- **2026-12-27 (the other pages in the new look).** New: `horses.line`, `gallery.alt.snow`, `gallery.viewer`,
+  `gallery.prev`, `gallery.next`, `gallery.close`. Changed: `meta.gallery.desc` ends "in photos" (the page has no
+  film any more). `/treks/` now says `ride.page.meals` ("Meals and lodging: ask us when you book.") instead of
+  "… coming soon". Wording approved by KiTS on 2026-12-27 with the stage 3 plan; **AR/FR still to be read by a
+  native speaker before launch.**
+  - `horses.line` is the second sentence of the approved `home.horsesIntro`, on its own, in all three languages.
+  - The quote on `/about/` uses each language's own quotation marks.
+  - The plain WhatsApp buttons now open with a message in the page's language (`form.failed.message`).
+  - Gone because nothing uses them: `horses.comingSoon`, `home.horsesIntro`, `treks.inclusionsPending`,
+    `about.storyPending`, `gallery.alt.gallop`, `gallery.alt.ridge`, `cta.contact`, `cta.bookNow`, `cta.learnMore`,
+    `label.ratedGoogle`, `label.languages`, `label.operateAllLebanon`, `brand.hero`, `brand.sub`, `brand.operate`,
+    `brand.tagline`, `chip.feature`, `trail.ask`, `trail.level`, `trail.duration`, `trail.price`, `trail.see`,
+    `a11y.topBar`, `a11y.breadcrumb`.

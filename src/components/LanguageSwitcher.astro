@@ -11,9 +11,8 @@ const { locale, route, class: className = "" } = Astro.props;
 const t = useTranslations(locale);
 ---
 
-{/* Colours come from currentColor, so the switcher follows its container — cedar on the solid
-    header, warm white over the hero. The current language gets a gold ring rather than a filled
-    pill, keeping the gold Book CTA the strongest element in the header.
+{/* Colours come from currentColor, so the switcher follows its container. The current language gets
+    a ring rather than a filled pill, keeping the Book button the strongest element in the header.
     Accessible name = visible code + the language's own name ("EN English", "ع العربية"), so it
     contains the visible label (WCAG 2.5.3 Label in Name); no aria-label overriding it. */}
 <div
@@ -35,14 +34,14 @@ const t = useTranslations(locale);
           // A lone Arabic letter reads smaller than Latin caps at the same size.
           loc === "ar" && "text-base leading-none",
           loc === locale
-            ? "font-semibold ring-2 ring-gold ring-inset"
+            ? "font-semibold ring-2 ring-current ring-inset"
             : "opacity-75 hover:bg-current/10 hover:opacity-100",
         ]}
       >
         {/* On EN/FR pages the body font has no Arabic glyphs, so "ع" fell back to a system font that
             sat below the EN/FR baseline. Only this span uses the Arabic font: its arabic-subset file
             (~33 KB, not preloaded, font-display: swap) is fetched only when the glyph renders. */}
-        <span class={loc === "ar" ? "font-[family-name:var(--font-arabic)]" : undefined}>{LOCALE_LABEL[loc]}</span>
+        <span class={loc === "ar" ? "font-[family-name:var(--font-plex-arabic)]" : undefined}>{LOCALE_LABEL[loc]}</span>
         <span class="sr-only"> {LOCALE_NAME[loc]}</span>
       </a>
     ))

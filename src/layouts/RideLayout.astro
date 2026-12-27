@@ -33,8 +33,6 @@ if (!picture) throw new Error(`No picture for "${trail.id}": add it to src/data/
   preloads={picturePreloads(picture)}
   bookRoute={bookHref(trail.id)}
   askMessage={fill(t("trail.askMessage"), { trail: latinRun(trail.name, locale) })}
-  look="ride"
-  overlay
 >
   <RideHero trail={trail} picture={picture} locale={locale} />
   <RideSection trail={trail} locale={locale} />

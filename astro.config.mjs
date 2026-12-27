@@ -21,48 +21,19 @@ export default defineConfig({
 
   // Self-hosted at build time (Astro Fonts API): files are downloaded, served from our own
   // origin and paired with metric-matched fallbacks so the swap doesn't shift layout.
-  // Latin pages: Fraunces (display) + Inter (body). Arabic: El Messiri (display) + IBM Plex
-  // Sans Arabic (body). Each page preloads only its own script's faces (BaseLayout.astro).
+  // Latin pages: Sofia Sans Extra Condensed (display) + Sofia Sans (body). Arabic: Lalezar (display) +
+  // IBM Plex Sans Arabic (body). Wired to --font-display and --font-body in src/styles/ride.css.
+  // Each page preloads only its own script's faces (BaseLayout.astro).
   fonts: [
-    {
-      name: 'Fraunces',
-      cssVariable: '--font-fraunces',
-      provider: fontProviders.google(),
-      weights: ['400 700'],
-      styles: ['normal', 'italic'],
-      subsets: ['latin', 'latin-ext'],
-      fallbacks: ['Georgia', 'serif'],
-    },
-    {
-      name: 'Inter',
-      cssVariable: '--font-inter',
-      provider: fontProviders.google(),
-      weights: ['400 700'],
-      styles: ['normal'],
-      subsets: ['latin', 'latin-ext'],
-      fallbacks: ['system-ui', 'sans-serif'],
-    },
-    {
-      name: 'El Messiri',
-      cssVariable: '--font-el-messiri',
-      provider: fontProviders.google(),
-      weights: ['400 700'],
-      styles: ['normal'],
-      subsets: ['arabic', 'latin'],
-      fallbacks: ['serif'],
-    },
     {
       name: 'IBM Plex Sans Arabic',
       cssVariable: '--font-plex-arabic',
       provider: fontProviders.google(),
-      // No 700: only two small uppercase hero labels asked for it, and the browser renders them in
-      // 600 instead of fetching two more files (Arabic + Latin subsets) on /ar/.
       weights: [400, 500, 600],
       styles: ['normal'],
       subsets: ['arabic', 'latin'],
       fallbacks: ['sans-serif'],
     },
-    // The "Ride with us" look (homepage first, then every page): src/styles/ride.css.
     {
       name: 'Sofia Sans Extra Condensed',
       cssVariable: '--font-sofia-cond',

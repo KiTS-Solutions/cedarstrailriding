@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One picture per ride page, and one for the list (src/data/rideMedia.ts, ridePictures), cut from CTR's own masters.
+# One picture per ride page (src/data/rideMedia.ts, ridePictures; other pages: encode-pages.sh), cut from CTR's own masters.
 # They are *representative*: riders come first, and no town or landmark is the subject. Every crop keeps
 # the riders in the upper part and plain ground below, where the ride's name and buttons go. After a new
 # crop, update that ride's `riders` boxes: tests/ride.spec.ts checks the words against them.
@@ -25,7 +25,6 @@ cut() {
   [ "$ONLY" = "  " ] || [[ "$ONLY" == *" $name "* ]] || return 0
   local size=1920 limit=250000
   case "$name" in
-    trails-phone) size=720 limit=70000 ;; # the largest thing on a phone's first screen (LCP)
     *-phone) size=900 limit=200000 ;;
   esac
   local seek=(-ss "$at")
@@ -63,12 +62,6 @@ cut north-to-south-wide     DJI_20250323165133_0029_D.MP4 17 2400:1350:900:450
 cut north-to-south-phone    DJI_20250323165133_0029_D.MP4 17 1215:2160:1360:0
 cut private-tours-wide      9P5A8051.JPG 0 "iw*0.84:iw*0.84*9/16:iw*0.03:ih*0.17"
 cut private-tours-phone     9P5A8051.JPG 0 "ih*9/16:ih:0:0"
-
-# The top of the ride list, /trails/ (listPicture): the riders come down the upper left. On phones the
-# stones below them, under the words and the dark fade, are softened: they were half the file.
-SOFT="split[a][b];[b]gblur=sigma=22[c];[a][c]blend=all_expr='A+(B-A)*clip((Y/H-0.59)/0.1,0,1)'"
-cut trails-wide             9P5A8037.JPG 0 "iw:iw*9/16:0:ih*0.08"
-cut trails-phone            9P5A8037.JPG 0 "ih*0.6:ih*0.75:iw*0.3:ih*0.2" "$SOFT"
 
 # The same pictures closer in, for the ride list: 16:10, 800 px <= 125 KB and 704 px <= 80 KB. Left, top
 # and width of the crop as shares of the ride page's own picture (or its film's poster), so list and page

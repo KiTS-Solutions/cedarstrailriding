@@ -1,57 +1,29 @@
 @import "tailwindcss";
-/* Only the app is a class source. These folders hold research, docs and standalone prototypes
-   (horse-hero/drop-in.html once leaked a dead url(/assets/poster.webp) rule into the bundle). */
+/* Only the app is a class source: these folders hold research, docs and prototypes. */
 @source not "../../horse-hero";
 @source not "../../brief";
 @source not "../../docs";
 @source not "../../image-search";
 @source not "../../client";
 
-@theme {
-  --color-cedar-deep: #3c4710;
-  --color-cedar-soft: #596334;
-  --color-sand: #f5efe2;
-  --color-warm-white: #fbf7ee;
-  --color-gold: #c9a227;
-  --color-ink: #1c241f;
-  --color-terracotta: #b4552d;
-  /* Text-safe variants of the brand accents (same hue, WCAG AA ≥ 4.5:1 for normal text). The base
-     gold/terracotta stay for fills, borders and decoration. */
-  --color-gold-bright: #d6ac29; /* gold text on cedar-deep: 4.66:1 */
-  --color-gold-deep: #806719; /* gold text on sand / warm-white: 4.73:1 / 5.07:1 */
-  --color-terracotta-deep: #974726; /* terracotta text on terracotta/10–15 tints: ≥ 4.68:1 */
-
-  /* Families come from the Astro Fonts API (astro.config.mjs), self-hosted with metric-matched
-     fallbacks. Arabic pages swap both tokens (see html[dir="rtl"] below), so anything written
-     against --font-display / --font-body — utilities, headings, scoped component styles —
-     follows the locale without per-component RTL font rules. */
-  --font-display: var(--font-fraunces);
-  --font-body: var(--font-inter);
-  --font-arabic: var(--font-plex-arabic);
-  --font-arabic-display: var(--font-el-messiri);
-
-  /* Type scale (fluid). Section/page headings use these rather than ad-hoc text-* sizes. */
-  --text-display: clamp(2.75rem, 1.6rem + 4.6vw, 5.5rem);
-  --text-display--line-height: 1;
-  --text-h1: clamp(2.25rem, 1.5rem + 3vw, 4rem);
-  --text-h1--line-height: 1.05;
-  --text-h2: clamp(1.875rem, 1.4rem + 1.9vw, 3rem);
-  --text-h2--line-height: 1.1;
-  --text-eyebrow: 0.75rem;
-  --text-eyebrow--line-height: 1.4;
-
-  /* Motion. One vocabulary for every transition on the site. */
-  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --ease-dissolve: cubic-bezier(0.4, 0, 0.2, 1);
+/* The colours themselves are in ride.css, next to the rest of the look. */
+@theme inline {
+  --color-night: var(--night);
+  --color-olive: var(--olive);
+  --color-snow: var(--snow);
+  --color-ink: var(--ride-ink);
+  --color-route: var(--route);
 }
 
 @layer base {
   :root {
     /* Layout height of the sticky header (Header.astro). Constant on purpose: the compact state
-       shrinks only the visible bar, so scrolling never shifts the page. The hero reads it to
-       keep its content clear of the header that overlays it. */
+       shrinks only the visible bar, so scrolling never shifts the page. The opening pictures read
+       it to keep their words clear of the header that lies over them. */
     --site-header-h: 4rem;
+    --dur-1: 160ms; /* hovers, colour changes */
+    --dur-2: 320ms; /* small moves: panels, drawers, accordions */
+    --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
   }
   @media (min-width: 1024px) {
     :root {
@@ -59,32 +31,14 @@
     }
   }
 
-  html {
-    scroll-behavior: smooth;
-    /* In-page anchors (#trails, #booking-form) land below the sticky header, not under it. */
-    scroll-padding-top: calc(var(--site-header-h) + 1rem);
-  }
-
-  /* Lock page scroll behind the mobile menu drawer (modal <dialog>). */
+  /* Lock page scroll behind the menu drawer and the photo viewer (modal <dialog>). */
   html:has(dialog[open]) {
     overflow: hidden;
   }
 
   body {
-    background-color: var(--color-warm-white);
-    color: var(--color-ink);
+    color: var(--ride-ink);
     font-family: var(--font-body);
-  }
-
-  :root {
-    --dur-1: 160ms; /* hovers, colour changes */
-    --dur-2: 320ms; /* small moves: cards, drawers, accordions */
-    --dur-3: 700ms; /* reveals, page-level transitions */
-  }
-
-  html[dir="rtl"] {
-    --font-display: var(--font-arabic-display);
-    --font-body: var(--font-arabic);
   }
 
   /* Arabic script needs more vertical room than Latin: tall ascenders/descenders and marks. */
@@ -111,61 +65,39 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    html {
-      scroll-behavior: auto;
-    }
-
     * {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
-      scroll-behavior: auto !important;
     }
   }
 }
 
 @layer components {
-  /* Below-the-fold blocks (home sections, footer): the browser skips their style, layout and paint
-     until they near the viewport. The home page's first layout covered ~1,040 boxes (~90 ms
-     unthrottled, ~300 ms at 4x CPU) and was the whole of its Total Blocking Time. `auto` in the
-     intrinsic size makes a block keep its real height once rendered, so scrolling back stays put. */
+  /* Below-the-fold blocks (home chapters, footer): the browser skips their style, layout and paint
+     until they near the viewport. `auto` in the intrinsic size makes a block keep its real height
+     once rendered, so scrolling back stays put. */
   .defer-render {
     content-visibility: auto;
     contain-intrinsic-size: auto 800px;
   }
 
-  .btn-primary {
-    @apply inline-flex items-center justify-center rounded-full px-6 py-3 font-medium transition-colors duration-200 bg-gold text-ink hover:bg-cedar-deep hover:text-warm-white;
-  }
-
+  /* Olive: the main action on snow. */
+  .btn-primary,
+  .btn-snow,
   .btn-secondary {
-    @apply inline-flex items-center justify-center rounded-full border border-cedar-deep px-6 py-3 font-medium text-cedar-deep transition-colors duration-200 hover:bg-cedar-deep hover:text-warm-white;
+    @apply inline-flex items-center justify-center rounded-[0.35rem] px-6 py-3 font-medium transition-colors duration-200;
   }
-
-  .card {
-    @apply rounded-2xl bg-sand shadow-sm transition-shadow duration-200 hover:shadow-md;
+  .btn-primary {
+    @apply bg-olive text-snow hover:bg-night;
   }
-
-  .chip {
-    @apply inline-block rounded-full px-3 py-1 text-sm font-medium;
+  /* Snow: the main action on night. */
+  .btn-snow {
+    @apply bg-snow text-ink hover:bg-white;
   }
-
-  .chip-beginner {
-    @apply inline-block rounded-full bg-cedar-soft/20 px-3 py-1 text-sm font-medium text-cedar-deep;
-  }
-
-  .chip-scenic {
-    @apply inline-block rounded-full border border-gold px-3 py-1 text-sm font-medium text-gold-deep;
-  }
-
-  .chip-adventure {
-    @apply inline-block rounded-full bg-terracotta/15 px-3 py-1 text-sm font-medium text-terracotta-deep;
-  }
-
-  /* Form controls: 48px tall, 16px text (stops iOS zoom-on-focus), and min-w-0 so native
-     date/select controls can shrink inside grid columns instead of forcing horizontal scroll. */
-  .field {
-    @apply min-h-12 w-full min-w-0 rounded-lg border border-cedar-deep/20 bg-white px-3 py-2 text-base;
+  /* A thin line in the text's own colour, on either. */
+  .btn-secondary {
+    @apply border border-current/60 hover:bg-current/10;
   }
 
   /* Footer links: full 44px touch height without changing the visual rhythm. */
@@ -173,99 +105,25 @@
     @apply flex min-h-11 items-center hover:underline;
   }
 
-  /* Small uppercase label above section titles. Arabic has no case and suffers from
-     tracking, so RTL drops both. */
-  .eyebrow {
-    @apply inline-flex items-center gap-3 font-body text-eyebrow font-semibold tracking-[0.22em] uppercase text-gold-deep;
-  }
-  html[dir="rtl"] .eyebrow {
-    @apply tracking-normal normal-case;
-  }
-
-  /* Hairline gold divider (brief/14_design_direction.md). Grows from the inline start when it
-     scrolls into view (Phase 3 motion); fully drawn wherever that isn't supported. */
-  .gold-rule {
-    display: block;
-    width: 4.5rem;
-    height: 1px;
-    background: linear-gradient(to right, var(--color-gold), color-mix(in oklab, var(--color-gold) 30%, transparent));
-    transform-origin: left;
-  }
-  html[dir="rtl"] .gold-rule {
-    background: linear-gradient(to left, var(--color-gold), color-mix(in oklab, var(--color-gold) 30%, transparent));
-    transform-origin: right;
-  }
-
-  /* Film grain: a tiny inline SVG noise tile on a pseudo-element. Put on dark bands and photo
-     panels; the host needs position: relative (set here) and its content sits above (z-index). */
-  .grain {
-    position: relative;
-    isolation: isolate;
-  }
-  .grain::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    pointer-events: none;
-    /* Plain alpha rather than mix-blend-mode: overlay — every band has moving footage under it,
-       and a blend layer is re-composited on each video frame. */
-    opacity: 0.04;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  }
-
-  /* Topographic contour lines (Shouf ridges, stylised). Low-contrast texture for sand sections
-     and the footer; tint follows currentColor via the mask. */
-  .topo-bg {
-    position: relative;
-    isolation: isolate;
-  }
-  .topo-bg::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background-color: currentColor;
-    opacity: 0.07;
-    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='400' viewBox='0 0 600 400' fill='none' stroke='%23000' stroke-width='1.2'%3E%3Cpath d='M-20 330c80-40 140-10 210-50s120-110 210-90 150 70 220 40'/%3E%3Cpath d='M-20 300c90-45 150-15 215-55s115-100 205-80 145 60 220 30'/%3E%3Cpath d='M-20 270c95-50 160-20 220-60s110-90 200-70 140 50 220 20'/%3E%3Cpath d='M30 240c70-35 120-20 170-55s95-75 170-60 120 40 200 10'/%3E%3Cpath d='M90 210c55-25 95-15 135-45s80-60 140-50 100 30 175 5'/%3E%3Cpath d='M160 180c40-18 70-12 100-35s60-45 105-38 80 22 150 2'/%3E%3Cpath d='M240 150c28-12 50-8 70-25s45-30 75-25 60 15 115 0'/%3E%3Cpath d='M-20 380c100-30 170-5 240-40s130-90 220-75 120 50 180 30'/%3E%3Cpath d='M-20 90c60 20 110 5 160-20s100-40 160-20'/%3E%3Cpath d='M-20 60c70 22 120 8 170-18s105-45 170-22'/%3E%3Cpath d='M-20 30c80 25 130 10 180-15s110-50 180-25'/%3E%3C/svg%3E") center / 600px 400px repeat;
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='400' viewBox='0 0 600 400' fill='none' stroke='%23000' stroke-width='1.2'%3E%3Cpath d='M-20 330c80-40 140-10 210-50s120-110 210-90 150 70 220 40'/%3E%3Cpath d='M-20 300c90-45 150-15 215-55s115-100 205-80 145 60 220 30'/%3E%3Cpath d='M-20 270c95-50 160-20 220-60s110-90 200-70 140 50 220 20'/%3E%3Cpath d='M30 240c70-35 120-20 170-55s95-75 170-60 120 40 200 10'/%3E%3Cpath d='M90 210c55-25 95-15 135-45s80-60 140-50 100 30 175 5'/%3E%3Cpath d='M160 180c40-18 70-12 100-35s60-45 105-38 80 22 150 2'/%3E%3Cpath d='M240 150c28-12 50-8 70-25s45-30 75-25 60 15 115 0'/%3E%3Cpath d='M-20 380c100-30 170-5 240-40s130-90 220-75 120 50 180 30'/%3E%3Cpath d='M-20 90c60 20 110 5 160-20s100-40 160-20'/%3E%3Cpath d='M-20 60c70 22 120 8 170-18s105-45 170-22'/%3E%3Cpath d='M-20 30c80 25 130 10 180-15s110-50 180-25'/%3E%3C/svg%3E") center / 600px 400px repeat;
+  /* FAQ accordion: animate the answer's height where the browser can interpolate to `auto`
+     (Chrome 131+); elsewhere it opens instantly. */
+  @supports (interpolate-size: allow-keywords) {
+    .faq-item {
+      interpolate-size: allow-keywords;
+    }
+    .faq-item::details-content {
+      block-size: 0;
+      overflow: clip;
+      transition:
+        block-size var(--dur-2) var(--ease-out-soft),
+        content-visibility var(--dur-2) allow-discrete;
+    }
+    .faq-item[open]::details-content {
+      block-size: auto;
+    }
   }
 }
 
-/* ===================================================================================== */
-/* Motion system (redesign Phase 3). CSS-first and progressive:                          */
-/* - Everything is fully visible by default. Scroll-driven effects only run where        */
-/*   animation-timeline is supported (Chrome/Edge 115+, Safari 26+); Firefox just shows  */
-/*   finished content.                                                                   */
-/* - Nothing runs under prefers-reduced-motion.                                          */
-/* - Reveals animate the independent translate/scale/opacity properties, never transform,  */
-/*   so they can't fight hover effects that use transform.                               */
-/* ===================================================================================== */
-
-@keyframes ctr-reveal {
-  from {
-    opacity: 0;
-    translate: 0 1.75rem;
-  }
-  to {
-    opacity: 1;
-    translate: 0 0;
-  }
-}
-@keyframes ctr-draw {
-  from {
-    scale: 0 1;
-  }
-  to {
-    scale: 1 1;
-  }
-}
-@keyframes ctr-parallax {
-  to {
-    translate: 0 10%;
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
   /* Cross-document page transitions (Chrome/Edge 126+, Safari 18.2+; others navigate as
      usual). The header keeps its own group so it doesn't flash between pages. */
@@ -283,64 +141,6 @@
   ::view-transition-new(root) {
     animation-duration: 320ms;
   }
-
-  @supports (animation-timeline: view()) {
-    /* Fade-and-rise as an element scrolls in. Tied to scroll position, so it never runs ahead
-       of the reader and never replays on its own. */
-    [data-reveal] {
-animation-name: ctr-reveal;
-      animation-timing-function: linear;
-      animation-fill-mode: both;
-      animation-duration: auto;
-      animation-timeline: view();
-      /* Measured against the viewport (cover), not the element: an `entry` range is only as
-         long as the element is tall, so a 36px heading would finish within ~30px of scroll. */
-      animation-range: entry 0% cover 30%;
-    }
-
-    /* Gold hairlines draw in from the inline start. */
-    .gold-rule {
-animation-name: ctr-draw;
-      animation-timing-function: linear;
-      animation-fill-mode: both;
-      animation-duration: auto;
-      animation-timeline: view();
-      animation-range: entry 0% cover 35%;
-    }
-
-    /* Page bands: the softened backdrop drifts slower than the page as the band scrolls away. */
-    [data-page-band] .ambient-backdrop > * {
-      scale: 1.12;
-animation-name: ctr-parallax;
-      animation-timing-function: linear;
-      animation-fill-mode: both;
-      animation-duration: auto;
-      animation-timeline: view();
-      animation-range: exit 0% exit 100%;
-    }
-  }
 }
 
-/* Depth primitives for the inner pages. */
-@import "./depth.css";
 @import "./ride.css";
-
-@layer components {
-  /* FAQ accordion: animate the answer's height where the browser can interpolate to `auto`
-     (Chrome 131+); elsewhere it opens instantly as before. */
-  @supports (interpolate-size: allow-keywords) {
-    .faq-item {
-      interpolate-size: allow-keywords;
-    }
-    .faq-item::details-content {
-      block-size: 0;
-      overflow: clip;
-      transition:
-        block-size var(--dur-2) var(--ease-out-soft),
-        content-visibility var(--dur-2) allow-discrete;
-    }
-    .faq-item[open]::details-content {
-      block-size: auto;
-    }
-  }
-}

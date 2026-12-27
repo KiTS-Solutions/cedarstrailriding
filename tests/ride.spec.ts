@@ -1,18 +1,19 @@
 import { readFileSync } from "node:fs";
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { listPicture, ridePictures, type RidePicture } from "../src/data/rideMedia";
+import { pagePictures, ridePictures, type PageId, type RidePicture } from "../src/data/rideMedia";
+import { galleryImages } from "../src/data/gallery";
+import { privacySections } from "../src/data/privacy";
 
 // The "Ride with us" homepage (docs/superpowers/specs/2026-12-26-ride-with-us-design.md): six
 // full-screen chapters. Everything about the other pages stays in smoke.spec.ts.
 
+// The contact page's map comes from Google: a slow answer from there must not fail a test of this site.
+test.beforeEach(({ page }) => page.route("https://www.google.com/maps**", (route) => route.fulfill({ contentType: "text/html", body: "" })));
+
 test.describe("Look", () => {
-  test("home uses the ride look; inner pages keep theirs", async ({ page }) => {
+  test("huge condensed headlines", async ({ page }) => {
     await page.goto("/");
-    await expect(page.locator("html")).toHaveAttribute("data-look", "ride");
     expect(await page.locator("h1").evaluate((el) => getComputedStyle(el).fontFamily)).toContain("Sofia Sans Extra Condensed");
-    await expect(page.locator("[data-topbar]")).toHaveCount(0);
-    await page.goto("/groups/");
-    await expect(page.locator("html")).not.toHaveAttribute("data-look", "ride");
   });
 
   test("Arabic home headlines use Lalezar without tracking", async ({ page }) => {
@@ -76,6 +77,40 @@ test.describe("Opening", () => {
     await expect(chapter(page, "open").locator("img")).toBeVisible();
     await chapter(page, "open").getByRole("button", { name: "Play video" }).click();
     await expect(chapter(page, "open").locator("video")).toHaveAttribute("data-playing", "true");
+  });
+
+  test("low-power phones: one press of play is enough for every later film", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    // As WebKit does in low-power mode: a video may play once it has had load() or play() during a tap.
+    await page.addInitScript(() => {
+      const proto = HTMLMediaElement.prototype;
+      const { play, load } = proto;
+      const blessed = new WeakSet<HTMLMediaElement>();
+      let tapping = false;
+      for (const type of ["click", "touchend"]) window.addEventListener(type, () => ((tapping = true), setTimeout(() => (tapping = false))), true);
+      proto.load = function () {
+        if (tapping) blessed.add(this);
+        return load.call(this);
+      };
+      proto.play = function () {
+        if (tapping) blessed.add(this);
+        return blessed.has(this) ? play.call(this) : Promise.reject(new DOMException("no", "NotAllowedError"));
+      };
+    });
+    const films: string[] = [];
+    page.on("request", (r) => r.url().endsWith(".mp4") && films.push(r.url().split("/").pop()!));
+    await page.goto("/");
+    await chapter(page, "open").getByRole("button", { name: "Play video" }).click();
+    await expect(chapter(page, "open").locator("video")).toHaveAttribute("data-playing", "true");
+    expect([...new Set(films)], "the press downloads nothing else").toEqual(["open-phone.mp4"]);
+    const later = page.locator("main video");
+    const n = await later.count();
+    expect(n).toBeGreaterThan(4);
+    for (let i = 1; i < n; i++) {
+      await later.nth(i).evaluate((v) => v.scrollIntoView({ block: "center", behavior: "instant" }));
+      await expect(later.nth(i)).toHaveAttribute("data-playing", "true");
+      expect(await later.nth(i).evaluate((v: HTMLVideoElement) => v.paused)).toBe(false);
+    }
   });
 
   test("sideways phone: headline and button fit under the header", async ({ page }) => {
@@ -210,6 +245,71 @@ test.describe("Crew", () => {
       await scrollScene(page, "[data-scrub]", 0.2);
       await page.setViewportSize({ width: 700, height: 900 });
       for (const line of ["These are the guys.", family]) await expect.poll(() => opacity(page, line)).toBe(1);
+    });
+  });
+
+  test.describe("a window that changes size", () => {
+    test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+
+    for (const first of ["wide", "narrow"] as const) {
+      test(`the crew film is handed over both ways, starting ${first}`, async ({ page }) => {
+        const errors: string[] = [];
+        page.on("pageerror", (e) => errors.push(e.message));
+        page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+        const scene = chapter(page, "crew").locator("[data-scrub]");
+        const video = scene.locator("video");
+        const time = () => video.evaluate((v: HTMLVideoElement) => v.currentTime);
+        const paused = () => video.evaluate((v: HTMLVideoElement) => v.paused);
+        const checkWide = async () => {
+          await page.setViewportSize({ width: 1440, height: 900 });
+          await scrollScene(page, "[data-scrub]", 0);
+          await expect(video).toHaveAttribute("data-playing", "true");
+          await expect(video).toHaveAttribute("src", /^blob:/);
+          await expect.poll(paused).toBe(true);
+          await expect(scene.getByRole("button", { name: "Pause video" })).toBeHidden();
+          // The file runs backwards: the scene opens on its last frame and glides to the first.
+          await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.duration - v.currentTime)).toBeLessThan(0.2);
+          await scrollScene(page, "[data-scrub]", 1);
+          await expect.poll(time).toBeLessThan(0.2);
+        };
+        const checkNarrow = async () => {
+          await page.setViewportSize({ width: 700, height: 900 });
+          await scrollScene(page, "[data-scrub]", 0);
+          await expect(video).toHaveAttribute("src", /crew-phone\.mp4$/);
+          await expect(video).toHaveAttribute("data-playing", "true");
+          await expect.poll(paused).toBe(false);
+          expect(await video.evaluate((v: HTMLVideoElement) => v.loop)).toBe(true);
+          await scene.getByRole("button", { name: "Pause video" }).click();
+          await expect.poll(paused).toBe(true);
+          await scene.getByRole("button", { name: "Play video" }).click();
+          await expect.poll(paused).toBe(false);
+        };
+        await page.setViewportSize({ width: first === "wide" ? 1440 : 700, height: 900 });
+        await page.goto("/");
+        const order = first === "wide" ? [checkWide, checkNarrow, checkWide, checkNarrow] : [checkNarrow, checkWide, checkNarrow, checkWide];
+        for (const check of order) await check();
+        expect(errors).toEqual([]);
+      });
+    }
+
+    test("paused, made narrow and wide again, the crew film still follows the scrolling", async ({ page }) => {
+      await page.goto("/");
+      const scene = chapter(page, "crew").locator("[data-scrub]");
+      const video = scene.locator("video");
+      await scrollScene(page, "[data-scrub]", 0.5);
+      await expect(video).toHaveAttribute("data-playing", "true");
+      await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+      await chapter(page, "open").getByRole("button", { name: "Pause video" }).click();
+      await scrollScene(page, "[data-scrub]", 0.5);
+      await page.waitForTimeout(500);
+      await page.setViewportSize({ width: 700, height: 600 });
+      await page.waitForTimeout(500);
+      await expect(video).toHaveAttribute("src", /^blob:/); // paused: nothing new is loaded
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await scrollScene(page, "[data-scrub]", 0);
+      await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.duration - v.currentTime)).toBeLessThan(0.2);
+      await scrollScene(page, "[data-scrub]", 1);
+      await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeLessThan(0.2);
     });
   });
 
@@ -584,10 +684,12 @@ test.describe("Whole pages", () => {
   }
 
   // One ride with every fact, one with a price on request.
-  const newLook = bases.flatMap((base) => ["", "trails/", "trails/wild-pines/", "trails/barouk-cedars-trail/"].map((page) => base + page));
-  for (const base of newLook) {
+  const kinds = ["", "trails/", "trails/wild-pines/", "trails/barouk-cedars-trail/", "treks/", "groups/", "horses/", "about/", "gallery/", "faq/", "contact/", "privacy/", "404/"];
+  const everyPage = bases.flatMap((base) => kinds.map((page) => (base + page === "/404/" ? "/no-such-page/" : base + page)));
+  for (const base of everyPage) {
     test(`nothing sticks out sideways, from small phones to big screens (${base})`, async ({ page }) => {
-      for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1440, 900], [1920, 1080]] as const) {
+      // The first is a small phone with the browser's bars on it.
+      for (const [width, height] of [[320, 454], [375, 460], [320, 568], [390, 844], [768, 1024], [1440, 900], [1920, 1080]] as const) {
         await page.setViewportSize({ width, height });
         await page.goto(base);
         await ridePage(page, async () => {
@@ -595,7 +697,7 @@ test.describe("Whole pages", () => {
           expect(wide, `${width}px`).toEqual([0, 0]);
         });
         // The page may not scroll sideways and still cut words off, so check the words themselves.
-        const cut = await page.locator("main :is(h1, h2, h3, p, a, summary, blockquote, li span)").evaluateAll((els) =>
+        const cut = await page.locator("main :is(h1, h2, h3, p, a, summary, blockquote, li span, label, button, th, td), footer :is(h2, p, a, summary)").evaluateAll((els) =>
           els
             .filter((el) => el.checkVisibility() && !el.closest("[aria-hidden=true], svg"))
             .filter((el) => {
@@ -614,12 +716,33 @@ test.describe("Whole pages", () => {
       expect(levels.filter((l) => l === 1)).toHaveLength(1);
       expect(levels[0]).toBe(1);
       levels.forEach((l, i) => i && expect(l - levels[i - 1]!, `heading ${i + 1}`).toBeLessThanOrEqual(1));
-      const nameless = await page.locator("main :is(a, button, summary)").evaluateAll((els) =>
-        els.filter((el) => !(el.getAttribute("aria-label") ?? el.textContent ?? "").trim()).map((el) => el.outerHTML.slice(0, 80)),
+      const nameless = await page.locator(":is(a, button, summary)").evaluateAll((els) =>
+        els.filter((el) => !(el.getAttribute("aria-label") || el.textContent!.trim() || el.querySelector("img")?.alt)).map((el) => el.outerHTML.slice(0, 80)),
       );
       expect(nameless).toEqual([]);
     });
   }
+
+  test("every link inside the site leads to a page, and to a part of it that exists", async ({ page, request }) => {
+    const links = new Map<string, string>();
+    for (const from of everyPage) {
+      await page.goto(from);
+      for (const href of await page.locator("a[href]").evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href).filter((h) => new URL(h).origin === location.origin))) links.set(href, from);
+    }
+    expect(links.size).toBeGreaterThan(80);
+    const pages = new Map<string, string>();
+    const broken: string[] = [];
+    for (const [href, from] of links) {
+      const { pathname, hash } = new URL(href);
+      if (!pages.has(pathname)) {
+        const res = await request.get(pathname);
+        pages.set(pathname, res.ok() ? await res.text() : "");
+      }
+      const html = pages.get(pathname)!;
+      if (html ? hash && !html.includes(`id="${hash.slice(1)}"`) : from !== pathname) broken.push(`${from} -> ${href}`);
+    }
+    expect(broken).toEqual([]);
+  });
 
   // Phones, tablets, and browser windows as laptops really show them (bars and taskbar taken off).
   const screens = [
@@ -822,17 +945,17 @@ const prefixes = ["", "/ar", "/fr"] as const;
 const screens = [[320, 568], [360, 640], [375, 667], [390, 844], [430, 932], [768, 1024], [820, 1180], [568, 320], [667, 375], [740, 360], [800, 360], [844, 390], [932, 430], [1024, 600], [1024, 768], [1180, 820], [1280, 600], [1366, 650], [1440, 900], [1920, 1080], [2560, 1080]] as const;
 
 /** Where a picture's riders are on this screen, after it has been cropped to fit. */
-async function ridersOn(img: Locator, picture: Omit<RidePicture, "card" | "cardSmall">, width: number, height: number, upright = height > width): Promise<Box[]> {
-  await expect.poll(() => img.evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+async function ridersOn(img: Locator, picture: Pick<RidePicture, "wide" | "phone" | "riders">, width: number, height: number, upright = height > width): Promise<Box[]> {
+  // After a resize the browser changes to the other picture in its own time.
+  await expect.poll(() => img.evaluate((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0 && (i as HTMLImageElement).currentSrc)).toContain(upright ? picture.phone : picture.wide);
   const view = await img.evaluate((el) => {
     const i = el as HTMLImageElement;
     const r = i.getBoundingClientRect();
     const scale = Math.max(r.width / i.naturalWidth, r.height / i.naturalHeight);
     const [w, h] = [i.naturalWidth * scale, i.naturalHeight * scale];
     const [px, py] = getComputedStyle(i).objectPosition.split(" ").map((v) => parseFloat(v) / 100);
-    return { src: i.currentSrc, w, h, left: r.left + (r.width - w) * px!, top: r.top + (r.height - h) * py! };
+    return { w, h, left: r.left + (r.width - w) * px!, top: r.top + (r.height - h) * py! };
   });
-  expect(view.src).toContain(upright ? picture.phone : picture.wide);
   return picture.riders[upright ? "phone" : "wide"].map(([l, t, r, b]) => ({
     what: "rider", left: view.left + l * view.w, right: view.left + r * view.w, top: view.top + t * view.h, bottom: view.top + b * view.h,
   }));
@@ -842,13 +965,12 @@ test.describe("Ride pages", () => {
   const hero = (page: Page) => page.locator("[data-ride-hero]");
 
   for (const prefix of prefixes) {
-    test(`every ride has its page, named and in the new look (${prefix || "/en"})`, async ({ page }) => {
+    test(`every ride has its page, under its own name (${prefix || "/en"})`, async ({ page }) => {
       expect(rides).toHaveLength(12);
       for (const ride of rides) {
         const res = await page.goto(`${prefix}/trails/${ride.id}/`);
         expect(res?.status(), ride.id).toBe(200);
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(ride.name);
-        await expect(page.locator("html")).toHaveAttribute("data-look", "ride");
         expect(await page.locator("main").innerText(), ride.id).not.toMatch(/\{[a-zA-Z0-9]+\}/);
       }
     });
@@ -1001,7 +1123,6 @@ test.describe("The ride list", () => {
       await page.goto(`${prefix}/trails/`);
       const links = page.locator("[data-trail-group] [data-ride] a");
       expect((await links.evaluateAll((as) => as.map((a) => a.getAttribute("href")))).sort()).toEqual(rides.map((r) => `${prefix}/trails/${r.id}/`).sort());
-      await expect(page.locator("html")).toHaveAttribute("data-look", "ride");
       // Links from before every ride had its page (#wild-pines) still land on the ride.
       for (const ride of rides) await expect(page.locator(`#${ride.id}`)).toHaveCount(1);
     });
@@ -1085,21 +1206,472 @@ test.describe("The ride list", () => {
     await page.goto("/trails/", { waitUntil: "networkidle" });
     expect(await page.evaluate(() => (window as unknown as { shift: number }).shift)).toBeLessThan(0.05);
   });
+});
 
-  for (const [width, height] of screens) {
-    test(`the headline stays on screen and off the riders (${width}x${height})`, async ({ page }) => {
-      await page.setViewportSize({ width, height });
-      for (const prefix of prefixes) {
-        await page.goto(`${prefix}/trails/`);
+test("on small phones the crossing's captions stay below the header when it comes back", async ({ page }) => {
+  for (const [width, height] of [[320, 568], [375, 667]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const prefix of prefixes) {
+      await page.goto(`${prefix}/`);
+      await scrollScene(page, "[data-crossing]", 0.6);
+      await scrollScene(page, "[data-crossing]", 0.45, 4);
+      await expect(page.locator("#site-header")).not.toHaveAttribute("data-hidden", "");
+      const header = page.locator(".site-header__bar");
+      await expect.poll(async () => (await header.boundingBox())!.y).toBe(0);
+      const bottom = (await header.boundingBox())!.height;
+      for (const cap of await page.locator("[data-crossing] [data-cap]").all()) expect((await cap.boundingBox())!.y, `${prefix} ${width}`).toBeGreaterThanOrEqual(bottom);
+    }
+  }
+});
+
+test.describe("Page tops", () => {
+  const copy = (prefix: string) => JSON.parse(readFileSync(`src/i18n/locales/${prefix.slice(1) || "en"}.json`, "utf8")) as Record<string, string>;
+  // Page, its approved title, and its opening sentence (the ride list has its own line instead).
+  const tops: [PageId, string, string?][] = [
+    ["trails", "trails.page.title"],
+    ["treks", "home.treksHeading", "home.treksLead"],
+    ["groups", "home.groupsHeading", "nav.groupsDesc"],
+    ["horses", "home.horsesHeading", "horses.line"],
+    ["about", "about.heading", "nav.aboutDesc"],
+    ["gallery", "gallery.heading", "gallery.intro"],
+    ["faq", "faq.heading", "nav.faqDesc"],
+    ["contact", "home.contactHeading", "contact.body"],
+    ["privacy", "privacy.title", "privacy.lead"],
+    ["404", "notFound.heading", "notFound.body"],
+  ];
+  const address = (id: PageId, prefix: string) => (id === "404" && !prefix ? "/no-such-page/" : `${prefix}/${id}/`);
+
+  for (const prefix of prefixes) {
+    for (const [id, title, lead] of tops) {
+      test(`${id}: one sharp picture, loaded first, under the approved title (${prefix || "/en"})`, async ({ page }) => {
+        const t = copy(prefix);
+        await page.goto(address(id, prefix));
+        const top = page.locator("[data-page-top]");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(t[title]!);
+        await expect(top.getByRole("heading", { level: 1 })).toHaveCount(1);
+        const preloads = await page.locator('link[rel="preload"][as="image"]').evaluateAll((ls) => ls.map((l) => ({ href: (l as HTMLLinkElement).href, media: (l as HTMLLinkElement).media })));
+        for (const [width, height] of [[390, 844], [820, 1180], [1440, 900]] as const) {
+          await page.setViewportSize({ width, height });
+          const wanted = await page.evaluate((all) => all.filter((p) => matchMedia(p.media).matches).map((p) => p.href), preloads);
+          expect(wanted, `${width}`).toHaveLength(1);
+          await expect.poll(() => top.locator("img").evaluate((i) => (i as HTMLImageElement).currentSrc)).toBe(wanted[0]);
+          expect(await top.locator("img").evaluate((i) => getComputedStyle(i).filter)).toBe("none");
+        }
+        if (lead) {
+          const line = page.locator(".ride-lead").first();
+          await expect(line).toHaveText(t[lead]!);
+          expect((await line.boundingBox())!.y).toBeGreaterThanOrEqual((await top.boundingBox())!.height);
+        }
+      });
+
+      test(`${id}: the words stay on screen and off the riders (${prefix || "/en"})`, async ({ page }) => {
+        await page.goto(address(id, prefix));
         await page.evaluate(() => document.fonts.ready);
-        const kept = await ridersOn(page.locator("[data-hero] img"), listPicture, width, height, height > width && width < 768);
-        const said = await words(page, "[data-hero] :is(h1, p)");
-        expect(said.length).toBeGreaterThan(1);
-        expect.soft(faults(said, kept, width, height), prefix).toEqual([]);
-        expect.soft(kept.some((k) => k.right > 0 && k.left < width && k.bottom > 64), `${prefix} shows riders`).toBe(true);
+        for (const [width, height] of screens) {
+          await page.setViewportSize({ width, height });
+          const picture = pagePictures[id];
+          const kept = await ridersOn(page.locator("[data-page-top] img"), picture, width, height, height > width && width < 768);
+          const said = await words(page, "[data-page-top] :is(h1, p)");
+          const header = (await boxes(page, ".site-header__bar")).map((b) => ({ ...b, what: "header" }));
+          expect(said.length).toBeGreaterThan(0);
+          const floor = (await page.locator("[data-page-top]").boundingBox())!.height;
+          expect.soft(faults(said, [...kept, ...header], width, Math.min(height, floor)), `${width}x${height}`).toEqual([]);
+          if (kept.length) expect.soft(kept.some((k) => k.right > 8 && k.left < width - 8 && k.bottom > 72 && k.top < floor - 8), `${width}x${height} shows riders`).toBe(true);
+        }
+      });
+    }
+  }
+});
+
+test.describe("Treks, groups and contact", () => {
+  const copy = (prefix: string) => JSON.parse(readFileSync(`src/i18n/locales/${prefix.slice(1) || "en"}.json`, "utf8")) as Record<string, string>;
+
+  for (const prefix of prefixes) {
+    test(`treks: the 8-Day Trek, then the three longer rides, with no loose ends (${prefix || "/en"})`, async ({ page }) => {
+      const t = copy(prefix);
+      await page.goto(`${prefix}/treks/`);
+      const feature = page.locator("[data-trek]");
+      await expect(feature.getByRole("heading", { level: 2 })).toHaveText(t["treks.feature.title"]!);
+      await expect(feature).toContainText(t["treks.feature.body"]!);
+      const ask = (await feature.getByRole("link").getAttribute("href"))!;
+      expect(decodeURIComponent(ask.split("text=")[1]!)).toContain(t["treks.feature.title"]!);
+      const cards = page.locator("[data-ride]");
+      await expect(cards.locator("h2, h3")).toHaveText(["Marj Bisri Trail", "North to South", "Private Tours"]);
+      expect(await cards.locator("a").evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual(["marj-bisri-trail", "north-to-south", "private-tours"].map((id) => `${prefix}/trails/${id}/`));
+      await expect(cards.first()).toContainText(t["trail.marj-bisri-trail.duration"]!);
+      await expect(cards.locator(".price")).toHaveText([t["price.onRequest"]!, t["price.onRequest"]!, t["price.onRequest"]!]);
+      expect((await feature.boundingBox())!.y).toBeLessThan((await cards.first().boundingBox())!.y);
+      for (const key of ["treks.inclusions", "ride.page.meals", "treks.priceNote"]) await expect(page.locator("main")).toContainText(t[key]!);
+      await expect(page.locator("main")).not.toContainText(/coming soon|bientôt|قريباً/i);
+    });
+
+    test(`groups: three pictures, the event prices, and the form with a group chosen (${prefix || "/en"})`, async ({ page }) => {
+      const t = copy(prefix);
+      await page.goto(`${prefix}/groups/`);
+      const kinds = page.locator("[data-group]");
+      await expect(kinds.getByRole("heading")).toHaveText([t["groups.hiking"]!, t["groups.business"]!, t["groups.custom"]!]);
+      for (const img of await kinds.locator("img").all()) {
+        await img.scrollIntoViewIfNeeded();
+        await expect.poll(() => img.evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBeGreaterThan(300);
+      }
+      await expect(kinds.locator("img")).toHaveCount(3);
+      const table = page.locator("#event-prices");
+      await expect(table).toContainText(t["groups.events.heading"]!);
+      await expect(table).toContainText(t["groups.events.camping"]!);
+      await expect(table).toContainText(t["price.note"]!);
+      await expect(page.locator('[data-event-row="full-day"]')).toContainText(t["groups.events.includes"]!);
+      await expect(page.locator(`main a[href="${prefix}/contact/?ride=group#booking-form"]`)).toHaveText(t["cta.tellUsYourIdea"]!);
+      // The prices are read at a glance.
+      expect(await page.locator("[data-event-row] td").first().evaluate((td) => parseFloat(getComputedStyle(td).fontSize))).toBeGreaterThan(30);
+      await page.setViewportSize({ width: 320, height: 568 });
+      const box = (await table.locator("table").boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+    });
+
+    test(`contact: the form begins on the first screen; phones, map, email and hours are there (${prefix || "/en"})`, async ({ page }) => {
+      const t = copy(prefix);
+      for (const [width, height] of [[390, 844], [1440, 900]] as const) {
+        await page.setViewportSize({ width, height });
+        await page.goto(`${prefix}/contact/`);
+        await page.evaluate(() => document.fonts.ready);
+        const first = (await page.locator('#booking-form select[name="trail"]').boundingBox())!;
+        expect(first.y, `${width}`).toBeLessThan(height * 1.15);
+      }
+      for (const phone of ["+96170211041", "+96176004686"]) await expect(page.locator(`main a[href="tel:${phone}"]`)).toBeVisible();
+      await expect(page.locator('main a[href="mailto:info@cedarstrailriding.com"]')).toBeVisible();
+      await expect(page.locator("main iframe")).toHaveAttribute("title", t["contact.mapTitle"]!);
+      for (const key of ["contact.basedIn", "contact.operate", "contact.hours", "contact.pickupNote"]) await expect(page.locator("main")).toContainText(t[key]!);
+    });
+
+    test(`a plain WhatsApp button greets in the page's language (${prefix || "/en"})`, async ({ page }) => {
+      for (const route of ["/contact/", "/faq/", "/"]) {
+        await page.goto(`${prefix}${route}`, { waitUntil: "domcontentloaded" });
+        const said = await page.locator('header a[href^="https://wa.me/96170211041"], footer a[href^="https://wa.me/96170211041"], dialog a[href^="https://wa.me/96170211041"], #sticky-cta a[href^="https://wa.me/"], .ways a[href^="https://wa.me/"]').evaluateAll((as) => as.map((a) => new URL((a as HTMLAnchorElement).href).searchParams.get("text")));
+        expect(said.length).toBeGreaterThanOrEqual(4);
+        expect([...new Set(said)], route).toEqual([copy(prefix)["form.failed.message"]]);
       }
     });
   }
+
+  // Without motion the header never slides away, so it is always in the way.
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    test.describe(`with motion: ${reducedMotion}`, () => {
+      test.use({ reducedMotion });
+      for (const [width, height] of [[390, 844], [1440, 900]] as const) {
+        test(`a link to a place on the page lands below the header (${width}x${height})`, async ({ page }) => {
+          await page.setViewportSize({ width, height });
+          for (const address of ["/groups/#event-prices", "/groups/#hiking", "/treks/#marj-bisri-trail", "/trails/#wild-pines", "/privacy/#who", "/contact/?ride=group#booking-form", "/ar/groups/#event-prices"]) {
+            await page.goto(address);
+            const gap = () =>
+              page.evaluate(() => {
+                const target = document.querySelector(location.hash)!.getBoundingClientRect();
+                const bar = document.querySelector(".site-header__bar")!.getBoundingClientRect();
+                return target.top < innerHeight && target.top - Math.max(bar.bottom, 0);
+              });
+            await expect.poll(gap, address).toBeGreaterThanOrEqual(0);
+            expect(await gap(), address).toBeLessThan(100);
+          }
+        });
+      }
+    });
+  }
+
+  test("tabbing backwards never leaves the focus under the header", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const route of ["/contact/", "/faq/", "/trails/", "/ar/groups/"]) {
+      await page.goto(route);
+      await page.locator("footer a").first().focus();
+      const under: string[] = [];
+      for (let i = 0; i < 25; i++) {
+        await page.keyboard.press("Shift+Tab");
+        const hit = await page.evaluate(() => {
+          const el = document.activeElement!;
+          const bar = document.querySelector(".site-header__bar")!.getBoundingClientRect();
+          return el.closest("main") && el.tagName !== "IFRAME" /* the map: most of it is in view */ && el.getBoundingClientRect().top < bar.bottom - 1 && scrollY > 0 ? el.outerHTML.slice(0, 80) : "";
+        });
+        if (hit) under.push(hit);
+      }
+      expect(under, route).toEqual([]);
+    }
+  });
+
+  test("the form's edges, its focus line and its error box can be seen on snow", async ({ page }) => {
+    await page.goto("/contact/");
+    const name = page.locator('#booking-form [name="name"]');
+    await expect(name).toHaveCSS("border-top-color", "rgb(27, 33, 9)");
+    await name.focus();
+    await expect(name).toHaveCSS("outline-color", "rgb(224, 102, 47)");
+    await expect(page.locator("#booking-form [data-failed]")).toHaveCSS("border-top-color", "rgb(224, 102, 47)");
+    await expect(page.locator("#booking-form")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  });
+});
+
+test.describe("About, FAQ, horses, privacy and 404", () => {
+  const copy = (prefix: string) => JSON.parse(readFileSync(`src/i18n/locales/${prefix.slice(1) || "en"}.json`, "utf8")) as Record<string, string>;
+
+  for (const prefix of prefixes) {
+    test(`horses: one picture, one honest sentence, one button (${prefix || "/en"})`, async ({ page }) => {
+      const t = copy(prefix);
+      await page.goto(`${prefix}/horses/`);
+      await expect(page.locator("main img")).toHaveCount(1);
+      const said = (await page.locator("main").innerText()).split("\n").map((l) => l.trim()).filter(Boolean);
+      expect(said).toEqual([t["home.horsesHeading"], t["horses.line"], t["cta.plan"]]);
+      await expect(page.locator("main a")).toHaveAttribute("href", `${prefix}/contact/`);
+    });
+
+    test(`about: story, quote, who can ride, the credential and seven values (${prefix || "/en"})`, async ({ page }) => {
+      const t = copy(prefix);
+      await page.goto(`${prefix}/about/`);
+      const main = page.locator("main");
+      for (const key of ["about.body1", "about.body2", "about.whoHeading", "about.whoBody", "about.credentialHeading", "about.credential", "about.valuesHeading"]) await expect(main).toContainText(t[key]!);
+      const quote = page.locator("blockquote");
+      await expect(quote).toContainText(t["home.aboutQuote"]!);
+      expect(await quote.evaluate((q) => parseFloat(getComputedStyle(q).fontSize))).toBeGreaterThan(40);
+      const values = Object.keys(t).filter((k) => k.startsWith("value."));
+      expect(values).toHaveLength(7);
+      await expect(page.locator("[data-values] li")).toHaveText(values.map((k) => t[k]!));
+    });
+
+    test(`FAQ: fourteen questions, one open at a time, by keyboard (${prefix || "/en"})`, async ({ page }) => {
+      await page.goto(`${prefix}/faq/`);
+      const items = page.locator("main details");
+      await expect(items).toHaveCount(14);
+      await items.nth(0).locator("summary").focus();
+      await page.keyboard.press("Enter");
+      await expect(items.nth(0)).toHaveAttribute("open", "");
+      await expect(items.nth(0).locator("p")).toBeVisible();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Space");
+      await expect(items.nth(1)).toHaveAttribute("open", "");
+      await expect(items.nth(0)).not.toHaveAttribute("open", "");
+      expect(await items.nth(0).locator("summary").evaluate((s) => parseFloat(getComputedStyle(s).fontSize))).toBeGreaterThan(22);
+      expect(await items.evaluateAll((all) => Math.min(...all.map((d) => d.querySelector("summary")!.getBoundingClientRect().height)))).toBeGreaterThanOrEqual(44);
+    });
+
+    test(`privacy: every section keeps its address, in lines short enough to read (${prefix || "/en"})`, async ({ page }) => {
+      const t = copy(prefix);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`${prefix}/privacy/`);
+      await expect(page.locator("main")).toContainText(t["privacy.updated"]!);
+      const sections = page.locator("main article section");
+      expect(await sections.evaluateAll((all) => all.map((s) => s.id))).toEqual(privacySections.map((s) => s.id));
+      await expect(sections.locator("h2")).toHaveText(privacySections.map((s) => t[s.heading]!));
+      const longest = await page.locator("main article p").evaluateAll((ps) => {
+        const range = document.createRange();
+        return Math.max(
+          ...ps.map((p) => {
+            range.selectNodeContents(p);
+            const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top / 8))).size;
+            return lines < 3 ? 0 : p.textContent!.trim().length / lines;
+          }),
+        );
+      });
+      expect(longest).toBeGreaterThan(30);
+      expect(longest).toBeLessThanOrEqual(75);
+      await page.goto(`${prefix}/privacy/#${privacySections.at(-2)!.id}`);
+      const heading = page.locator(`#${privacySections.at(-2)!.id} h2`);
+      await expect.poll(async () => (await heading.boundingBox())!.y).toBeGreaterThan(72);
+    });
+
+    test(`404: four ways back (${prefix || "/en"})`, async ({ page }) => {
+      await page.goto(prefix ? `${prefix}/404/` : "/no-such-page/");
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+      const back = page.locator("main li a");
+      expect(await back.evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual(["/", "/trails/", "/treks/", "/contact/"].map((r) => `${prefix}${r}`));
+      expect(await back.first().evaluate((a) => parseFloat(getComputedStyle(a.firstElementChild!).fontSize))).toBeGreaterThan(28);
+    });
+  }
+
+  test.describe("without JavaScript", () => {
+    test.use({ javaScriptEnabled: false });
+    test("the answers still open", async ({ page }) => {
+      await page.goto("/faq/");
+      await page.locator("main summary").first().click();
+      await expect(page.locator("main details").first().locator("p")).toBeVisible();
+    });
+  });
+});
+
+test.describe("Gallery", () => {
+  const copy = (prefix: string) => JSON.parse(readFileSync(`src/i18n/locales/${prefix.slice(1) || "en"}.json`, "utf8")) as Record<string, string>;
+  const photos = (page: Page) => page.locator("[data-photo]");
+  const viewer = (page: Page) => page.locator("[data-viewer]");
+  const shown = (page: Page) => viewer(page).locator("img");
+  const file = async (page: Page) => (await shown(page).getAttribute("src"))!.split("/").pop();
+  const at = (i: number) => galleryImages.at(i % galleryImages.length)!;
+  const expectPhoto = async (page: Page, i: number) => {
+    await expect(viewer(page).locator("[data-count]")).toHaveText(`${(i % galleryImages.length) + 1} / ${galleryImages.length}`);
+    expect(await file(page)).toBe(at(i).src.split("/").pop());
+    await expect(shown(page)).toHaveCount(1);
+  };
+
+  for (const prefix of prefixes) {
+    test(`fifteen different photos, each opening full screen with its description (${prefix || "/en"})`, async ({ page }) => {
+      const t = copy(prefix);
+      await page.goto(`${prefix}/gallery/`);
+      await expect(photos(page)).toHaveCount(15);
+      const alts = await photos(page).locator("img").evaluateAll((is) => is.map((i) => i.getAttribute("alt")));
+      expect(alts).toEqual(galleryImages.map((g) => t[g.altKey]));
+      expect(new Set(await photos(page).evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href))).size).toBe(15);
+      await expect(page.locator("main video")).toHaveCount(0);
+      await photos(page).nth(2).click();
+      await expect(page.getByRole("dialog", { name: t["gallery.viewer"]! })).toBeVisible();
+      await expectPhoto(page, 2);
+      await expect(viewer(page)).toContainText(t[at(2).altKey]!);
+      const box = (await viewer(page).boundingBox())!;
+      expect([box.x, box.y, box.width, box.height]).toEqual([0, 0, 1280, 720]);
+      for (const key of ["gallery.prev", "gallery.next", "gallery.close"]) {
+        const b = (await viewer(page).getByRole("button", { name: t[key]! }).boundingBox())!;
+        expect(Math.min(b.width, b.height), key).toBeGreaterThanOrEqual(44);
+      }
+    });
+
+    test(`arrows, buttons and Escape (${prefix || "/en"})`, async ({ page }) => {
+      const t = copy(prefix);
+      const [forward, back] = prefix === "/ar" ? ["ArrowLeft", "ArrowRight"] : ["ArrowRight", "ArrowLeft"];
+      await page.goto(`${prefix}/gallery/`);
+      await photos(page).first().focus();
+      await page.keyboard.press("Enter");
+      await expectPhoto(page, 0);
+      await page.keyboard.press(forward);
+      await expectPhoto(page, 1);
+      await page.keyboard.press(back);
+      await page.keyboard.press(back);
+      await expectPhoto(page, 14);
+      const next = viewer(page).getByRole("button", { name: t["gallery.next"]! });
+      const prev = viewer(page).getByRole("button", { name: t["gallery.prev"]! });
+      await next.click();
+      await next.click();
+      await expectPhoto(page, 1);
+      // "Next" lies in the reading direction.
+      const [n, p] = [(await next.boundingBox())!, (await prev.boundingBox())!];
+      expect(prefix === "/ar" ? p.x - n.x : n.x - p.x).toBeGreaterThan(0);
+      await page.keyboard.press("Escape");
+      await expect(viewer(page)).toBeHidden();
+      await expect(photos(page).nth(1)).toBeFocused();
+      await photos(page).nth(3).click();
+      await prev.click();
+      await viewer(page).getByRole("button", { name: t["gallery.close"]! }).click();
+      await expect(photos(page).nth(2)).toBeFocused();
+    });
+
+    test.describe("touch", () => {
+      test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+      test(`a swipe turns the page; a drag down or two fingers do not (${prefix || "/en"})`, async ({ page }) => {
+        const swipe = (dx: number, dy: number, fingers = 1) =>
+          shown(page).evaluate(
+            (img, [dx, dy, fingers]) => {
+              const touches = (x: number, y: number) => Array.from({ length: fingers }, (_, i) => new Touch({ identifier: i, target: img, clientX: x + i * 60, clientY: y }));
+              const fire = (type: string, list: Touch[], changed: Touch[]) => img.dispatchEvent(new TouchEvent(type, { touches: list, changedTouches: changed, bubbles: true }));
+              fire("touchstart", touches(200, 400), touches(200, 400));
+              fire("touchend", [], touches(200 + dx, 400 + dy));
+            },
+            [dx, dy, fingers] as const,
+          );
+        const sign = prefix === "/ar" ? 1 : -1;
+        await page.goto(`${prefix}/gallery/`);
+        await photos(page).first().tap();
+        await expectPhoto(page, 0);
+        await swipe(sign * 90, 10);
+        await expectPhoto(page, 1);
+        await swipe(20, 200);
+        await swipe(sign * 90, 10, 2);
+        await swipe(8, 0);
+        await expectPhoto(page, 1);
+        await swipe(-sign * 90, 10);
+        await expectPhoto(page, 0);
+      });
+    });
+  }
+
+  test("on a slow line the last photo is gone at once, the number is right, and close works", async ({ page }) => {
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route(`**${at(1).src}`, async (route) => {
+      await held;
+      await route.continue().catch(() => {}); // the page may have moved on
+    });
+    await page.goto("/gallery/");
+    await photos(page).first().click();
+    await expect.poll(() => shown(page).evaluate((i) => (i as HTMLImageElement).complete)).toBe(true);
+    await page.keyboard.press("ArrowRight");
+    await expectPhoto(page, 1);
+    expect(await shown(page).evaluate((i) => (i as HTMLImageElement).complete)).toBe(false);
+    expect((await shown(page).boundingBox())!.height).toBeGreaterThan(300); // its place is kept
+    await page.keyboard.press("Escape");
+    await expect(viewer(page)).toBeHidden();
+    await photos(page).nth(5).click();
+    release();
+    await page.waitForTimeout(300);
+    await expectPhoto(page, 5);
+  });
+
+  test("the whole photo fits, also after turning the phone, and none is blown up", async ({ page }) => {
+    await page.goto("/gallery/");
+    await photos(page).first().click();
+    for (let i = 0; i < 15; i++) {
+      for (const [width, height] of [[320, 568], [844, 390], [1920, 1080]] as const) {
+        await page.setViewportSize({ width, height });
+        const box = (await shown(page).boundingBox())!;
+        const where = `${at(i).id} ${width}x${height}`;
+        expect.soft(box.x, where).toBeGreaterThanOrEqual(0);
+        expect.soft(box.y, where).toBeGreaterThanOrEqual(0);
+        expect.soft(box.x + box.width, where).toBeLessThanOrEqual(width + 0.5);
+        expect.soft(box.y + box.height, where).toBeLessThanOrEqual(height + 0.5);
+        expect.soft(box.width, where).toBeLessThanOrEqual(at(i).width + 0.5);
+        expect.soft(box.width / box.height, where).toBeCloseTo(at(i).width / at(i).height, 1);
+        // As large as the screen allows: at least one side is nearly full.
+        expect.soft(Math.max(box.width / Math.min(width, at(i).width), box.height / (height - 170)), where).toBeGreaterThan(0.9);
+        const over = await page.evaluate(() => {
+          const img = document.querySelector("[data-viewer] img")!.getBoundingClientRect();
+          return [...document.querySelectorAll("[data-viewer] :is(button, p)")].filter((e) => {
+            const r = e.getBoundingClientRect();
+            return r.left < img.right - 1 && r.right > img.left + 1 && r.top < img.bottom - 1 && r.bottom > img.top + 1;
+          }).length;
+        });
+        expect.soft(over, `${where} covered`).toBe(0);
+      }
+      await page.keyboard.press("ArrowRight");
+    }
+  });
+
+  test("the page behind stays put, and only neighbours are fetched in full", async ({ page }) => {
+    const full: string[] = [];
+    page.on("request", (r) => {
+      const hit = galleryImages.find((g) => new URL(r.url()).pathname.endsWith(g.src));
+      if (hit) full.push(hit.id);
+    });
+    await page.goto("/gallery/");
+    await photos(page).nth(5).scrollIntoViewIfNeeded();
+    await page.waitForLoadState("networkidle");
+    expect(full).toEqual([]);
+    await photos(page).nth(5).click();
+    const before = await page.evaluate(() => scrollY);
+    await page.mouse.move(600, 300);
+    await page.mouse.wheel(0, 900);
+    await expect.poll(() => [...new Set(full)].sort()).toEqual([at(4).id, at(5).id, at(6).id].sort());
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => scrollY)).toBe(before);
+    expect(new Set(full).size).toBe(3);
+  });
+
+  test("a click meant for a new tab is left to the browser", async ({ page, context }) => {
+    await page.goto("/gallery/");
+    const opened = context.waitForEvent("page");
+    await photos(page).first().click({ modifiers: ["ControlOrMeta"] });
+    expect((await opened).url()).toContain(at(0).src);
+    await expect(viewer(page)).toBeHidden();
+  });
+
+  test.describe("without JavaScript", () => {
+    test.use({ javaScriptEnabled: false });
+    test("a click opens the photo itself", async ({ page }) => {
+      await page.goto("/gallery/");
+      await photos(page).first().click();
+      await expect(page).toHaveURL(new RegExp(`${at(0).src}$`));
+    });
+  });
 });
 
 test.describe("Links between pages", () => {
@@ -1113,9 +1685,9 @@ test.describe("Links between pages", () => {
       expect(rows.filter((h) => !h?.startsWith(`${prefix}/groups/#`) && !rides.some((r) => h === `${prefix}/trails/${r.id}/`))).toEqual([]);
       expect(await hrefs("#treks a.ride-btn")).toEqual([`${prefix}/trails/north-to-south/`]);
       await page.goto(`${prefix}/treks/`);
-      expect(await hrefs("[data-trail-card] h3 a")).toEqual(["marj-bisri-trail", "north-to-south", "private-tours"].map((id) => `${prefix}/trails/${id}/`));
+      expect(await hrefs("[data-ride] a")).toEqual(["marj-bisri-trail", "north-to-south", "private-tours"].map((id) => `${prefix}/trails/${id}/`));
       await page.goto(`${prefix}/groups/`);
-      expect(await hrefs("main a.btn-primary")).toEqual([`${prefix}/contact/?ride=group#booking-form`]);
+      expect(await hrefs("main a.ride-btn")).toEqual([`${prefix}/contact/?ride=group#booking-form`]);
     });
 
     test(`no internal link is broken (${prefix || "/en"})`, async ({ page, request }) => {

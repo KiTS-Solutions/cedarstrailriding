@@ -3,8 +3,7 @@ import { useTranslations, type Locale } from "../i18n";
 import { contact } from "../data/siteSettings";
 import WhatsAppButton from "../components/WhatsAppButton.astro";
 import BookingForm from "../components/BookingForm.astro";
-import PageBand from "../components/PageBand.astro";
-import { v2Clips } from "../data/heroMedia";
+import PageTop from "../components/PageTop.astro";
 
 interface Props {
   locale: Locale;
@@ -16,44 +15,90 @@ const t = useTranslations(locale);
 const mapSrc = `https://www.google.com/maps?q=${contact.coordinates.lat},${contact.coordinates.lng}&z=13&output=embed`;
 ---
 
-<PageBand
-  locale={locale}
-  title={t("home.contactHeading")}
-  crumb={t("nav.contact")}
-  lead={t("contact.body")}
-  media={v2Clips.flag}
-/>
+<PageTop page="contact" title={t("home.contactHeading")} height="short" />
 
-<section class="mx-auto max-w-5xl px-4 py-12 sm:px-6 sm:py-16">
-  <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:gap-4">
-    <WhatsAppButton label={t("cta.whatsapp")} class="min-h-12" />
-    <a href={`tel:${contact.phones[0]?.replace(/\s+/g, "")}`} class="btn-secondary min-h-12 gap-[0.35em]">
-      {t("cta.call")} <bdi dir="ltr">{contact.phones[0]}</bdi>
-    </a>
-    <a href={`tel:${contact.phones[1]?.replace(/\s+/g, "")}`} class="btn-secondary min-h-12 gap-[0.35em]">
-      {t("cta.call")} <bdi dir="ltr">{contact.phones[1]}</bdi>
-    </a>
-  </div>
+<div class="ride-page">
+  <p class="ride-pad ride-lead">{t("contact.body")}</p>
 
-  <div class="mt-10 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-2">
-    <div>
-      <BookingForm locale={locale} />
+  <div class="ride-pad columns">
+    <div class="ways">
+      <WhatsAppButton label={t("cta.whatsapp")} message={t("form.failed.message")} class="min-h-12" />
+      {
+        contact.phones.map((phone) => (
+          <a href={`tel:${phone.replace(/\s+/g, "")}`} class="btn-secondary min-h-12 gap-[0.35em]">
+            {t("cta.call")} <bdi dir="ltr">{phone}</bdi>
+          </a>
+        ))
+      }
     </div>
-    <div class="flex flex-col gap-4">
-      <iframe
-        src={mapSrc}
-        class="h-64 w-full rounded-2xl border-0"
-        loading="lazy"
-        referrerpolicy="no-referrer-when-downgrade"
-        title={t("contact.mapTitle")}
-      ></iframe>
-      <div class="rounded-2xl bg-sand p-5 text-sm text-ink/80">
-        <p class="font-semibold text-cedar-deep">{t("contact.basedIn")}</p>
+    <BookingForm locale={locale} />
+    <div class="where">
+      <iframe src={mapSrc} loading="lazy" referrerpolicy="no-referrer-when-downgrade" title={t("contact.mapTitle")}></iframe>
+      <div class="ride-body">
+        <p><strong>{t("contact.basedIn")}</strong></p>
         <p>{t("contact.operate")}</p>
-        <p class="mt-2"><a href={`mailto:${contact.email}`} class="underline decoration-gold underline-offset-4 hover:text-cedar-deep">{contact.email}</a></p>
-        <p class="mt-2">{t("contact.hours")}</p>
-        <p class="mt-2">{t("contact.pickupNote")}</p>
+        <p><a href={`mailto:${contact.email}`}>{contact.email}</a></p>
+        <p>{t("contact.hours")}</p>
+        <p>{t("contact.pickupNote")}</p>
       </div>
     </div>
   </div>
-</section>
+</div>
+
+<style>
+  /* Phones: ways to call, the form, the map. Wider: the form on one side, the rest beside it. */
+  .ride-page {
+    padding-top: clamp(1.75rem, 6svh, 4rem);
+  }
+  .columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem clamp(2rem, 6vw, 7rem);
+    margin-top: clamp(1.25rem, 4svh, 2.5rem);
+  }
+  .ways {
+    display: grid;
+    gap: 0.6rem;
+  }
+  .where {
+    display: grid;
+    align-content: start;
+    gap: 1.25rem;
+    margin-top: 1.5rem;
+  }
+  @media (min-width: 640px) and (max-width: 1023px) {
+    .ways {
+      display: flex;
+      flex-wrap: wrap;
+    }
+  }
+  @media (min-width: 1024px) {
+    .columns {
+      grid-template: auto 1fr / 3fr 2fr;
+    }
+    .columns > :global(form) {
+      grid-area: 1 / 1 / span 2 / 2;
+      align-self: start;
+    }
+    .where {
+      margin-top: 0;
+    }
+  }
+  iframe {
+    width: 100%;
+    height: clamp(16rem, 42svh, 26rem);
+    border: 0;
+  }
+  .where p {
+    padding-block: 0.5rem;
+    border-top: 1px solid var(--rule);
+  }
+  .where a {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+</style>

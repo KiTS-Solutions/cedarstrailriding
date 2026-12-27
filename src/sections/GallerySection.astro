@@ -1,9 +1,8 @@
 ---
 import { useTranslations, withBase, type Locale } from "../i18n";
 import { galleryImages } from "../data/gallery";
-import { footageClips } from "../data/heroMedia";
-import AmbientVideo from "../components/AmbientVideo.astro";
-import PageBand from "../components/PageBand.astro";
+import PageTop from "../components/PageTop.astro";
+import PhotoViewer from "../components/PhotoViewer.astro";
 
 interface Props {
   locale: Locale;
@@ -13,38 +12,57 @@ const { locale } = Astro.props;
 const t = useTranslations(locale);
 ---
 
-<PageBand
-  locale={locale}
-  title={t("gallery.heading")}
-  crumb={t("nav.gallery")}
-  lead={t("gallery.intro")}
-  media={{ poster: "/images/hero/v3/poster-hd.webp" }}
-/>
+<PageTop page="gallery" title={t("gallery.heading")} />
 
-<section class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
-  {/* Masonry via CSS columns: portrait stills and landscape photos keep their own aspect. */}
-  <ul class="columns-2 gap-3 sm:gap-4 md:columns-3" role="list">
+<div class="ride-page">
+  <p class="ride-pad ride-lead">{t("gallery.intro")}</p>
+
+  {/* CSS columns: upright and wide photos keep their own shape. Each opens in PhotoViewer. */}
+  <ul class="photos">
     {
-      galleryImages.map((image) => (
-        <li class="mb-3 break-inside-avoid sm:mb-4" data-reveal>
-          <figure class="overflow-hidden rounded-2xl bg-cedar-deep">
-            <img
-              src={withBase(image.src)}
-              alt={t(image.altKey)}
-              width={image.width}
-              height={image.height}
-              loading="lazy"
-              decoding="async"
-              class="h-auto w-full"
-              data-gallery-image
-            />
-          </figure>
+      galleryImages.map((image, i) => (
+        <li>
+          <a href={withBase(image.src)} data-photo={i}>
+            <img src={withBase(image.thumb)} alt={t(image.altKey)} width={image.width} height={image.height} loading="lazy" decoding="async" />
+          </a>
         </li>
       ))
     }
-    {/* A live loop closes the grid (it was a "more photos coming soon" tile). */}
-    <li class="mb-3 break-inside-avoid sm:mb-4" data-reveal data-gallery-loop>
-      <AmbientVideo video={footageClips.snow.video} poster={footageClips.snow.poster} class="aspect-[4/5] rounded-2xl" />
-    </li>
   </ul>
-</section>
+</div>
+<PhotoViewer locale={locale} />
+
+<style>
+  .photos {
+    --gap: clamp(0.4rem, 0.7vw, 0.75rem);
+    margin-top: clamp(2rem, 6svh, 4rem);
+    padding-inline: var(--gap);
+    columns: 2;
+    column-gap: var(--gap);
+  }
+  @media (min-width: 900px) {
+    .photos {
+      columns: 3;
+    }
+  }
+  li {
+    padding-bottom: var(--gap);
+    break-inside: avoid;
+  }
+  a {
+    display: block;
+    background-color: var(--night);
+    cursor: zoom-in;
+  }
+  a:focus-visible {
+    outline-offset: -3px;
+  }
+  img {
+    width: 100%;
+    height: auto;
+    transition: opacity var(--dur-1) ease;
+  }
+  a:hover img {
+    opacity: 0.88;
+  }
+</style>

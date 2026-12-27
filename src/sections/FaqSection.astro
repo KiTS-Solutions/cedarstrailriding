@@ -2,8 +2,7 @@
 import { useTranslations, type Locale } from "../i18n";
 import { localizedFaqItems } from "../data/faq";
 import FaqAccordion from "../components/FaqAccordion.astro";
-import PageBand from "../components/PageBand.astro";
-import { v2Clips } from "../data/heroMedia";
+import PageTop from "../components/PageTop.astro";
 
 interface Props {
   locale: Locale;
@@ -15,16 +14,15 @@ const t = useTranslations(locale);
 const items = localizedFaqItems(t, locale);
 ---
 
-<PageBand
-  locale={locale}
-  title={t("faq.heading")}
-  crumb={t("nav.faq")}
-  lead={t("nav.faqDesc")}
-  media={{ poster: v2Clips.ridge.poster }}
-/>
+<PageTop page="faq" title={t("faq.heading")} />
 
-<section class="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
-  <div>
-    <FaqAccordion items={items} />
-  </div>
-</section>
+<div class="ride-page">
+  <p class="ride-pad ride-lead">{t("nav.faqDesc")}</p>
+  <div class="ride-pad answers"><FaqAccordion items={items} /></div>
+</div>
+
+<style>
+  .answers {
+    margin-top: clamp(2rem, 6svh, 4rem);
+  }
+</style>

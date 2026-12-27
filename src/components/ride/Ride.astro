@@ -69,11 +69,11 @@ const shots = [
   .shot[data-shot="ridge"] h2 {
     text-align: right;
   }
-  @media (max-height: 480px) {
+  @media (max-height: 480px) and (orientation: landscape) {
     .shot {
       padding-block: 1.25rem;
     }
-    :global(html[data-look="ride"]) .shot[data-shot="ridge"] h2 {
+    :global(html) .shot[data-shot="ridge"] h2 {
       font-size: 17svh;
     }
   }

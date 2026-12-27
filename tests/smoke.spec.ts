@@ -1,11 +1,16 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { galleryImages } from "../src/data/gallery";
 
 // The owner's rides, by id.
 const RIDES = (JSON.parse(readFileSync("brief/05_site_facts.json", "utf8")) as { offerings: { trail_rides: { name: string }[] } }).offerings.trail_rides.map(
   ({ name }) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
 );
+
+// The contact page's map comes from Google: a slow answer from there must not fail a test of this site.
+test.beforeEach(({ page }) => page.route("https://www.google.com/maps**", (route) => route.fulfill({ contentType: "text/html", body: "" })));
 
 test.describe("Home page", () => {
 
@@ -96,7 +101,6 @@ test.describe("Header", () => {
       page,
     }) => {
       await page.goto("/");
-      await expect(header(page)).toHaveAttribute("data-overlay", "");
       await expect(header(page)).toHaveAttribute("data-state", "top");
       // The hero starts under the header (overlay), not below it.
       const heroTop = await page
@@ -116,19 +120,16 @@ test.describe("Header", () => {
     });
   });
 
-  test("inner pages: solid header with the location/contact strip on desktop", async ({
-    page,
-  }) => {
+  test("inner pages: the header lies over the picture and turns solid after it; call, WhatsApp and email are in reach", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/groups/");
-    await expect(header(page)).not.toHaveAttribute("data-overlay", "");
-    await expect(header(page)).not.toHaveAttribute("data-state", /.*/);
-    const strip = page.locator("[data-topbar]");
-    await expect(strip.locator('a[href="tel:+96170211041"]')).toBeVisible();
-    await expect(strip.locator('a[href="mailto:info@cedarstrailriding.com"]')).toBeVisible();
-    await expect(
-      header(page).locator('a[href^="https://wa.me/"]'),
-    ).toBeVisible();
+    await expect(header(page)).toHaveAttribute("data-state", "top");
+    await expect(page.locator("[data-topbar]")).toHaveCount(0);
+    await expect(header(page).locator('a[href^="https://wa.me/"]')).toBeVisible();
+    await page.evaluate(() => scrollTo({ top: innerHeight, behavior: "instant" }));
+    await expect(header(page)).toHaveAttribute("data-state", "solid");
+    await expect(page.locator('footer a[href="tel:+96170211041"]')).toBeAttached();
+    await expect(page.locator('footer a[href="mailto:info@cedarstrailriding.com"]')).toBeAttached();
   });
 
   test("the logo lockup does not mirror on /ar/", async ({ page }) => {
@@ -462,7 +463,7 @@ test.describe("Prices (owner's list, USD per person)", () => {
   test("the treks page shows only multi-day offerings, not short rides", async ({ page }) => {
     await page.goto("/treks/");
     const main = page.locator("main");
-    await expect(main.locator("[data-trail-card]").filter({ hasText: "Marj Bisri Trail" })).toHaveCount(1);
+    await expect(main.locator("[data-ride]").filter({ hasText: "Marj Bisri Trail" })).toHaveCount(1);
     await expect(main).not.toContainText("Mini Trail");
     await expect(main).not.toContainText("Wild Pines");
   });
@@ -588,28 +589,16 @@ test.describe("Mobile layout", () => {
     }
   });
 
-  test("sticky Book/WhatsApp bar shows on content pages and yields to the booking form", async ({
+  test("sticky Book/WhatsApp bar shows once the opening picture has gone, and yields to the booking form", async ({
     page,
   }) => {
     await page.goto("/groups/");
     const bar = page.locator("#sticky-cta");
-    await expect(bar).toBeVisible();
-    await expect(bar).not.toHaveAttribute("data-hidden", "true");
+    await expect(bar).toHaveAttribute("data-hidden", "true");
+    await page.locator("#event-prices").scrollIntoViewIfNeeded();
+    await expect(bar).toHaveAttribute("data-hidden", "false");
     await page.goto("/contact/");
     await expect(bar).toHaveAttribute("data-hidden", "true");
-  });
-
-  test("shows one compact horse placeholder on phones, not three", async ({
-    page,
-  }) => {
-    await page.goto("/horses/");
-    const placeholders = page.getByText("Coming soon", { exact: false });
-    await expect(placeholders).toHaveCount(3);
-    const visible = await placeholders.evaluateAll(
-      (els) =>
-        els.filter((el) => (el as HTMLElement).offsetParent !== null).length,
-    );
-    expect(visible).toBe(1);
   });
 
   test("form controls are 48px tall and paired fields sit side by side", async ({
@@ -687,34 +676,22 @@ test.describe("Design foundation", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
 
-  test("brand fonts are self-hosted and load (Latin)", async ({ page }) => {
-    await page.goto("/groups/");
-    await page.evaluate(() => document.fonts.ready);
-    const loaded = await page.evaluate(() =>
-      [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family),
-    );
-    expect(loaded.join("|")).toMatch(/Fraunces/);
-    expect(loaded.join("|")).toMatch(/Inter/);
-    const h1Font = await page
-      .getByRole("heading", { level: 1 })
-      .evaluate((el) => getComputedStyle(el).fontFamily);
-    expect(h1Font).toMatch(/Fraunces/);
-  });
-
-  test("Arabic pages use El Messiri headings and IBM Plex Sans Arabic body", async ({ page }) => {
-    await page.goto("/ar/groups/");
-    await page.evaluate(() => document.fonts.ready);
-    const h1Font = await page
-      .getByRole("heading", { level: 1 })
-      .evaluate((el) => getComputedStyle(el).fontFamily);
-    expect(h1Font).toMatch(/El Messiri/);
-    const bodyFont = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
-    expect(bodyFont).toMatch(/IBM Plex Sans Arabic/);
-    const loaded = await page.evaluate(() =>
-      [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family),
-    );
-    expect(loaded.join("|")).toMatch(/El Messiri/);
-  });
+  for (const [route, head, body] of [
+    ["/groups/", "Sofia Sans Extra Condensed", "Sofia Sans"],
+    ["/ar/groups/", "Lalezar", "IBM Plex Sans Arabic"],
+  ] as const) {
+    test(`brand fonts are self-hosted and load (${route})`, async ({ page }) => {
+      const elsewhere: string[] = [];
+      page.on("request", (r) => r.resourceType() === "font" && new URL(r.url()).host !== new URL(page.url()).host && elsewhere.push(r.url()));
+      await page.goto(route);
+      await page.evaluate(() => document.fonts.ready);
+      const loaded = await page.evaluate(() => [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family));
+      for (const font of [head, body]) expect(loaded.some((f) => f.startsWith(font)), font).toBe(true);
+      expect(await page.getByRole("heading", { level: 1 }).evaluate((el) => getComputedStyle(el).fontFamily)).toContain(head);
+      expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toContain(body);
+      expect(elsewhere).toEqual([]);
+    });
+  }
 
   test("Horses is in the primary nav", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -729,56 +706,6 @@ test.describe("Design foundation", () => {
     await expect(
       page.locator('main a[href="mailto:info@cedarstrailriding.com"]'),
     ).toBeVisible();
-  });
-});
-
-test.describe("Ambient clips", () => {
-
-  for (const route of ["/treks/"]) {
-    test(`treks backdrop mirrors the panel clip on ${route}`, async ({
-      page,
-    }) => {
-      await page.goto(route);
-      const backdrop = page.locator(
-        "[data-ambient-scope] [data-ambient-backdrop]",
-      );
-      await expect(backdrop).toHaveCount(1);
-      await backdrop.scrollIntoViewIfNeeded();
-      // Mirrored, not a second copy of the clip.
-      await expect(page.locator("[data-ambient-scope] video")).toHaveCount(1);
-      await expect(backdrop).toHaveAttribute("data-drawn", "true");
-      await expect(backdrop).toHaveCSS("opacity", "1");
-    });
-  }
-
-  for (const route of ["/treks/", "/groups/"]) {
-    test(`render on ${route}`, async ({ page }) => {
-      await page.goto(route);
-      await expect(page.locator("[data-ambient-video]")).toHaveCount(1);
-    });
-  }
-
-  test.describe("reduced motion", () => {
-    test.use({ reducedMotion: "reduce" });
-
-    test("keep the poster and never load the clip", async ({ page }) => {
-      await page.goto("/groups/");
-      const group = page.locator("[data-ambient-video]");
-      await group.scrollIntoViewIfNeeded();
-      await page.waitForTimeout(500);
-      await expect(group).not.toHaveAttribute("src", /.*/);
-      await expect(
-        page.locator("[data-ambient-poster]"),
-      ).toHaveAttribute("src", /ambient-vineyard\.webp$/);
-      await expect(page.locator("[data-ambient-poster]")).toBeVisible();
-    });
-
-    test("backdrops keep the blurred poster and never draw", async ({ page }) => {
-      await page.goto("/treks/");
-      await expect(page.locator(".ambient-backdrop img").first()).toBeVisible();
-      await page.waitForTimeout(500);
-      await expect(page.locator("[data-ambient-backdrop]")).not.toHaveAttribute("data-drawn", /.*/);
-    });
   });
 });
 
@@ -813,38 +740,7 @@ test.describe("Site credit", () => {
   });
 });
 
-test.describe("Page bands and cards", () => {
-  const innerPages = ["/treks/", "/groups/", "/horses/", "/about/", "/gallery/", "/faq/", "/contact/", "/privacy/"];
-
-  for (const route of innerPages) {
-    test(`${route} opens with a page band: breadcrumb + h1`, async ({ page }) => {
-      await page.goto(route);
-      const band = page.locator("[data-page-band]");
-      await expect(band).toHaveCount(1);
-      await expect(band.getByRole("heading", { level: 1 })).toBeVisible();
-      await expect(band.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Home" })).toBeVisible();
-      await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-    });
-  }
-
-  test("band clip stays off phones (panel hidden, no video fetched)", async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    const videos: string[] = [];
-    page.on("request", (r) => r.url().endsWith(".mp4") && videos.push(r.url()));
-    await page.goto("/about/");
-    await page.waitForTimeout(800);
-    expect(videos).toEqual([]);
-  });
-
-  test("trail cards: one per multi-day or private ride, each with a prefilled WhatsApp ask link", async ({ page }) => {
-    await page.goto("/treks/");
-    const cards = page.locator("[data-trail-card]");
-    await expect(cards).toHaveCount(3);
-    const href = await cards.filter({ hasText: "Marj Bisri Trail" }).first().getByRole("link", { name: "Ask about this trail" }).getAttribute("href");
-    expect(href).toMatch(/^https:\/\/wa\.me\/96170211041\?text=/);
-    expect(decodeURIComponent(href!.split("text=")[1])).toContain("Marj Bisri Trail");
-  });
-
+test.describe("Page content", () => {
   test("no client- or developer-facing copy leaks onto pages", async ({ page }) => {
     for (const route of ["/treks/", "/gallery/", "/ar/gallery/", "/fr/treks/"]) {
       await page.goto(route);
@@ -855,7 +751,7 @@ test.describe("Page bands and cards", () => {
 
   test("gallery alt text is localized on /ar/", async ({ page }) => {
     await page.goto("/ar/gallery/");
-    const alts = await page.locator("[data-gallery-image]").evaluateAll((imgs) => imgs.map((i) => i.getAttribute("alt") ?? ""));
+    const alts = await page.locator("[data-photo] img").evaluateAll((imgs) => imgs.map((i) => i.getAttribute("alt") ?? ""));
     expect(alts.length).toBeGreaterThan(5);
     for (const alt of alts) expect(alt).toMatch(/[؀-ۿ]/);
   });
@@ -868,47 +764,9 @@ test.describe("Page bands and cards", () => {
 });
 
 test.describe("Motion system", () => {
-  const centerAll = (page: Page) =>
-    page.evaluate(async () => {
-      const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-      const stuck: string[] = [];
-      for (const el of document.querySelectorAll<HTMLElement>("[data-reveal]")) {
-        // A display:none element (e.g. a phone-hidden horse slot) has no box to reveal.
-        if ((el as HTMLElement).offsetParent === null && getComputedStyle(el).position !== "fixed") continue;
-        el.scrollIntoView({ block: "center", behavior: "instant" });
-        await wait(150);
-        if (parseFloat(getComputedStyle(el).opacity) < 0.99) stuck.push(`${el.tagName}.${String(el.className).slice(0, 20)}: ${el.textContent?.trim().slice(0, 30)}`);
-      }
-      return stuck;
-    });
-
-  for (const route of ["/about/", "/gallery/", "/ar/about/"]) {
-    test(`every revealed element ends fully visible (${route})`, async ({ page }) => {
-      await page.goto(route);
-      expect(await centerAll(page)).toEqual([]);
-    });
-  }
-
-  test("reveals start hidden below the fold and run on scroll", async ({ page }) => {
-    await page.goto("/about/");
-    const opacityAt = (offset: number) =>
-      page.evaluate((off) => {
-        const h2 = [...document.querySelectorAll<HTMLElement>("[data-reveal]")].find((el) => el.offsetTop > innerHeight * 1.2)!;
-        window.scrollTo({ top: h2.getBoundingClientRect().top + window.scrollY - off, behavior: "instant" });
-        return new Promise<number>((r) => setTimeout(() => r(parseFloat(getComputedStyle(h2).opacity)), 120));
-      }, offset);
-    const vh = page.viewportSize()!.height;
-    expect(await opacityAt(vh - 3)).toBeLessThan(0.3);
-    expect(await opacityAt(vh / 3)).toBe(1);
-  });
-
   test("FAQ answers open one at a time", async ({ page }) => {
     await page.goto("/faq/");
     const items = page.locator("details.faq-item");
-    // The reveal still holds a question 28px low for a frame after a jump, and a robot's click can fall
-    // in that frame and miss: bring them up the screen and let them settle first.
-    await items.nth(0).evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
-    for (const i of [0, 1]) await expect(items.nth(i)).toHaveCSS("translate", /^(none|0px)$/);
     await items.nth(0).locator("summary").click();
     await items.nth(1).locator("summary").click();
     await expect(items.nth(1)).toHaveAttribute("open", "");
@@ -918,13 +776,9 @@ test.describe("Motion system", () => {
   test.describe("reduced motion", () => {
     test.use({ reducedMotion: "reduce" });
 
-    test("no scroll-driven animation and no page transitions", async ({ page }) => {
+    test("no page transitions", async ({ page }) => {
       await page.goto("/about/");
-      const state = await page.evaluate(() => ({
-        reveal: getComputedStyle(document.querySelector("[data-reveal]")!).animationName,
-        headerVT: getComputedStyle(document.getElementById("site-header")!).viewTransitionName,
-      }));
-      expect(state).toEqual({ reveal: "none", headerVT: "none" });
+      expect(await page.evaluate(() => getComputedStyle(document.getElementById("site-header")!).viewTransitionName)).toBe("none");
     });
   });
 });
@@ -966,7 +820,7 @@ test.describe("Privacy policy", () => {
     expect(text).not.toMatch(/certif|data protection officer|\bDPO\b|registered (under|with)|Tennessee/i);
   });
 
-  test("breadcrumb data and the page band's hreflang alternates cover all locales", async ({ page }) => {
+  test("breadcrumb data and the hreflang alternates cover all locales", async ({ page }) => {
     await page.goto("/privacy/");
     const ld = await page.locator('script[type="application/ld+json"]').allInnerTexts();
     const crumbs = ld.map((j) => JSON.parse(j)).find((j) => j["@type"] === "BreadcrumbList");
@@ -1356,6 +1210,29 @@ test.describe("Phase 6 QA: metadata, 404, i18n chrome, a11y", () => {
     }
   });
 
+  test("on Arabic pages the Instagram names keep their @ in front", async ({ page }) => {
+    await page.goto("/ar/about/");
+    const names = page.locator("footer a[href*='instagram.com']").filter({ hasText: "@" });
+    await expect(names).toHaveCount(2);
+    for (const name of await names.all()) await expect(name.locator("bdi[dir=ltr]")).toHaveText(/^@\w+$/);
+  });
+
+  test("on an upright tablet the footer's columns have room for their words", async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    for (const route of ["/about/", "/ar/about/", "/fr/about/"]) {
+      await page.goto(route);
+      await page.locator("footer").scrollIntoViewIfNeeded();
+      const wrapped = await page.locator("footer :is([lang=en], h2, li a)").evaluateAll((els) =>
+        els.filter((el) => el.checkVisibility() && el.getClientRects().length > 0).filter((el) => {
+          const words = document.createRange();
+          words.selectNodeContents(el);
+          return new Set([...words.getClientRects()].map((r) => Math.round(r.bottom / 12))).size > 1;
+        }).map((el) => el.textContent!.trim()),
+      );
+      expect(wrapped, route).toEqual([]);
+    }
+  });
+
   test("no letter-spacing on Arabic footer headings or the agency credit", async ({ page }) => {
     await page.goto("/ar/");
     const spacing = await page.locator("footer h2, footer summary").evaluateAll((els) =>
@@ -1365,19 +1242,8 @@ test.describe("Phase 6 QA: metadata, 404, i18n chrome, a11y", () => {
     for (const s of spacing) expect(["normal", "0px"]).toContain(s);
   });
 
-  test("each 'Ask about this trail' link names its trail", async ({ page }) => {
-    await page.goto("/treks/");
-    const asks = page.locator(".trail-card__ask");
-    const names = await asks.evaluateAll((els) => els.map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim()));
-    expect(names.length).toBe(3);
-    expect(new Set(names).size).toBe(names.length);
-    await expect(asks.first()).toHaveAccessibleName(/^Ask about this trail \(.+\)$/);
-  });
-
-  test("top bar and phone action bar sit inside landmarks", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
+  test("the phone action bar sits inside a landmark", async ({ page }) => {
     await page.goto("/groups/");
-    await expect(page.getByRole("complementary", { name: "Quick facts and contact" })).toContainText("info@cedarstrailriding.com");
     await page.setViewportSize({ width: 375, height: 667 });
     await expect(page.getByRole("navigation", { name: "Quick contact" })).toHaveAttribute("id", "sticky-cta");
   });
@@ -1463,30 +1329,6 @@ test.describe("Phase 8: performance and CSP", () => {
     expect(biz.openingHoursSpecification).toBeUndefined(); // unknown until the owner says
   });
 
-  test("trail and experience cards show footage stills; horses stay placeholders", async ({ page }) => {
-    await page.goto("/treks/");
-    const cards = page.locator("[data-trail-card]");
-    const n = await cards.count();
-    expect(n).toBe(3);
-    // Every card carries a decorative still with a 640/960 srcset, and the files exist.
-    const imgs = page.locator("[data-trail-card] .trail-card__media img");
-    await expect(imgs).toHaveCount(n);
-    for (const img of await imgs.all()) {
-      await expect(img).toHaveAttribute("alt", "");
-      await expect(img).toHaveAttribute("loading", "lazy");
-      await expect(img).toHaveAttribute("srcset", /-640\.webp 640w, .*-960\.webp 960w$/);
-      for (const src of (await img.getAttribute("srcset"))!.split(", ").map((c) => c.split(" ")[0]))
-        expect((await page.request.get(src)).ok(), src).toBe(true);
-    }
-    await page.goto("/groups/");
-    await expect(page.locator("[data-experience-image]")).toHaveCount(3);
-    // The gallery closes on a decorative loop, not a "coming soon" tile.
-    await page.goto("/gallery/");
-    await expect(page.locator("[data-gallery-loop] [data-ambient-video]")).toHaveCount(1);
-    await page.goto("/horses/");
-    await expect(page.locator("main img")).toHaveCount(await page.locator("main .page-band img").count());
-  });
-
   test("no per-frame compositor filters or blends over moving footage", async ({ page }) => {
     await page.goto("/");
     const layers = await page.locator("main *").evaluateAll((els) =>
@@ -1494,8 +1336,6 @@ test.describe("Phase 8: performance and CSP", () => {
     );
     expect(layers).toBe(0);
     expect(await page.locator(".site-header__bar").evaluate((e) => getComputedStyle(e).backdropFilter)).toBe("none");
-    await page.goto("/about/");
-    expect(await page.locator(".grain").first().evaluate((e) => getComputedStyle(e, "::after").mixBlendMode)).toBe("normal");
   });
 
   test("text is compressed and Arabic pages declare no 700-weight Plex face", async ({ request }) => {
@@ -1508,117 +1348,38 @@ test.describe("Phase 8: performance and CSP", () => {
   });
 });
 
-test.describe("Horses, FAQ and contact", () => {
-  const readLocale = (locale: "en" | "ar" | "fr"): Record<string, string> =>
-    JSON.parse(
-      readFileSync(fileURLToPath(new URL(`../src/i18n/locales/${locale}.json`, import.meta.url)), "utf8"),
-    );
+test.describe("Nothing of the earlier look is left", () => {
+  const files = (dir: string): string[] => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name));
+  const strings = (locale: string) => Object.keys(JSON.parse(readFileSync(`src/i18n/locales/${locale}.json`, "utf8")) as Record<string, string>).sort();
+  const text = (dir: string, kinds: RegExp) => files(dir).filter((f) => kinds.test(f)).map((f) => readFileSync(f, "utf8")).join("\n");
 
-  test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
-
-  for (const [route, locale] of [["/horses/", "en"], ["/ar/horses/", "ar"], ["/fr/horses/", "fr"]] as const) {
-    test(`horse placeholders invent nothing (${route})`, async ({ page }) => {
-      await page.goto(route);
-      const cards = page.locator("[data-horse-card]");
-      expect(await cards.count(), "horse cards exist").toBeGreaterThan(0);
-      const texts = await cards.evaluateAll((els) =>
-        els.filter((el) => (el as HTMLElement).offsetParent !== null).map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim()),
-      );
-      expect(texts.length).toBeGreaterThan(0);
-      for (const text of texts) expect(text).toBe(readLocale(locale)["horses.comingSoon"]);
-      await expect(page.locator("[data-horse-card][data-tilt='plain']").first()).toBeAttached();
-    });
-  }
-
-  test("focused fields show the gold underline", async ({ page }) => {
-    await page.goto("/contact/");
-    const field = page.locator("input[name=name]");
-    await field.scrollIntoViewIfNeeded();
-    expect(await field.evaluate((el) => getComputedStyle(el).backgroundSize)).toMatch(/^0(px|%)/);
-    await field.focus();
-    await expect.poll(() => field.evaluate((el) => getComputedStyle(el).backgroundSize)).toMatch(/^100%/);
+  test("no old font, colour or effect in the built site", () => {
+    const built = text("dist", /\.(html|css|js)$/);
+    for (const old of [/Fraunces/i, /\bInter\b/, /El Messiri/i, /#c9a227/i, /#fbf7ee/i, /#f5efe2/i, /#3c4710/i, /data-tilt/, /data-reveal/, /gold-rule/, /data-look/, /ambient-/]) expect(built.match(old)?.[0], String(old)).toBeUndefined();
   });
 
-  test("an open FAQ item draws a gold rule", async ({ page }) => {
-    await page.goto("/faq/");
-    const item = page.locator(".faq-item").first();
-    await item.locator("summary").click();
-    await expect(item).toHaveAttribute("open", "");
-    const rule = await item.locator("summary").evaluate((el) => {
-      const s = getComputedStyle(el, "::after");
-      return { content: s.content, animation: s.animationName };
-    });
-    expect(rule.content).not.toBe("none");
-    expect(rule.animation).toBe("ctr-draw");
-  });
-});
-
-test.describe("Trail cards", () => {
-
-  test.describe("trail card tilt on inner pages", () => {
-    test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
-
-    for (const route of ["/treks/", "/ar/treks/"]) {
-      test(`trail cards tilt toward a fine pointer (${route})`, async ({ page }) => {
-        await page.goto(route);
-        const card = page.locator("[data-trail-card][data-tilt]").first();
-        expect(await card.count(), "a trail card is a tilt card").toBeGreaterThan(0);
-        await card.scrollIntoViewIfNeeded();
-        const box = await card.boundingBox();
-        expect(box).not.toBeNull();
-        await page.mouse.move(box!.x + box!.width * 0.95, box!.y + box!.height * 0.5, { steps: 4 });
-        await expect.poll(() => card.evaluate((el) => el.style.getPropertyValue("--ry"))).not.toBe("");
-        expect(await card.evaluate((el) => Math.abs(new DOMMatrix(getComputedStyle(el).transform).m13))).toBeGreaterThan(0);
-      });
-    }
-  });
-});
-
-// Phase 10 shared primitives (tilt, stagger, word reveal, count-up, trail thread). The markup is
-// mounted on home sections in later tasks: word reveal / count-up / pathway tilt (Task 6), trail
-// cards (Task 7), trail thread (Task 9). Every test asserts its locators exist first, so it can't
-// pass vacuously on a page that has no primitives yet.
-test.describe("Tilt cards", () => {
-  test.describe("tilt transitions", () => {
-    test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
-
-    test("tilt cards keep their own transitions and add transform", async ({ page }) => {
-      await page.goto("/treks/");
-      const card = page.locator("[data-trail-card][data-tilt]").first();
-      expect(await card.count(), "a trail card is a tilt card").toBeGreaterThan(0);
-      const props = await card.evaluate((el) => getComputedStyle(el).transitionProperty.split(",").map((p) => p.trim()));
-      expect(props).toContain("transform");
-      expect(props).toContain("box-shadow");
-    });
+  test("every CSS variable in use exists", () => {
+    const built = text("dist", /\.(html|css)$/);
+    const set = new Set([...built.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
+    const inScripts = text("src", /\.(ts|astro)$/);
+    const missing = [...new Set([...built.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1]!))].filter((v) => !set.has(v) && !inScripts.includes(`"${v}"`));
+    expect(missing).toEqual([]);
   });
 
-  test.describe("coarse pointer", () => {
-    test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } });
-
-    test("coarse pointers get no tilt", async ({ page }) => {
-      await page.goto("/treks/");
-      const card = page.locator("[data-trail-card][data-tilt]").first();
-      expect(await card.count(), "a trail card is a tilt card").toBeGreaterThan(0);
-      await card.scrollIntoViewIfNeeded();
-      expect(await page.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches)).toBe(false);
-      // A real tap would follow the card's link; send the touch pointer events it would produce.
-      await card.evaluate((el) => {
-        const r = el.getBoundingClientRect();
-        const init = { pointerType: "touch", clientX: r.right - 4, clientY: r.top + r.height / 2, bubbles: true };
-        el.dispatchEvent(new PointerEvent("pointerenter", init));
-        el.dispatchEvent(new PointerEvent("pointermove", init));
-      });
-      await page.waitForTimeout(450);
-      const result = await card.evaluate((el) => {
-        const t = getComputedStyle(el).transform;
-        return { transform: t, identity: t === "none" || new DOMMatrix(t).isIdentity, ry: el.style.getPropertyValue("--ry") };
-      });
-      expect(result.identity, `transform was ${result.transform}`).toBe(true);
-      expect(result.ry).toBe("");
-    });
+  test("every picture and film in the built site is shown somewhere", () => {
+    const built = text("dist", /\.(html|css|js|xml)$/);
+    const unused = files("dist/images").map((f) => f.slice("dist".length)).filter((f) => !built.includes(f));
+    expect(unused).toEqual([]);
   });
 
-  test.describe("reduced motion", () => {
-    test.use({ reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
+  test("every string is used, and exists in all three languages", () => {
+    const [en, ar, fr] = ["en", "ar", "fr"].map(strings);
+    expect(ar).toEqual(en);
+    expect(fr).toEqual(en);
+    const source = text("src", /\.(astro|ts)$/);
+    // Put together in code from an id: nav.${key}, trail.${id}.descriptor, gallery.alt.${id} …
+    const built = /^((nav|faq|value|privacy|ride\.shot|ride\.town|groups\.events)\.|trail\.[a-z-]+\.(descriptor|duration)$)/;
+    const unused = en!.filter((key) => !source.includes(`"${key}"`) && !built.test(key) && !galleryImages.some((g) => g.altKey === key));
+    expect(unused).toEqual([]);
   });
 });

@@ -125,14 +125,81 @@ export const ridePictures: Record<string, RidePicture> = {
   "private-tours": picture("private-tours", 60, [[0.15, 0.13, 0.4, 0.53], [0.6, 0.21, 0.92, 0.82]], [[0.42, 0.3, 0.97, 0.55]], { room: 0.55 }),
 };
 
-/** Where the list's upright picture is used: it is a small file for phones, too small for a tablet. */
-export const LIST_UPRIGHT_MEDIA = "(orientation: portrait) and (max-width: 767px)";
+export type PageId = "trails" | "treks" | "groups" | "horses" | "about" | "gallery" | "faq" | "contact" | "privacy" | "404";
 
-/** The top of the ride list, /trails/. Its upright picture is 4:5, because that screen is not a full one. */
-export const listPicture: Omit<RidePicture, "card" | "cardSmall"> = picture(
-  "trails",
-  0,
-  [[0.03, 0.34, 0.19, 0.74], [0.3, 0.31, 0.41, 0.66], [0.44, 0.27, 0.54, 0.58], [0.54, 0.26, 0.63, 0.56], [0.6, 0.22, 0.68, 0.5], [0.69, 0.24, 0.77, 0.5], [0.85, 0.17, 0.92, 0.42]],
-  [[0.02, 0.18, 0.28, 0.59], [0.35, 0.14, 0.6, 0.5], [0.61, 0.13, 0.79, 0.48], [0.76, 0.09, 0.95, 0.4]],
-  { side: "right", room: 0.78 },
-);
+/** The picture on top of a page (PageTop.astro). Its upright cut is 4:5: that top is not a full screen. */
+export type PagePicture = Omit<RidePicture, "card" | "cardSmall" | "clipWide" | "clipPhone" | "lift"> & {
+  /** Which part of the wide picture to keep on low, wide screens (0 top, 100 bottom). */
+  focusY: number;
+  /** Where the title goes: over the ground at the bottom, or in the sky at the top. */
+  place: "top" | "bottom";
+  /** The most lines the title may take on wide screens, where the words get only part of the width. */
+  lines: number;
+};
+
+/** Where the upright cut is used: it is a small file for phones, too small for a tablet. */
+export const PAGE_UPRIGHT_MEDIA = "(orientation: portrait) and (max-width: 767px)";
+
+const top = (id: PageId, wide: readonly Box[], phone: readonly Box[], more: Partial<PagePicture> = {}): PagePicture => ({
+  wide: `/images/pages/${id}-wide.webp`,
+  phone: `/images/pages/${id}-phone.webp`,
+  side: "left",
+  room: 1,
+  focus: 50,
+  focusY: 100,
+  place: "bottom",
+  lines: 1,
+  riders: { wide, phone },
+  ...more,
+});
+
+/** Cut by scripts/encode-pages.sh. Representative, like the ride pictures; `riders` works the same way. */
+export const pagePictures: Record<PageId, PagePicture> = {
+  trails: top(
+    "trails",
+    [[0.03, 0.34, 0.19, 0.74], [0.3, 0.31, 0.41, 0.66], [0.44, 0.27, 0.54, 0.58], [0.54, 0.26, 0.63, 0.56], [0.6, 0.22, 0.68, 0.5], [0.69, 0.24, 0.77, 0.5], [0.85, 0.17, 0.92, 0.42]],
+    [[0.02, 0.18, 0.28, 0.59], [0.35, 0.14, 0.6, 0.5], [0.61, 0.13, 0.79, 0.48], [0.76, 0.09, 0.95, 0.4]],
+    { side: "right", room: 0.78, focus: 0, focusY: 62 },
+  ),
+  treks: top(
+    "treks",
+    [[0.49, 0.13, 0.55, 0.44], [0.45, 0.36, 0.52, 0.68], [0.43, 0.62, 0.49, 1]],
+    [[0.49, 0.12, 0.56, 0.29], [0.44, 0.25, 0.52, 0.43], [0.41, 0.39, 0.49, 0.6]],
+    { side: "right", room: 0.43, focusY: 40, lines: 3 },
+  ),
+  groups: top(
+    "groups",
+    [[0.12, 0.43, 0.24, 0.71], [0.26, 0.39, 0.36, 0.64], [0.34, 0.38, 0.44, 0.61], [0.44, 0.36, 0.53, 0.58], [0.53, 0.34, 0.58, 0.54], [0.58, 0.33, 0.68, 0.54], [0.84, 0.31, 0.91, 0.47]],
+    [[0.03, 0.34, 0.26, 0.61], [0.23, 0.33, 0.45, 0.58], [0.47, 0.31, 0.68, 0.54], [0.66, 0.29, 0.8, 0.5], [0.8, 0.27, 1, 0.5]],
+    { focus: 40 },
+  ),
+  horses: top(
+    "horses",
+    [[0.05, 0.37, 0.39, 0.96], [0.35, 0.32, 0.59, 0.96], [0.8, 0.25, 0.94, 1]],
+    [[0, 0.33, 0.38, 0.83], [0.31, 0.29, 0.77, 0.83]],
+    { room: 0.8, focus: 20, focusY: 0, place: "top" },
+  ),
+  about: top(
+    "about",
+    [[0.03, 0.48, 0.07, 0.67], [0.18, 0.49, 0.27, 0.69], [0.36, 0.46, 0.45, 0.69], [0.49, 0.47, 0.6, 0.73], [0.76, 0.47, 0.9, 0.74]],
+    [[0.07, 0.17, 0.36, 0.53], [0.51, 0.19, 0.89, 0.58]],
+  ),
+  gallery: top(
+    "gallery",
+    [[0.65, 0, 0.72, 0.34], [0.65, 0.32, 0.72, 0.8], [0.5, 0.61, 0.61, 1]],
+    [[0.35, 0, 0.5, 0.32], [0.09, 0.17, 0.3, 0.62]],
+    { room: 0.48, focusY: 60 },
+  ),
+  faq: top("faq", [[0.41, 0.28, 0.62, 0.66], [0.65, 0.16, 0.67, 0.28], [0.7, 0.18, 0.8, 0.35]], [[0.19, 0.17, 0.73, 0.61], [0.81, 0.03, 0.86, 0.17], [0.94, 0.06, 1, 0.25]]),
+  contact: top("contact", [[0.49, 0.57, 0.63, 1], [0.16, 0.36, 0.23, 0.53], [0.47, 0.36, 0.5, 0.45]], [[0.23, 0.25, 0.39, 0.44]], { room: 0.47, focusY: 75 }),
+  privacy: top(
+    "privacy",
+    [[0.27, 0.46, 0.33, 0.76], [0.49, 0.04, 0.51, 0.18], [0.52, 0, 0.53, 0.05]],
+    [[0.36, 0.33, 0.41, 0.43], [0.45, 0.27, 0.48, 0.34], [0.47, 0.21, 0.51, 0.28]],
+    { side: "right", room: 0.64, focus: 40 },
+  ),
+  "404": top("404", [], []),
+};
+
+/** CTR's photo of three riders, WebP at 1600 and 800 px wide (the homepage's crew chapter). */
+export const threeRiders = { src: "/images/pages/three-riders", width: 1600, height: 1066 } as const;

@@ -1,8 +1,8 @@
 ---
 // District-accurate Lebanon map (Mount Lebanon tinted) with a pin at CTR's base
 // coordinates (33.6886625, 35.5894906) — see src/data/siteSettings.ts footerMap.
-// Sourced from the client's own live site; its baked-in background matches our
-// cedar-deep footer, so it sits borderless. Never mirror this for RTL — it's a
+// Sourced from the client's own live site; cut out of its flat olive background,
+// so it sits on any dark colour. Never mirror this for RTL — it's a
 // real map, not a decorative glyph.
 import { footerMapSrc } from "../data/siteSettings";
 import { withBase } from "../i18n";
@@ -16,6 +16,6 @@ const { label, class: className = "" } = Astro.props;
 ---
 
 <figure class:list={["flex flex-col items-center gap-2 text-center", className]}>
-  <img src={withBase(footerMapSrc)} alt={label} width="160" height="160" loading="lazy" decoding="async" class="h-40 w-40 rounded-xl object-contain" dir="ltr" />
+  <img src={withBase(footerMapSrc)} alt={label} width="160" height="160" loading="lazy" decoding="async" class="h-40 w-40 object-contain" dir="ltr" />
   <figcaption class="text-sm font-medium">{label}</figcaption>
 </figure>

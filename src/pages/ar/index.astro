@@ -16,8 +16,6 @@ const t = useTranslations(locale);
   jsonLd={[localBusinessSchema(), touristTripSchema()]}
   breadcrumbs={[{ name: t("nav.home"), url: route }]}
   preloads={openingPosterPreloads}
-  overlay
-  look="ride"
 >
   <HomeSection locale={locale} />
 </BaseLayout>

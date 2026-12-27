@@ -23,12 +23,12 @@ Then open http://localhost:4321.
 | Command | What it does |
 |---|---|
 | `npm run dev` | Local dev server with hot reload |
-| `npm run build` | Static build to `dist/` (all 3 locales, 27 pages) |
+| `npm run build` | Static build to `dist/` (all 3 locales) |
 | `npm run preview` | Preview the production build (`astro preview` — see note below) |
 | `npm run check` | TypeScript / Astro diagnostics (`astro check`) |
 | `npm run test:unit` | Unit tests (`tests/unit/*.test.ts`, `node --test`) |
 | `npm run test:e2e` | Playwright smoke tests against a freshly built site |
-| `npm run check:media` | Checks that every homepage film and poster exists and that the totals stay under 12 MB (wide) and 5 MB (phone) |
+| `npm run check:media` | Checks that every film and picture exists and fits its size limit, that the homepage films stay under 12 MB (wide) and 5 MB (phone), and that no gallery photo appears twice |
 
 **Note on `astro preview`:** in this Astro version, `astro preview` (and `astro dev`) detach
 into a managed background process rather than blocking in the foreground — check status with
@@ -55,16 +55,17 @@ fails with the normal message and the visitor is offered WhatsApp.
 
 ```
 src/
-  data/          Typed data modules (trails, crossing, horses, FAQ, gallery, film lists,
+  data/          Typed data modules (trails, crossing, FAQ, gallery, film and picture lists,
                  JSON-LD builders) — sourced from brief/05_site_facts.json, the canonical spec.
   i18n/          Locale dictionaries (en/ar/fr) + the t() translation helper and route helpers.
   layouts/       BaseLayout.astro — head/meta/OG/JSON-LD, header, footer, lang+dir per locale.
-  components/    Reusable UI: Header, Footer, cards, FAQ accordion, booking form, etc.
+  components/    Reusable UI: Header, Footer, page top, photo viewer, FAQ accordion, booking form,
+                 etc. ride/ holds the homepage chapters and what the ride pages share.
   sections/      Full page bodies (e.g. HomeSection.astro), shared across the en/ar/fr route
                  files so content logic lives in one place per page.
   pages/         Thin per-locale route files: src/pages/trails/index.astro (en),
                  src/pages/ar/trails/index.astro, src/pages/fr/trails/index.astro, etc.
-  scripts/       Client scripts. ride/ drives the homepage, ride pages and ride list (see below);
+  scripts/       Client scripts. ride/ drives the homepage, ride pages, ride list and gallery (see below);
                  booking.ts drives the form.
 ```
 
@@ -86,10 +87,6 @@ src/
   and every word is still there. Without JavaScript the crossing is a finished map and the choices open.
 - **Films:** `scripts/encode-ride.sh <folder with the drone masters>` writes `public/images/ride/`. The
   masters are the client's and are not in the repo. `npm run check:media` checks the result.
-- **Inner pages** still use the earlier ambient loops and photos (`src/data/heroMedia.ts`), rebuilt by
-  `scripts/encode-hero-v2.sh horse-hero-v2/horse-lebflag.MOV` and `scripts/encode-footage.sh`. The
-  150 MB `.MOV` is git-ignored: keep it with the client's media. Both scripts also write `play-*.mp4`
-  files that are only used to make posters; delete them after a run.
 - **Tests** build and serve `dist/` on port 4399 (override with `PORT=…`), not Astro's 4321, because
   Playwright reuses whatever already answers on its port.
 - **Measured 2026-12-26** (Lighthouse, mobile profile, local build, median of 3): performance 100,
@@ -104,6 +101,16 @@ src/
 - Pictures: `scripts/encode-ride-pages.sh <folder with the masters> [name…]` writes `public/images/rides/`.
   Share images (what WhatsApp shows): `npm run build && npm run share-images`.
 - `/contact/?ride=<ride-id>` (or `?ride=group`) opens the booking form with the ride chosen.
+
+## The other pages
+
+- Every page opens with one sharp picture under its title (`PageTop.astro`; `pagePictures` in
+  `src/data/rideMedia.ts` says which, and where its riders are, so tests can keep the title off them).
+- `scripts/encode-pages.sh <folder with the masters> [name…]` writes those pictures, the gallery, the three
+  pictures of the groups page and the site's share image. Some of them come from the 150 MB
+  `horse-hero-v2/horse-lebflag.MOV`, which is git-ignored: keep it with the client's media.
+- `/gallery/`: 15 photos (`src/data/gallery.ts`). Each opens full screen; without JavaScript it opens as a file.
+- Files under `/images/` are cached for 30 days. When a picture changes after launch, give it a new name.
 
 ## Deployment (HostGator)
 

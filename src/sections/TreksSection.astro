@@ -1,10 +1,9 @@
 ---
-import { useTranslations, path, type Locale } from "../i18n";
-import { trailsIn } from "../data/trails";
-import TrailCard from "../components/TrailCard.astro";
-import PageBand from "../components/PageBand.astro";
-import WhatsAppButton from "../components/WhatsAppButton.astro";
-import { footageClips } from "../data/heroMedia";
+import { path, useTranslations, type Locale } from "../i18n";
+import PageTop from "../components/PageTop.astro";
+import RideCard from "../components/ride/RideCard.astro";
+import { bookHref, fill, trailsIn } from "../data/trails";
+import { whatsappHref } from "../data/whatsapp";
 
 interface Props {
   locale: Locale;
@@ -12,40 +11,52 @@ interface Props {
 
 const { locale } = Astro.props;
 const t = useTranslations(locale);
-// Only real multi-day offerings (plus private tours, which can run over several days). Short
-// trails now carry durations too, so filtering on `duration` would pull 40-minute rides in here.
-const multiDayTrails = trailsIn("multiday", "private");
+// Only what can run over several days: short rides have a length too, so `duration` cannot decide this.
+const longRides = trailsIn("multiday", "private");
 ---
 
-<PageBand
-  locale={locale}
-  title={t("home.treksHeading")}
-  crumb={t("nav.treks")}
-  lead={t("home.treksLead")}
-  media={footageClips.snow}
-/>
+<PageTop page="treks" title={t("home.treksHeading")} />
 
-<section class="mx-auto max-w-5xl px-4 py-12 sm:px-6 sm:py-16">
-  <article data-reveal class="card topo-bg grid gap-6 overflow-hidden p-8 text-cedar-deep sm:p-10 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
-    <div>
-      <h2 class="font-display text-h2 font-semibold">{t("treks.feature.title")}</h2>
-      <span class="gold-rule mt-5"></span>
-      <p class="mt-5 max-w-xl text-ink/80">{t("treks.feature.body")}</p>
-    </div>
-    <WhatsAppButton label={t("cta.whatsapp")} message={t("trail.askMessage").replace("{trail}", t("treks.feature.title"))} />
-  </article>
+<div class="ride-page lead">
+  <p class="ride-pad ride-lead">{t("home.treksLead")}</p>
+</div>
 
-  <div class="mt-8 grid gap-6 sm:grid-cols-2">
-    {multiDayTrails.map((trail) => <TrailCard trail={trail} locale={locale} />)}
-  </div>
-
-  <div class="mt-8 rounded-2xl border border-gold/40 bg-warm-white p-6 text-sm text-ink/80">
-    <p class="font-semibold text-cedar-deep">{t("treks.inclusions")}</p>
-    <p class="mt-2">{t("treks.inclusionsPending")}</p>
-    <p class="mt-2" data-price-note>{t("treks.priceNote")}</p>
-  </div>
-
-  <div class="mt-8 text-center">
-    <a href={path("/contact/", locale)} class="btn-primary">{t("cta.plan")}</a>
-  </div>
+<section class="ride-pad ride-band" aria-labelledby="eight-days" data-trek>
+  <h2 id="eight-days" class="ride-md">{t("treks.feature.title")}</h2>
+  <p class="ride-body">{t("treks.feature.body")}</p>
+  <a
+    href={whatsappHref(fill(t("trail.askMessage"), { trail: t("treks.feature.title") }))}
+    target="_blank"
+    rel="noopener noreferrer"
+    class="ride-btn">{t("ride.page.ask")}</a
+  >
 </section>
+
+<div class="ride-page ride-pad">
+  <ul class="ride-grid">
+    {longRides.map((trail) => <RideCard trail={trail} locale={locale} heading={2} />)}
+  </ul>
+  <div class="ride-body notes">
+    <p>{t("treks.inclusions")}</p>
+    <p>{t("ride.page.meals")}</p>
+    <p data-price-note>{t("treks.priceNote")}</p>
+  </div>
+  <a href={path(bookHref(), locale)} class="ride-btn ride-btn-dark">{t("cta.plan")}</a>
+</div>
+
+<style>
+  .lead {
+    padding-bottom: clamp(2.5rem, 8svh, 5.5rem);
+  }
+  .ride-grid {
+    margin-top: 0;
+  }
+  .notes {
+    max-width: 60ch;
+    margin-block: clamp(2.5rem, 8svh, 5rem) 1.75rem;
+  }
+  .notes p {
+    padding-block: 0.6rem;
+    border-top: 1px solid var(--rule);
+  }
+</style>

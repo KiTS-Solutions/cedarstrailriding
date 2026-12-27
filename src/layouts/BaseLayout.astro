@@ -7,6 +7,7 @@ import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import StickyCta from "../components/StickyCta.astro";
 import JsonLd from "../components/JsonLd.astro";
+import { PAGE_UPRIGHT_MEDIA, pagePictures, picturePreloads, type PageId, type PagePicture } from "../data/rideMedia";
 import { breadcrumbSchema } from "../data/jsonld";
 import ConsentBanner from "../components/ConsentBanner.astro";
 import type { OwnMeta } from "../data/ridePage";
@@ -20,16 +21,12 @@ interface Props {
   breadcrumbs?: { name: string; url: string }[];
   /** Title, description and share image of a page that is not in pageMeta.ts (ride pages). */
   meta?: OwnMeta;
-  /** The page opens with a full-screen picture ([data-hero]): the header lies over it. */
-  overlay?: boolean;
   /** Where the header's and the phone bar's booking buttons go (default: the contact page). */
   bookRoute?: string;
   /** What the phone bar's WhatsApp button writes, when the page is about one ride. */
   askMessage?: string;
-  /** Head preloads for the page's opening picture (LCP). */
+  /** Head preloads for the page's opening picture (LCP). Default: the page's own in pagePictures. */
   preloads?: { href: string; media: string }[];
-  /** "ride": the bold look (src/styles/ride.css). Other pages follow in stage 3. */
-  look?: "ride";
   /** 404 pages: noindex, no canonical/hreflang, switcher points at locale homes. */
   notFound?: boolean;
 }
@@ -40,17 +37,16 @@ const {
   jsonLd = [],
   breadcrumbs,
   meta: ownMeta,
-  overlay = false,
   bookRoute,
   askMessage,
-  preloads = [],
+  preloads: ownPreloads,
   notFound = false,
-  look,
 } = Astro.props;
 
 const t = useTranslations(locale);
 const isArabic = locale === "ar";
-const isRide = look === "ride";
+const picture = pagePictures[route.replaceAll("/", "") as PageId] as PagePicture | undefined;
+const preloads = ownPreloads ?? (picture ? picturePreloads(picture, PAGE_UPRIGHT_MEDIA) : []);
 // Every page has its own title and description (src/data/pageMeta.ts); a missing entry or an
 // untranslated key fails the build rather than falling back to the home copy or to English.
 const brandName = t("meta.brand");
@@ -102,11 +98,11 @@ if (/tennessee/i.test(pageTitle) || /tennessee/i.test(pageDescription)) {
 ---
 
 <!doctype html>
-<html lang={locale} dir={DIR[locale]} data-look={look}>
+<html lang={locale} dir={DIR[locale]}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content={isRide ? "#232b0c" : "#3c4710"} />
+    <meta name="theme-color" content="#232b0c" />
     {noindex && <meta name="robots" content="noindex, nofollow" />}
     {/* Hosts serve only the root 404.html for any missing URL; send /ar/… and /fr/… misses on
         to their own locale's not-found page (same base path, so it works under /v2/ too). */}
@@ -131,13 +127,10 @@ if (/tennessee/i.test(pageTitle) || /tennessee/i.test(pageDescription)) {
       ))
     }
     {/* Every page gets all the @font-face sets (unused ones never download); only the faces this
-        page's look and script use are preloaded. */}
-    <Font cssVariable="--font-fraunces" preload={isArabic || isRide ? false : [{ subset: "latin", style: "normal" }]} />
-    <Font cssVariable="--font-inter" preload={isArabic || isRide ? false : [{ subset: "latin" }]} />
-    <Font cssVariable="--font-el-messiri" preload={isArabic && !isRide ? [{ subset: "arabic" }] : false} />
-    <Font cssVariable="--font-sofia-cond" preload={isRide && !isArabic ? [{ subset: "latin" }] : false} />
-    <Font cssVariable="--font-sofia" preload={isRide && !isArabic ? [{ subset: "latin" }] : false} />
-    <Font cssVariable="--font-lalezar" preload={isRide && isArabic ? [{ subset: "arabic" }] : false} />
+        page's script uses are preloaded. */}
+    <Font cssVariable="--font-sofia-cond" preload={!isArabic ? [{ subset: "latin" }] : false} />
+    <Font cssVariable="--font-sofia" preload={!isArabic ? [{ subset: "latin" }] : false} />
+    <Font cssVariable="--font-lalezar" preload={isArabic ? [{ subset: "arabic" }] : false} />
     <Font cssVariable="--font-plex-arabic" preload={isArabic ? [{ subset: "arabic", weight: "400" }] : false} />
     <meta name="description" content={pageDescription} />
 
@@ -206,12 +199,12 @@ if (/tennessee/i.test(pageTitle) || /tennessee/i.test(pageDescription)) {
         unpinned, its static position sat past the inline edge in RTL and widened the page. */}
     <a
       href="#main"
-      class="sr-only start-0 top-0 focus:not-sr-only focus:fixed focus:z-[70] focus:bg-gold focus:px-4 focus:py-3"
+      class="sr-only start-0 top-0 focus:not-sr-only focus:fixed focus:z-[70] focus:bg-snow focus:px-4 focus:text-ink focus:py-3"
     >
       {t("a11y.skip")}
     </a>
     {analyticsEnabled && <ConsentBanner locale={locale} />}
-    <Header locale={locale} route={route} switcherRoute={notFound ? "/" : undefined} overlay={overlay} bookRoute={bookRoute} />
+    <Header locale={locale} route={route} switcherRoute={notFound ? "/" : undefined} bookRoute={bookRoute} />
     <main id="main" class="flex-1">
       <slot />
     </main>

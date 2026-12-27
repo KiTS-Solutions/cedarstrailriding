@@ -5,7 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Repository state
 
 The redesign is **live on `cedarstrailriding.com`** since 2026-12-15 (HostGator, built from
-`redesign/v2`; see `docs/launch-log.md`). `README.md` covers setup and scripts,
+`redesign/v2`; see `docs/launch-log.md`). The "Ride with us" look (2026-12-26 and 27) is on the `/v2/` preview
+only: the live site changes when a new build is uploaded. `README.md` covers setup and scripts,
 `PRELAUNCH_CHECKLIST.md` what the client still owes.
 
 Contents:
@@ -30,8 +31,8 @@ backend, hosted on HostGator. Full context: `brief/README.md` and `brief/HANDOFF
 ## Where content/facts come from
 
 `brief/05_site_facts.json` is still canonical — `src/data/siteSettings.ts` imports it directly
-(don't hardcode brand/contact facts elsewhere). `null` fields there are genuinely unknown; render
-"coming soon" states, never invented values. Other brief files worth knowing:
+(don't hardcode brand/contact facts elsewhere). `null` fields there are genuinely unknown; leave
+them out or say "ask us", never invent values. Other brief files worth knowing:
 
 - `brief/09_content_model.md` — data types & page↔entity map (basis for the types in `src/data/*.ts`)
 - `brief/10_sitemap_navigation.md` — routes & nav structure (implemented in `src/pages/`)
@@ -39,8 +40,7 @@ backend, hosted on HostGator. Full context: `brief/README.md` and `brief/HANDOFF
 - `brief/12_translation_pack.md` — EN/AR/FR strings (transcribed into `src/i18n/locales/*.json`;
   all AR/FR strings approved 2026-10-01; log any string added after that in
   `src/i18n/REVIEW_NOTES.md` for its own review)
-- `brief/07_image_assets.md` / `brief/15_media_asset_list.md` — image status (see
-  `src/data/gallery.ts` for the placeholder slots still open)
+- `brief/07_image_assets.md` / `brief/15_media_asset_list.md` — image status
 - `brief/06_open_questions.md` — everything still pending from the client (mirrored into
   `PRELAUNCH_CHECKLIST.md`)
 
@@ -80,18 +80,17 @@ backend, hosted on HostGator. Full context: `brief/README.md` and `brief/HANDOFF
 - **Contact facts** (render exactly, don't paraphrase): phones `+961 70 211 041` /
   `+961 76 004 686` (both WhatsApp-enabled), email `info@cedarstrailriding.com`, location "Samqaniyeh,
   Beiteddine | Shouf District — We operate all over Lebanon," coords `33.6886625, 35.5894906` (owner-confirmed meeting point, MHQQ+FQ9, 2026-12-04; was `33.6864028, 35.5902012`).
-- **Header** (`src/components/Header.astro` + `src/scripts/header-scroll.ts`): logo is the
-  mark + wordmark split from the original (`siteSettings.logoMarkSrc` / `logoWordmarkSrc`, CSS
-  masks tinted by `currentColor`; `dir="ltr"` so the Latin lockup never mirrors). `TopBar.astro`
-  (location/phone/email strip) sits above it on inner pages, desktop only; home has none. On home the
-  header overlays the opening film (`data-overlay`) and hides on scroll down at every width; on inner
-  pages it auto-hides only below `lg`. Compact on scroll (desktop only, no layout shift). Off under
-  reduced motion. Current page = `aria-current="page"`.
-- **Footer** (`src/components/Footer.astro`): inline SVG outline of Lebanon
-  (`src/components/LebanonMap.astro` — stylized/hand-approximated, not survey-accurate) with a
-  pin at the base coords, plus a brand-family strip rendering real logos for 4 confirmed brands
-  (`siteSettings.brandFamily` — Cedars Trail Riding, Cedars Xtreme, Cedars Cycling, Cedars
-  Outdoors; the latter two have no confirmed URL yet, so they render unlinked).
+- **Header** (`src/components/Header.astro` + `src/scripts/header-scroll.ts`): the logo is the mark +
+  wordmark split from the original (`siteSettings.logoMarkSrc` / `logoWordmarkSrc`, CSS masks tinted by
+  `currentColor`; `dir="ltr"` so the Latin lockup never mirrors). It lies over the picture every page opens
+  with (`[data-hero]`: transparent until that has gone, then `night`), hides on scroll down at every width and
+  is compact on scroll (desktop only, no layout shift). Off under reduced motion. Current page =
+  `aria-current="page"`.
+- **Footer** (`src/components/Footer.astro`): the owner's map of Lebanon (`LebanonMap.astro`, never mirrored)
+  and the logos of 4 confirmed brands (`siteSettings.brandFamily`: Cedars Trail Riding, Cedars Xtreme, Cedars
+  Cycling, Cedars Outdoors; the last two have no confirmed URL yet, so they render unlinked). Map and logos
+  are see-through files (`public/images/brand/*-clear.webp`), so they sit on any dark colour. Files under
+  `/images/` are cached for 30 days: give a changed picture a new name.
   Below the copyright row sits a collapsed, low-contrast agency credit
   (`src/components/SiteCredit.astro`, data in `src/data/developer.ts` — kept out of the client's
   `05_site_facts.json`). It must stay visually subordinate to the client's brand.
@@ -114,32 +113,37 @@ backend, hosted on HostGator. Full context: `brief/README.md` and `brief/HANDOFF
 - **Accessibility:** WCAG AA target, native `<details>` FAQ accordion (keyboard-accessible by
   default), skip-to-content link, `lang`/`dir` set per locale.
 - **Fonts:** self-hosted via the Astro Fonts API (`fonts` in `astro.config.mjs`, `<Font>` tags in
-  `BaseLayout.astro`, each locale preloads only its own script). Latin: Fraunces (display) + Inter
-  (body). Arabic: El Messiri (display) + IBM Plex Sans Arabic (body) — `html[dir="rtl"]` swaps the
-  `--font-display` / `--font-body` tokens in `global.css`, so components never need per-locale font
-  rules; always write against those tokens. The homepage has its own pair, set in `ride.css`:
-  Sofia Sans Extra Condensed + Sofia Sans (Latin), Lalezar + IBM Plex Sans Arabic (Arabic).
+  `BaseLayout.astro`, each locale preloads only its own script). Latin: Sofia Sans Extra Condensed 900
+  (display) + Sofia Sans (body). Arabic: Lalezar (display) + IBM Plex Sans Arabic (body). `ride.css` sets
+  `--font-display` / `--font-body` per language; always write against those tokens.
 - **Redesign branch:** the 2026-10 UI/UX redesign lives on `redesign/v2` (phase branches PR into
   it, never into `main`); `main` is still the v1 site (tag `v1-baseline`), although production
   has run the redesign since 2026-12-15; merging v2 into `main` is still open. Client preview: GitHub Pages at `/cedarstrailriding/v2/` — `pages.yml` builds `main`
   at the root and `redesign/v2` under `/v2/` on every push to either (keep that workflow identical
   on both branches). Production is HostGator, not Vercel (see Hosting above).
-- **Inner page tops:** `src/components/PageBand.astro` on every inner page except `/trails/` and the ride pages (breadcrumb, h1, gold rule,
-  lead) over a blurred v2 backdrop, with a sharp 9:16 panel on md+ (video loop or still). The clip
-  never loads on phones (panel hidden). Footage per page: treks=ridge, groups=group,
-  about/contact=flag; horses/gallery/faq use stills. Swap in client photos via `media.poster`.
-- **Trail cards** (`TrailCard.astro`, only on `/treks/` now) and the groups experience cards show a
-  *representative* still from CTR's own footage (`cardStills` in `src/data/trails.ts`, encoded by
-  `scripts/encode-card-stills.sh`, `alt=""`). Horses keep their placeholders until the owner sends photos.
-  For every picture of a ride, here and on the ride pages: rider-forward frames where the landscape is
-  incidental. Never a frame whose subject is a place (no town, landmark or mountain vista; a distant ridge
-  behind riders is fine).
-- **Homepage "Ride with us" (2026-12-26, stages 1 and 2 of 3 built):** design
-  `docs/superpowers/specs/2026-12-26-ride-with-us-design.md`. Six full-screen chapters listed in
+- **One look on every page (2026-12-27, stages 1 to 3 built):** design
+  `docs/superpowers/specs/2026-12-26-ride-with-us-design.md`, plans in `docs/superpowers/plans/`. The look is
+  `src/styles/ride.css`: colours (`night`, `olive`, `snow`, `ink`, and `route` for small accents; Tailwind
+  names in `global.css`), type sizes, and the shared pieces `.ride-page`, `.ride-lead`, `.ride-grid` +
+  `.ride-tile`, `.ride-band`, `.ride-btn`. Buttons in the shared chrome: `.btn-primary` (on snow), `.btn-snow`
+  (on night), `.btn-secondary` (a line, on either). No boxes, gold, serif type or fade-ins. The look before it
+  is in git (tag `v2-launch`, and `35e500c` for the inner pages).
+- **Page tops** (`src/components/PageTop.astro`): one sharp full-width picture under the page's title, on every
+  page except home and the ride pages (which have their own). Pictures and the boxes that mark the riders:
+  `pagePictures` in `src/data/rideMedia.ts`, cut by `scripts/encode-pages.sh`; `BaseLayout` preloads the
+  page's own. `tests/ride.spec.ts` proves that no title crosses a rider at 21 sizes in 3 languages.
+  New picture = new boxes.
+- **Pictures of rides, anywhere:** rider-forward frames where the landscape is incidental. Never a frame whose
+  subject is a place (no town, landmark or mountain vista; a distant ridge behind riders is fine), never a
+  name or a location in the alt text.
+- **Horses** (`/horses/`): one picture, one honest sentence, one button. No cards until the owner sends names
+  and photos.
+- **Gallery** (`src/data/gallery.ts`, `PhotoViewer.astro`, `src/scripts/ride/viewer.ts`): 15 photos, each opens
+  full screen (arrows, swipe, Escape; in Arabic left is next). Without JavaScript a photo opens as a file.
+  No frame twice: `npm run check:media` fails when two look alike. The order keeps the columns level.
+- **Homepage "Ride with us" (2026-12-26):** six full-screen chapters listed in
   `HomeSection.astro`, one component each in `src/components/ride/`: `Opening`, `Crew` (`#about`),
-  `Ride`, `Crossing` (`#treks`), `YourTurn` (`#trails`), `Sunset` (`#contact`). `/trails/` and the ride pages
-  share the look (`look="ride"` on the layout sets `<html data-look="ride">`, which switches
-  `src/styles/ride.css` on); the other inner pages keep the earlier one until stage 3.
+  `Ride`, `Crossing` (`#treks`), `YourTurn` (`#trails`), `Sunset` (`#contact`).
   Rules:
   - **Type:** `ride-xl/lg/md/body` classes only; sizes are capped by screen height as well as width and
     set per language in `ride.css`. Words never cover a rider, horse, face, town name or the pause
@@ -173,17 +177,11 @@ backend, hosted on HostGator. Full context: `brief/README.md` and `brief/HANDOFF
   - Booking form: `?ride=<id>` (or `group`) chooses the ride. `interest` is a hidden field filled at submit;
     field names and English values are what the owner's inbox already gets, so do not rename them. Tests
     must intercept `https://api.web3forms.com/**`.
-- **Inner-page footage:** `src/data/heroMedia.ts` lists the clips and photos used by `PageBand`,
-  `AmbientVideo` and `AmbientBackdrop`. `scripts/encode-hero-v2.sh` (vertical master
-  `horse-hero-v2/*.MOV`, git-ignored, ~150 MB) and `scripts/encode-footage.sh` rebuild them; both also
-  write `play-*.mp4` files that nothing ships any more (their first frames are the posters), so delete
-  those after a run. The old homepage (hero, 3D scenes, OGL) is in git at tag `v2-launch`, local to the
-  KiTS machine until pushed.
 
 ## Non-negotiables
 
-- Never invent prices (only the owner's list in `05_site_facts.json`), team member names, horse names, or founding dates — render "coming soon" /
-  placeholder states instead (see `src/data/horses.ts`, `about.storyPending` key).
+- Never invent prices (only the owner's list in `05_site_facts.json`), team member names, horse names, or
+  founding dates: leave them out.
 - Never reference or use imagery from the Tennessee "Cedars of Lebanon" state park/stables.
 - Don't hardcode English strings inside components — route everything through
   `src/i18n/locales/*.json` + `useTranslations()`.
@@ -219,6 +217,7 @@ the page, the owner's prices/durations render correctly per locale, `/ar/` is RT
 switcher preserves the current route across locales, and the booking form has its required
 fields + honeypot, the header, consent banner, SEO tags, CSP, and RTL/overflow checks across the
 pages. `tests/ride.spec.ts` covers the homepage chapter by chapter (films, pinned scenes, crossing,
-ride list, sharing), the ride pages, the filterable list and links between pages, and whole pages (overlaps, sideways scroll, headings, film weight). Extend these two
+ride list, sharing), the ride pages, the filterable list, page tops, the other pages, the gallery, and whole
+pages (overlaps, sideways scroll, headings, every internal link, film weight). Extend these two
 files rather than starting a third. A test that measures something moving must poll until it settles.
-`npm run test:unit` holds the scroll, route and tilt maths (`tests/unit/`).
+`npm run test:unit` holds the scroll and route maths (`tests/unit/`).
