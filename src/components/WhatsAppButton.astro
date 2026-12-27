@@ -4,7 +4,8 @@ import Icon from "./Icon.astro";
 
 interface Props {
   label: string;
-  message?: string;
+  /** What the visitor's WhatsApp starts with, in the page's language. */
+  message: string;
   class?: string;
   /** Optional analytics hook: rendered as data-hero-cta when set. */
   heroCta?: string;
@@ -19,7 +20,7 @@ interface Props {
 
 const {
   label,
-  message = "Hello Cedars Trail Riding! I'd like to book a ride.",
+  message,
   class: className = "",
   heroCta,
   iconOnly = false,

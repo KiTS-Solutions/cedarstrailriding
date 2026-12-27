@@ -1146,6 +1146,104 @@ test.describe("Page tops", () => {
   }
 });
 
+test.describe("Treks, groups and contact", () => {
+  const copy = (prefix: string) => JSON.parse(readFileSync(`src/i18n/locales/${prefix.slice(1) || "en"}.json`, "utf8")) as Record<string, string>;
+
+  for (const prefix of prefixes) {
+    test(`treks: the 8-Day Trek, then the three longer rides, with no loose ends (${prefix || "/en"})`, async ({ page }) => {
+      const t = copy(prefix);
+      await page.goto(`${prefix}/treks/`);
+      const feature = page.locator("[data-trek]");
+      await expect(feature.getByRole("heading", { level: 2 })).toHaveText(t["treks.feature.title"]!);
+      await expect(feature).toContainText(t["treks.feature.body"]!);
+      const ask = (await feature.getByRole("link").getAttribute("href"))!;
+      expect(decodeURIComponent(ask.split("text=")[1]!)).toContain(t["treks.feature.title"]!);
+      const cards = page.locator("[data-ride]");
+      await expect(cards.locator("h2, h3")).toHaveText(["Marj Bisri Trail", "North to South", "Private Tours"]);
+      expect(await cards.locator("a").evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual(["marj-bisri-trail", "north-to-south", "private-tours"].map((id) => `${prefix}/trails/${id}/`));
+      await expect(cards.first()).toContainText(t["trail.marj-bisri-trail.duration"]!);
+      await expect(cards.locator(".price")).toHaveText([t["price.onRequest"]!, t["price.onRequest"]!, t["price.onRequest"]!]);
+      expect((await feature.boundingBox())!.y).toBeLessThan((await cards.first().boundingBox())!.y);
+      for (const key of ["treks.inclusions", "ride.page.meals", "treks.priceNote"]) await expect(page.locator("main")).toContainText(t[key]!);
+      await expect(page.locator("main")).not.toContainText(/coming soon|bientôt|قريباً/i);
+    });
+
+    test(`groups: three pictures, the event prices, and the form with a group chosen (${prefix || "/en"})`, async ({ page }) => {
+      const t = copy(prefix);
+      await page.goto(`${prefix}/groups/`);
+      const kinds = page.locator("[data-group]");
+      await expect(kinds.getByRole("heading")).toHaveText([t["groups.hiking"]!, t["groups.business"]!, t["groups.custom"]!]);
+      for (const img of await kinds.locator("img").all()) {
+        await img.scrollIntoViewIfNeeded();
+        await expect.poll(() => img.evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBeGreaterThan(300);
+      }
+      await expect(kinds.locator("img")).toHaveCount(3);
+      const table = page.locator("#event-prices");
+      await expect(table).toContainText(t["groups.events.heading"]!);
+      await expect(table).toContainText(t["groups.events.camping"]!);
+      await expect(table).toContainText(t["price.note"]!);
+      await expect(page.locator('[data-event-row="full-day"]')).toContainText(t["groups.events.includes"]!);
+      await expect(page.locator(`main a[href="${prefix}/contact/?ride=group#booking-form"]`)).toHaveText(t["cta.tellUsYourIdea"]!);
+      // The prices are read at a glance.
+      expect(await page.locator("[data-event-row] td").first().evaluate((td) => parseFloat(getComputedStyle(td).fontSize))).toBeGreaterThan(30);
+      await page.setViewportSize({ width: 320, height: 568 });
+      const box = (await table.locator("table").boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+    });
+
+    test(`contact: the form begins on the first screen; phones, map, email and hours are there (${prefix || "/en"})`, async ({ page }) => {
+      const t = copy(prefix);
+      for (const [width, height] of [[390, 844], [1440, 900]] as const) {
+        await page.setViewportSize({ width, height });
+        await page.goto(`${prefix}/contact/`);
+        await page.evaluate(() => document.fonts.ready);
+        const first = (await page.locator('#booking-form select[name="trail"]').boundingBox())!;
+        expect(first.y, `${width}`).toBeLessThan(height * 1.15);
+      }
+      for (const phone of ["+96170211041", "+96176004686"]) await expect(page.locator(`main a[href="tel:${phone}"]`)).toBeVisible();
+      await expect(page.locator('main a[href="mailto:info@cedarstrailriding.com"]')).toBeVisible();
+      await expect(page.locator("main iframe")).toHaveAttribute("title", t["contact.mapTitle"]!);
+      for (const key of ["contact.basedIn", "contact.operate", "contact.hours", "contact.pickupNote"]) await expect(page.locator("main")).toContainText(t[key]!);
+    });
+
+    test(`a plain WhatsApp button greets in the page's language (${prefix || "/en"})`, async ({ page }) => {
+      for (const route of ["/contact/", "/faq/", "/"]) {
+        await page.goto(`${prefix}${route}`, { waitUntil: "domcontentloaded" });
+        const said = await page.locator('header a[href^="https://wa.me/96170211041"], footer a[href^="https://wa.me/96170211041"], dialog a[href^="https://wa.me/96170211041"], #sticky-cta a[href^="https://wa.me/"], .ways a[href^="https://wa.me/"]').evaluateAll((as) => as.map((a) => new URL((a as HTMLAnchorElement).href).searchParams.get("text")));
+        expect(said.length).toBeGreaterThanOrEqual(4);
+        expect([...new Set(said)], route).toEqual([copy(prefix)["form.failed.message"]]);
+      }
+    });
+  }
+
+  for (const [width, height] of [[390, 844], [1440, 900]] as const) {
+    test(`a link to a place on the page lands below the header (${width}x${height})`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      for (const address of ["/groups/#event-prices", "/groups/#hiking", "/treks/#marj-bisri-trail", "/contact/?ride=group#booking-form", "/ar/groups/#event-prices"]) {
+        await page.goto(address);
+        const gap = () =>
+          page.evaluate(() => {
+            const target = document.querySelector(location.hash)!.getBoundingClientRect();
+            const bar = document.querySelector(".site-header__bar")!.getBoundingClientRect();
+            return target.top < innerHeight && target.top - Math.max(bar.bottom, 0);
+          });
+        await expect.poll(gap, address).toBeGreaterThanOrEqual(0);
+      }
+    });
+  }
+
+  test("the form's edges, its focus line and its error box can be seen on snow", async ({ page }) => {
+    await page.goto("/contact/");
+    const name = page.locator('#booking-form [name="name"]');
+    await expect(name).toHaveCSS("border-top-color", "rgb(27, 33, 9)");
+    await name.focus();
+    await expect(name).toHaveCSS("outline-color", "rgb(224, 102, 47)");
+    await expect(page.locator("#booking-form [data-failed]")).toHaveCSS("border-top-color", "rgb(224, 102, 47)");
+    await expect(page.locator("#booking-form")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  });
+});
+
 test.describe("Links between pages", () => {
   for (const prefix of prefixes) {
     test(`every ride is reached from where it is named (${prefix || "/en"})`, async ({ page }) => {
@@ -1157,9 +1255,9 @@ test.describe("Links between pages", () => {
       expect(rows.filter((h) => !h?.startsWith(`${prefix}/groups/#`) && !rides.some((r) => h === `${prefix}/trails/${r.id}/`))).toEqual([]);
       expect(await hrefs("#treks a.ride-btn")).toEqual([`${prefix}/trails/north-to-south/`]);
       await page.goto(`${prefix}/treks/`);
-      expect(await hrefs("[data-trail-card] h3 a")).toEqual(["marj-bisri-trail", "north-to-south", "private-tours"].map((id) => `${prefix}/trails/${id}/`));
+      expect(await hrefs("[data-ride] a")).toEqual(["marj-bisri-trail", "north-to-south", "private-tours"].map((id) => `${prefix}/trails/${id}/`));
       await page.goto(`${prefix}/groups/`);
-      expect(await hrefs("main a.btn-primary")).toEqual([`${prefix}/contact/?ride=group#booking-form`]);
+      expect(await hrefs("main a.ride-btn")).toEqual([`${prefix}/contact/?ride=group#booking-form`]);
     });
 
     test(`no internal link is broken (${prefix || "/en"})`, async ({ page, request }) => {

@@ -459,7 +459,7 @@ test.describe("Prices (owner's list, USD per person)", () => {
   test("the treks page shows only multi-day offerings, not short rides", async ({ page }) => {
     await page.goto("/treks/");
     const main = page.locator("main");
-    await expect(main.locator("[data-trail-card]").filter({ hasText: "Marj Bisri Trail" })).toHaveCount(1);
+    await expect(main.locator("[data-ride]").filter({ hasText: "Marj Bisri Trail" })).toHaveCount(1);
     await expect(main).not.toContainText("Mini Trail");
     await expect(main).not.toContainText("Wild Pines");
   });
@@ -750,15 +750,6 @@ test.describe("Site credit", () => {
 });
 
 test.describe("Page content", () => {
-  test("trail cards: one per multi-day or private ride, each with a prefilled WhatsApp ask link", async ({ page }) => {
-    await page.goto("/treks/");
-    const cards = page.locator("[data-trail-card]");
-    await expect(cards).toHaveCount(3);
-    const href = await cards.filter({ hasText: "Marj Bisri Trail" }).first().getByRole("link", { name: "Ask about this trail" }).getAttribute("href");
-    expect(href).toMatch(/^https:\/\/wa\.me\/96170211041\?text=/);
-    expect(decodeURIComponent(href!.split("text=")[1])).toContain("Marj Bisri Trail");
-  });
-
   test("no client- or developer-facing copy leaks onto pages", async ({ page }) => {
     for (const route of ["/treks/", "/gallery/", "/ar/gallery/", "/fr/treks/"]) {
       await page.goto(route);
@@ -1279,15 +1270,6 @@ test.describe("Phase 6 QA: metadata, 404, i18n chrome, a11y", () => {
     for (const s of spacing) expect(["normal", "0px"]).toContain(s);
   });
 
-  test("each 'Ask about this trail' link names its trail", async ({ page }) => {
-    await page.goto("/treks/");
-    const asks = page.locator(".trail-card__ask");
-    const names = await asks.evaluateAll((els) => els.map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim()));
-    expect(names.length).toBe(3);
-    expect(new Set(names).size).toBe(names.length);
-    await expect(asks.first()).toHaveAccessibleName(/^Ask about this trail \(.+\)$/);
-  });
-
   test("the phone action bar sits inside a landmark", async ({ page }) => {
     await page.goto("/groups/");
     await page.setViewportSize({ width: 375, height: 667 });
@@ -1375,23 +1357,7 @@ test.describe("Phase 8: performance and CSP", () => {
     expect(biz.openingHoursSpecification).toBeUndefined(); // unknown until the owner says
   });
 
-  test("trail and experience cards show footage stills", async ({ page }) => {
-    await page.goto("/treks/");
-    const cards = page.locator("[data-trail-card]");
-    const n = await cards.count();
-    expect(n).toBe(3);
-    // Every card carries a decorative still with a 640/960 srcset, and the files exist.
-    const imgs = page.locator("[data-trail-card] .trail-card__media img");
-    await expect(imgs).toHaveCount(n);
-    for (const img of await imgs.all()) {
-      await expect(img).toHaveAttribute("alt", "");
-      await expect(img).toHaveAttribute("loading", "lazy");
-      await expect(img).toHaveAttribute("srcset", /-640\.webp 640w, .*-960\.webp 960w$/);
-      for (const src of (await img.getAttribute("srcset"))!.split(", ").map((c) => c.split(" ")[0]))
-        expect((await page.request.get(src)).ok(), src).toBe(true);
-    }
-    await page.goto("/groups/");
-    await expect(page.locator("[data-experience-image]")).toHaveCount(3);
+  test("the gallery closes on a loop", async ({ page }) => {
     // The gallery closes on a decorative loop, not a "coming soon" tile.
     await page.goto("/gallery/");
     await expect(page.locator("[data-gallery-loop] [data-ambient-video]")).toHaveCount(1);
@@ -1438,15 +1404,6 @@ test.describe("Horses, FAQ and contact", () => {
     });
   }
 
-  test("focused fields show the gold underline", async ({ page }) => {
-    await page.goto("/contact/");
-    const field = page.locator("input[name=name]");
-    await field.scrollIntoViewIfNeeded();
-    expect(await field.evaluate((el) => getComputedStyle(el).backgroundSize)).toMatch(/^0(px|%)/);
-    await field.focus();
-    await expect.poll(() => field.evaluate((el) => getComputedStyle(el).backgroundSize)).toMatch(/^100%/);
-  });
-
   test("an open FAQ item draws a gold rule", async ({ page }) => {
     await page.goto("/faq/");
     const item = page.locator(".faq-item").first();
@@ -1458,75 +1415,5 @@ test.describe("Horses, FAQ and contact", () => {
     });
     expect(rule.content).not.toBe("none");
     expect(rule.animation).toBe("ctr-draw");
-  });
-});
-
-test.describe("Trail cards", () => {
-
-  test.describe("trail card tilt on inner pages", () => {
-    test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
-
-    for (const route of ["/treks/", "/ar/treks/"]) {
-      test(`trail cards tilt toward a fine pointer (${route})`, async ({ page }) => {
-        await page.goto(route);
-        const card = page.locator("[data-trail-card][data-tilt]").first();
-        expect(await card.count(), "a trail card is a tilt card").toBeGreaterThan(0);
-        await card.scrollIntoViewIfNeeded();
-        const box = await card.boundingBox();
-        expect(box).not.toBeNull();
-        await page.mouse.move(box!.x + box!.width * 0.95, box!.y + box!.height * 0.5, { steps: 4 });
-        await expect.poll(() => card.evaluate((el) => el.style.getPropertyValue("--ry"))).not.toBe("");
-        expect(await card.evaluate((el) => Math.abs(new DOMMatrix(getComputedStyle(el).transform).m13))).toBeGreaterThan(0);
-      });
-    }
-  });
-});
-
-// Phase 10 shared primitives (tilt, stagger, word reveal, count-up, trail thread). The markup is
-// mounted on home sections in later tasks: word reveal / count-up / pathway tilt (Task 6), trail
-// cards (Task 7), trail thread (Task 9). Every test asserts its locators exist first, so it can't
-// pass vacuously on a page that has no primitives yet.
-test.describe("Tilt cards", () => {
-  test.describe("tilt transitions", () => {
-    test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
-
-    test("tilt cards keep their own transitions and add transform", async ({ page }) => {
-      await page.goto("/treks/");
-      const card = page.locator("[data-trail-card][data-tilt]").first();
-      expect(await card.count(), "a trail card is a tilt card").toBeGreaterThan(0);
-      const props = await card.evaluate((el) => getComputedStyle(el).transitionProperty.split(",").map((p) => p.trim()));
-      expect(props).toContain("transform");
-      expect(props).toContain("box-shadow");
-    });
-  });
-
-  test.describe("coarse pointer", () => {
-    test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } });
-
-    test("coarse pointers get no tilt", async ({ page }) => {
-      await page.goto("/treks/");
-      const card = page.locator("[data-trail-card][data-tilt]").first();
-      expect(await card.count(), "a trail card is a tilt card").toBeGreaterThan(0);
-      await card.scrollIntoViewIfNeeded();
-      expect(await page.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches)).toBe(false);
-      // A real tap would follow the card's link; send the touch pointer events it would produce.
-      await card.evaluate((el) => {
-        const r = el.getBoundingClientRect();
-        const init = { pointerType: "touch", clientX: r.right - 4, clientY: r.top + r.height / 2, bubbles: true };
-        el.dispatchEvent(new PointerEvent("pointerenter", init));
-        el.dispatchEvent(new PointerEvent("pointermove", init));
-      });
-      await page.waitForTimeout(450);
-      const result = await card.evaluate((el) => {
-        const t = getComputedStyle(el).transform;
-        return { transform: t, identity: t === "none" || new DOMMatrix(t).isIdentity, ry: el.style.getPropertyValue("--ry") };
-      });
-      expect(result.identity, `transform was ${result.transform}`).toBe(true);
-      expect(result.ry).toBe("");
-    });
-  });
-
-  test.describe("reduced motion", () => {
-    test.use({ reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
   });
 });

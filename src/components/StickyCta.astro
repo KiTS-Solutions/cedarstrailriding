@@ -27,7 +27,7 @@ const telHref = `tel:${contact.phones[0]?.replace(/\s+/g, "")}`;
   <a href={path(bookRoute, locale)} class="btn-primary min-h-12 flex-1 !px-2 text-sm">{t("cta.book")}</a>
   <WhatsAppButton
     label={t("cta.whatsapp")}
-    message={askMessage}
+    message={askMessage ?? t("form.failed.message")}
     class="min-h-12 flex-1 !bg-cedar-deep !px-2 text-sm !text-warm-white hover:!bg-cedar-soft"
   />
   <a href={telHref} class="btn-secondary min-h-12 flex-1 !px-2 text-sm">{t("cta.call")}</a>

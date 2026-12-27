@@ -65,6 +65,7 @@ const telHref = (phone: string) => `tel:${phone.replace(/\s+/g, "")}`;
         {/* Dropped at lg–xl, where the full nav needs the room (the FR labels are the longest). */}
         <WhatsAppButton
           label={t("cta.whatsapp")}
+          message={t("form.failed.message")}
           iconOnly
           class="icon-btn hidden sm:inline-flex lg:hidden xl:inline-flex"
         />
@@ -135,7 +136,7 @@ const telHref = (phone: string) => `tel:${phone.replace(/\s+/g, "")}`;
     {/* Primary actions first so they stay above the fold on short phones; contact details follow. */}
     <div class="flex flex-col gap-3">
       <a href={path(bookRoute, locale)} class="btn-primary min-h-12">{t("cta.book")}</a>
-      <WhatsAppButton label={t("cta.whatsapp")} class="min-h-12 !bg-cedar-deep !text-warm-white hover:!bg-cedar-soft" />
+      <WhatsAppButton label={t("cta.whatsapp")} message={t("form.failed.message")} class="min-h-12 !bg-cedar-deep !text-warm-white hover:!bg-cedar-soft" />
     </div>
 
     <div class="mt-auto rounded-2xl bg-sand p-4 text-sm">

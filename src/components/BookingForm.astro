@@ -22,7 +22,7 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
   id="booking-form"
   action="https://api.web3forms.com/submit"
   method="POST"
-  class="grid grid-cols-2 gap-x-3 gap-y-4 rounded-2xl bg-sand p-4 sm:gap-4 sm:p-6"
+  class="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-x-5 sm:gap-y-5"
 >
   <input type="hidden" name="access_key" value={web3formsKey ?? ""} />
   <input type="hidden" name="subject" value="New booking request — Cedars Trail Riding" />
@@ -43,7 +43,7 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
       form's error state instead). */}
   {
     import.meta.env.DEV && !web3formsKey && (
-      <p class="rounded-lg bg-terracotta/10 p-3 text-sm text-terracotta-deep col-span-2" role="note">
+      <p class="fine col-span-2" role="note">
         Booking form is running without a Web3Forms access key yet (PUBLIC_WEB3FORMS_ACCESS_KEY) —
         submissions won't be delivered until it's set in .env.
       </p>
@@ -52,7 +52,7 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
 
   <input type="hidden" name="interest" value="" />
 
-  <label class="col-span-2 flex flex-col gap-1 text-sm font-medium text-ink">
+  <label class="col-span-2 flex flex-col gap-1">
     {t("form.ride")}
     <select name="trail" class="field" data-say={t("form.ride")}>
       <option value="" data-interest="unsure">{t("form.ride.unsure")}</option>
@@ -68,37 +68,37 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
     </select>
   </label>
 
-  <label class="flex flex-col gap-1 text-sm font-medium text-ink">
+  <label class="flex flex-col gap-1">
     {t("form.date")}
     <input type="date" name="date" class="field" data-say={t("form.date")} />
   </label>
 
-  <label class="flex flex-col gap-1 text-sm font-medium text-ink">
+  <label class="flex flex-col gap-1">
     {t("form.riders")}
     <input type="number" min="1" name="riders" inputmode="numeric" class="field" data-say={t("form.riders")} />
   </label>
 
-  <label class="col-span-2 flex flex-col gap-1 text-sm font-medium text-ink sm:col-span-1">
+  <label class="col-span-2 flex flex-col gap-1 sm:col-span-1">
     {t("form.name")} *
     <input required type="text" name="name" autocomplete="name" class="field" data-say={t("form.name")} />
   </label>
 
-  <label class="col-span-2 flex flex-col gap-1 text-sm font-medium text-ink sm:col-span-1">
+  <label class="col-span-2 flex flex-col gap-1 sm:col-span-1">
     {t("form.phone")} *
     <input required type="tel" name="phone" autocomplete="tel" inputmode="tel" placeholder="+961 XX XXX XXX" dir="ltr" class="field" />
   </label>
 
   <details class="col-span-2">
-    <summary class="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold text-cedar-deep underline underline-offset-4">
+    <summary class="flex min-h-11 cursor-pointer items-center gap-2">
       {t("form.more")}
     </summary>
     <div class="mt-2 grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-4">
-      <label class="col-span-2 flex flex-col gap-1 text-sm font-medium text-ink">
+      <label class="col-span-2 flex flex-col gap-1">
         {t("form.email")}
         <input type="email" name="email" autocomplete="email" inputmode="email" dir="ltr" class="field" />
       </label>
 
-      <label class="flex flex-col gap-1 text-sm font-medium text-ink">
+      <label class="flex flex-col gap-1">
         {t("form.experience")}
         <select name="experience" class="field" data-say={t("form.experience")}>
           {/* Folded away, so "no experience" must not be sent for someone who never saw the question. */}
@@ -110,7 +110,7 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
         </select>
       </label>
 
-      <label class="flex flex-col gap-1 text-sm font-medium text-ink">
+      <label class="flex flex-col gap-1">
         {t("form.languagePreference")}
         <select name="language_preference" class="field">
           <option value="en" selected={locale === "en"}>English</option>
@@ -119,28 +119,28 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
         </select>
       </label>
 
-      <label class="col-span-2 flex flex-col gap-1 text-sm font-medium text-ink">
+      <label class="col-span-2 flex flex-col gap-1">
         {t("form.message")}
         <textarea name="message" rows="4" class="field" data-say={t("form.message")}></textarea>
       </label>
     </div>
   </details>
 
-  <label class="col-span-2 flex min-h-11 items-start gap-3 text-sm text-ink">
-    <input required type="checkbox" name="consent" class="mt-0.5 size-6 shrink-0 accent-cedar-deep" />
+  <label class="col-span-2 flex min-h-11 items-start gap-3">
+    <input required type="checkbox" name="consent" class="mt-0.5 size-6 shrink-0" />
     <span>{t("form.consent")}</span>
   </label>
 
-  <p class="col-span-2 text-xs text-ink/70">{t("form.disclaimer")}</p>
+  <p class="col-span-2 fine">{t("form.disclaimer")}</p>
 
-  <p class="col-span-2 text-xs text-ink/70">
+  <p class="col-span-2 fine">
     {t("form.privacy.lead")}{" "}
-    <a href={path("/privacy/", locale)} class="font-medium text-cedar-deep underline underline-offset-4">{t("form.privacy.link")}</a>
+    <a href={path("/privacy/", locale)} class="underline underline-offset-4">{t("form.privacy.link")}</a>
   </p>
 
-  <button type="submit" class="btn-primary col-span-2 min-h-12 sm:w-fit" data-sending={t("form.sending")}>{t("form.send")}</button>
+  <button type="submit" class="ride-btn ride-btn-dark col-span-2 sm:w-fit" data-sending={t("form.sending")}>{t("form.send")}</button>
 
-  <div class="col-span-2 rounded-lg border-2 border-terracotta-deep p-4 text-sm font-medium text-ink" role="alert" tabindex="-1" data-failed hidden>
+  <div class="failed col-span-2" role="alert" tabindex="-1" data-failed hidden>
     <p>{t("form.failed")}</p>
     <a
       href={whatsappHref(t("form.failed.message"))}
@@ -148,11 +148,11 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
       data-hello={t("form.failed.message")}
       target="_blank"
       rel="noopener noreferrer"
-      class="btn-secondary mt-3 min-h-12">{t("form.failed.whatsapp")}</a
+      class="ride-btn ride-btn-dark mt-3">{t("form.failed.whatsapp")}</a
     >
   </div>
 
-  <p class="col-span-2 rounded-lg bg-cedar-deep/10 p-4 font-medium text-cedar-deep" role="status" tabindex="-1" data-sent hidden>{t("form.success")}</p>
+  <p class="sent col-span-2" role="status" tabindex="-1" data-sent hidden>{t("form.success")}</p>
 </form>
 
 <script>
@@ -160,3 +160,47 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
   const form = document.querySelector<HTMLFormElement>("#booking-form");
   if (form) initBooking(form);
 </script>
+
+<style>
+  form {
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .field {
+    width: 100%;
+    min-width: 0; /* a date or a list may shrink with its column instead of pushing the page wide */
+    min-height: 3rem;
+    padding: 0.5rem 0.75rem;
+    border: 2px solid var(--ride-ink);
+    border-radius: 0.35rem;
+    background-color: #fff;
+    font-size: 1.0625rem; /* 16px or more, or phones zoom in on it */
+    font-weight: 400;
+  }
+  :is(.field, input[type="checkbox"], [role="alert"], [role="status"]):focus-visible {
+    outline: 3px solid var(--route);
+    outline-offset: 2px;
+  }
+  input[type="checkbox"] {
+    accent-color: var(--olive);
+  }
+  summary {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+  .fine {
+    font-size: 1rem;
+    font-weight: 400;
+  }
+  .failed {
+    padding: 1.1rem;
+    border: 3px solid var(--route);
+    border-radius: 0.35rem;
+  }
+  .sent {
+    font-size: 1.6rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+</style>

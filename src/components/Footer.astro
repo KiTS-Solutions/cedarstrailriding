@@ -73,7 +73,7 @@ const companyLinks = [
           <li><a href={`tel:${contact.phones[0]?.replace(/\s+/g, "")}`} class="footer-link"><bdi dir="ltr">{contact.phones[0]}</bdi></a></li>
           <li><a href={`tel:${contact.phones[1]?.replace(/\s+/g, "")}`} class="footer-link"><bdi dir="ltr">{contact.phones[1]}</bdi></a></li>
           <li><a href={`mailto:${contact.email}`} class="footer-link">{contact.email}</a></li>
-          <li><WhatsAppButton label={t("cta.whatsapp")} class="mt-1 min-h-11 !bg-gold !px-5 !text-ink text-sm" /></li>
+          <li><WhatsAppButton label={t("cta.whatsapp")} message={t("form.failed.message")} class="mt-1 min-h-11 !bg-gold !px-5 !text-ink text-sm" /></li>
         </ul>
         <h2 class="mt-6 text-sm font-semibold uppercase tracking-wide text-gold-bright rtl:tracking-normal">{t("footer.follow")}</h2>
         <ul class="mt-2 text-sm">
