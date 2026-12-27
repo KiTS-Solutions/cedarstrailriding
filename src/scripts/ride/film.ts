@@ -37,10 +37,7 @@ let started = false;
 
 export function initFilms(root: ParentNode): void {
   if (started || !motionAllowed() || !("IntersectionObserver" in window)) return;
-  const scrubbed = matchMedia(SCRUB_MEDIA).matches; // then scrub.ts drives those films
-  const films = [...root.querySelectorAll<HTMLVideoElement>("video[data-film]")].filter(
-    (v) => !(scrubbed && v.dataset.film === "scrub"),
-  );
+  const films = [...root.querySelectorAll<HTMLVideoElement>("video[data-film]")];
   if (films.length === 0) return;
   started = true; // Astro runs a component script once per page, but be safe on re-entry.
 
@@ -48,10 +45,15 @@ export function initFilms(root: ParentNode): void {
   const phoneMedia = (v: HTMLVideoElement): MediaQueryList => matchMedia(v.dataset.phoneMedia ?? PHONE_MEDIA);
   /** The cut for this screen; some ride pages have a film for one of the two only. */
   const sourceOf = (v: HTMLVideoElement): string | undefined => (phoneMedia(v).matches ? v.dataset.phone : v.dataset.wide) || undefined;
+  /** Films that scroll with the page belong to scrub.ts for as long as the screen is wide enough. */
+  const scrub = matchMedia(SCRUB_MEDIA);
+  const lent = (v: HTMLVideoElement): boolean => scrub.matches && v.dataset.film === "scrub";
+  const mine = (): HTMLVideoElement[] => films.filter((v) => !lent(v));
   const visible = new Set<HTMLVideoElement>();
   let paused = false;
 
   const attach = (v: HTMLVideoElement): void => {
+    if (lent(v)) return;
     const src = sourceOf(v);
     if (v.getAttribute("src") === (src ?? null)) return;
     delete v.dataset.playing; // back to the poster until the new cut has frames
@@ -61,11 +63,12 @@ export function initFilms(root: ParentNode): void {
       return;
     }
     v.preload = "auto";
+    v.loop = true;
     v.src = src;
   };
 
   const play = (v: HTMLVideoElement): void => {
-    if (paused || document.hidden) return;
+    if (paused || document.hidden || lent(v)) return;
     attach(v);
     if (!v.getAttribute("src")) return;
     v.play().catch((err: unknown) => {
@@ -81,15 +84,27 @@ export function initFilms(root: ParentNode): void {
       b.toggleAttribute("data-paused", next);
       b.setAttribute("aria-label", (next ? b.dataset.labelPlay : b.dataset.labelPause) ?? "");
     }
-    if (next) films.forEach((v) => v.pause());
+    if (next) mine().forEach((v) => v.pause());
     else visible.forEach(play);
   }
 
   /** Nothing to pause on a screen that only has a picture. */
-  const showToggles = (): void => toggles.forEach((b) => (b.hidden = !films.some(sourceOf)));
+  const showToggles = (): void => toggles.forEach((b) => (b.hidden = !mine().some(sourceOf)));
   showToggles();
+  /** Phones in low-power mode let a video play only after a tap that touched it. One press of play counts
+   *  for all of them: load() on a film without a file downloads nothing. */
+  const unlock = (): void => {
+    for (const v of mine()) {
+      if (visible.has(v)) continue; // about to play
+      if (v.getAttribute("src")) {
+        v.play().catch(() => {});
+        v.pause();
+      } else v.load();
+    }
+  };
   for (const b of toggles) {
     b.addEventListener("click", () => {
+      if (paused) unlock();
       setPaused(!paused);
       track("hero_video_toggle", { state: paused ? "paused" : "playing" });
     });
@@ -124,7 +139,7 @@ export function initFilms(root: ParentNode): void {
       if (v.getAttribute("src")) play(v); // otherwise the loader starts it
     } else {
       visible.delete(v);
-      v.pause();
+      if (!lent(v)) v.pause();
     }
   };
   const player = new IntersectionObserver(
@@ -153,7 +168,7 @@ export function initFilms(root: ParentNode): void {
   afterFirstScroll(() => films.filter((v) => v.dataset.film !== "eager").forEach(watch));
 
   document.addEventListener("visibilitychange", () => {
-    visible.forEach((v) => (document.hidden ? v.pause() : play(v)));
+    visible.forEach((v) => (document.hidden && !lent(v) ? v.pause() : play(v)));
   });
   // Turning a phone swaps the vertical cut for the wide one, and back.
   films.forEach((v) => {
@@ -163,5 +178,14 @@ export function initFilms(root: ParentNode): void {
       attach(v);
       if (visible.has(v)) play(v);
     });
+  });
+  // A window made narrower or wider: take the crew film back, or lend it out.
+  scrub.addEventListener("change", () => {
+    showToggles();
+    for (const v of films.filter((film) => film.dataset.film === "scrub")) {
+      if (lent(v)) v.pause();
+      else if (visible.has(v)) play(v);
+      else if (v.getAttribute("src")) attach(v);
+    }
   });
 }

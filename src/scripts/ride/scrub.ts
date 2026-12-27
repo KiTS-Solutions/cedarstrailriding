@@ -37,7 +37,8 @@ export function initScrub(scene: HTMLElement): void {
     step();
   });
 
-  if (!video || !media.matches || !motionAllowed()) return;
+  if (!video || !motionAllowed()) return;
+  let file = ""; // the clip, once fetched
   const settle = (): void => {
     // `seeked` can arrive while the video still calls itself seeking (WebKit): look again next frame.
     if (video.seeking) requestAnimationFrame(settle);
@@ -49,6 +50,7 @@ export function initScrub(scene: HTMLElement): void {
     settle();
   });
   const start = (): void => {
+    if (!media.matches || !file || video.src !== file) return; // film.ts is looping it
     if (ready || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !lengthKnown(video)) return;
     ready = true;
     video.currentTime = wanted(video);
@@ -58,24 +60,36 @@ export function initScrub(scene: HTMLElement): void {
   // Fetched whole, so every frame is at hand: seeking a streamed clip waits on the network.
   const load = async (): Promise<void> => {
     try {
-      const res = await fetch(video.dataset.wide ?? "");
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!file) {
+        const res = await fetch(video.dataset.wide ?? "");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        file = URL.createObjectURL(await res.blob());
+      }
+      if (!media.matches || video.src === file) return; // the window became narrow meanwhile
+      delete video.dataset.playing;
       video.loop = false;
       video.preload = "auto";
-      video.src = URL.createObjectURL(await res.blob());
+      video.src = file;
     } catch (err) {
       console.debug("[ride] crew film unavailable, keeping the picture:", err);
     }
   };
+  const near = new IntersectionObserver(
+    ([entry]) => {
+      if (!entry?.isIntersecting) return;
+      near.disconnect();
+      void load();
+    },
+    { rootMargin: "100% 0px" },
+  );
+  // The screen can become wide enough, or stop being it, while the page is open.
+  const take = (): void => {
+    ready = false;
+    near.disconnect();
+    if (media.matches) near.observe(scene);
+  };
   afterFirstScroll(() => {
-    const near = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) return;
-        near.disconnect();
-        void load();
-      },
-      { rootMargin: "100% 0px" },
-    );
-    near.observe(scene);
+    take();
+    media.addEventListener("change", take);
   });
 }

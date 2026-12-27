@@ -230,6 +230,12 @@ const plan = fill(t("ride.cross.plan"), { km: String(crossing.plannedKm), days: 
     inset: clamp(3rem, 9svh, 6rem) var(--gutter) auto;
     max-width: 7.6em;
   }
+  /* Small screens: clear of the header, which comes back when scrolling up. */
+  @media (max-width: 767px) {
+    .crossing[data-live] .cap {
+      top: max(clamp(3rem, 9svh, 6rem), var(--site-header-h) + 0.25rem);
+    }
+  }
   /* French needs the longer lines to stay above the riders. */
   @media (orientation: landscape) {
     :global(html[lang="fr"]) .crossing[data-live] .cap:not(.end) {

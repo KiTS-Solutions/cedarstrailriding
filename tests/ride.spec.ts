@@ -78,6 +78,40 @@ test.describe("Opening", () => {
     await expect(chapter(page, "open").locator("video")).toHaveAttribute("data-playing", "true");
   });
 
+  test("low-power phones: one press of play is enough for every later film", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    // As WebKit does in low-power mode: a video may play once it has had load() or play() during a tap.
+    await page.addInitScript(() => {
+      const proto = HTMLMediaElement.prototype;
+      const { play, load } = proto;
+      const blessed = new WeakSet<HTMLMediaElement>();
+      let tapping = false;
+      for (const type of ["click", "touchend"]) window.addEventListener(type, () => ((tapping = true), setTimeout(() => (tapping = false))), true);
+      proto.load = function () {
+        if (tapping) blessed.add(this);
+        return load.call(this);
+      };
+      proto.play = function () {
+        if (tapping) blessed.add(this);
+        return blessed.has(this) ? play.call(this) : Promise.reject(new DOMException("no", "NotAllowedError"));
+      };
+    });
+    const films: string[] = [];
+    page.on("request", (r) => r.url().endsWith(".mp4") && films.push(r.url().split("/").pop()!));
+    await page.goto("/");
+    await chapter(page, "open").getByRole("button", { name: "Play video" }).click();
+    await expect(chapter(page, "open").locator("video")).toHaveAttribute("data-playing", "true");
+    expect([...new Set(films)], "the press downloads nothing else").toEqual(["open-phone.mp4"]);
+    const later = page.locator("main video");
+    const n = await later.count();
+    expect(n).toBeGreaterThan(4);
+    for (let i = 1; i < n; i++) {
+      await later.nth(i).evaluate((v) => v.scrollIntoView({ block: "center", behavior: "instant" }));
+      await expect(later.nth(i)).toHaveAttribute("data-playing", "true");
+      expect(await later.nth(i).evaluate((v: HTMLVideoElement) => v.paused)).toBe(false);
+    }
+  });
+
   test("sideways phone: headline and button fit under the header", async ({ page }) => {
     await page.setViewportSize({ width: 667, height: 375 });
     for (const path of ["/", "/ar/", "/fr/"]) {
@@ -211,6 +245,51 @@ test.describe("Crew", () => {
       await page.setViewportSize({ width: 700, height: 900 });
       for (const line of ["These are the guys.", family]) await expect.poll(() => opacity(page, line)).toBe(1);
     });
+  });
+
+  test.describe("a window that changes size", () => {
+    test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+
+    for (const first of ["wide", "narrow"] as const) {
+      test(`the crew film is handed over both ways, starting ${first}`, async ({ page }) => {
+        const errors: string[] = [];
+        page.on("pageerror", (e) => errors.push(e.message));
+        page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+        const scene = chapter(page, "crew").locator("[data-scrub]");
+        const video = scene.locator("video");
+        const time = () => video.evaluate((v: HTMLVideoElement) => v.currentTime);
+        const paused = () => video.evaluate((v: HTMLVideoElement) => v.paused);
+        const checkWide = async () => {
+          await page.setViewportSize({ width: 1440, height: 900 });
+          await scrollScene(page, "[data-scrub]", 0);
+          await expect(video).toHaveAttribute("data-playing", "true");
+          await expect(video).toHaveAttribute("src", /^blob:/);
+          await expect.poll(paused).toBe(true);
+          await expect(scene.getByRole("button", { name: "Pause video" })).toBeHidden();
+          await page.waitForTimeout(300);
+          const start = await time();
+          await scrollScene(page, "[data-scrub]", 1);
+          await expect.poll(async () => Math.abs((await time()) - start)).toBeGreaterThan(4);
+        };
+        const checkNarrow = async () => {
+          await page.setViewportSize({ width: 700, height: 900 });
+          await scrollScene(page, "[data-scrub]", 0);
+          await expect(video).toHaveAttribute("src", /crew-phone\.mp4$/);
+          await expect(video).toHaveAttribute("data-playing", "true");
+          await expect.poll(paused).toBe(false);
+          expect(await video.evaluate((v: HTMLVideoElement) => v.loop)).toBe(true);
+          await scene.getByRole("button", { name: "Pause video" }).click();
+          await expect.poll(paused).toBe(true);
+          await scene.getByRole("button", { name: "Play video" }).click();
+          await expect.poll(paused).toBe(false);
+        };
+        await page.setViewportSize({ width: first === "wide" ? 1440 : 700, height: 900 });
+        await page.goto("/");
+        const order = first === "wide" ? [checkWide, checkNarrow, checkWide, checkNarrow] : [checkNarrow, checkWide, checkNarrow, checkWide];
+        for (const check of order) await check();
+        expect(errors).toEqual([]);
+      });
+    }
   });
 
   test.describe("phone", () => {
@@ -1085,6 +1164,22 @@ test.describe("The ride list", () => {
     await page.goto("/trails/", { waitUntil: "networkidle" });
     expect(await page.evaluate(() => (window as unknown as { shift: number }).shift)).toBeLessThan(0.05);
   });
+});
+
+test("on small phones the crossing's captions stay below the header when it comes back", async ({ page }) => {
+  for (const [width, height] of [[320, 568], [375, 667]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const prefix of prefixes) {
+      await page.goto(`${prefix}/`);
+      await scrollScene(page, "[data-crossing]", 0.6);
+      await scrollScene(page, "[data-crossing]", 0.45, 4);
+      await expect(page.locator("#site-header")).not.toHaveAttribute("data-hidden", "");
+      const header = page.locator(".site-header__bar");
+      await expect.poll(async () => (await header.boundingBox())!.y).toBe(0);
+      const bottom = (await header.boundingBox())!.height;
+      for (const cap of await page.locator("[data-crossing] [data-cap]").all()) expect((await cap.boundingBox())!.y, `${prefix} ${width}`).toBeGreaterThanOrEqual(bottom);
+    }
+  }
 });
 
 test.describe("Page tops", () => {
