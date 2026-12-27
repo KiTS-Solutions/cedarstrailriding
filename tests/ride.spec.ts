@@ -266,10 +266,10 @@ test.describe("Crew", () => {
           await expect(video).toHaveAttribute("src", /^blob:/);
           await expect.poll(paused).toBe(true);
           await expect(scene.getByRole("button", { name: "Pause video" })).toBeHidden();
-          await page.waitForTimeout(300);
-          const start = await time();
+          // The file runs backwards: the scene opens on its last frame and glides to the first.
+          await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.duration - v.currentTime)).toBeLessThan(0.2);
           await scrollScene(page, "[data-scrub]", 1);
-          await expect.poll(async () => Math.abs((await time()) - start)).toBeGreaterThan(4);
+          await expect.poll(time).toBeLessThan(0.2);
         };
         const checkNarrow = async () => {
           await page.setViewportSize({ width: 700, height: 900 });
